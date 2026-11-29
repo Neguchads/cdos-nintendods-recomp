@@ -1,5 +1,21 @@
 # HANDOFF — Castlevania: Dawn of Sorrow: Recompiled (ACVE)
 
+## Current documentation handoff — 2026-11-29
+
+> **Branch safety / current status (2026-11-29):** this is the legacy `development` branch. Before this documentation-only update it was 4 commits ahead and 50 behind `main` (`33a6991`). Historical sections below describe older builds, not the current public release or permission to distribute old bundled mods. Current release documentation is on [main](https://github.com/Neguchads/cdos-nintendods-recomp/tree/main). Follow #72 and #73: do not merge, reset, force-push, or open a public PR from unreviewed legacy content. Audit provenance and obtain separate authorization for clean-source adoption first. No runtime changes or test results are claimed.
+
+**Delivered:** HTML portal with registry-generated cards, filters, charts, issue links, viewport/OAM simulations and local QA checklist; static engineering plan; maintenance contract; links and current roadmap in existing documents. The portal uses the pinned main registry (not legacy development code), and the live GitHub issues remain authoritative.
+
+**Next action:** read #72 and #73, inspect each legacy-exclusive commit and determine a separately authorized clean-source adoption plan. Do not use historical bundled mods in packages. Then reproduce #69/#64/#62 on the current Windows baseline; record release, commit, renderer, layout, room, ROM identity, mod hashes and evidence. Keep True Widescreen Beta until full validation. No game build, ROM execution or new gameplay test has been performed in this docs change. Browser runtime and CI validation are not yet recorded.
+
+- [Interactive project portal](docs/project-portal.html) — download/open locally in a browser (GitHub's file viewer does not execute JavaScript).
+- [Engineering plan and audit](docs/PROJECT_ENGINEERING.md) — source references, proposed architecture, priority gates and QA.
+- [Portal maintenance contract](docs/PROJECT_PORTAL.md) — data, components, accessibility and evidence rules.
+- [Current main feature assurance](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/FEATURE_STATUS.md) and [native UI proposal](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/UI_DESIGN_SYSTEM.md).
+
+
+---
+
 **[English](#english) | [Português (BR)](#português-br)**
 
 ---

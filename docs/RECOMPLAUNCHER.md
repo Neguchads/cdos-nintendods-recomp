@@ -1,5 +1,13 @@
 # RecompLauncher Integration / Integração com o RecompLauncher
 
+## Current integration audit — 2026-11-29
+
+> **Branch safety / current status (2026-11-29):** this is the legacy `development` branch. Before this documentation-only update it was 4 commits ahead and 50 behind `main` (`33a6991`). Historical sections below describe older builds, not the current public release or permission to distribute old bundled mods. Current release documentation is on [main](https://github.com/Neguchads/cdos-nintendods-recomp/tree/main). Follow #72 and #73: do not merge, reset, force-push, or open a public PR from unreviewed legacy content. Audit provenance and obtain separate authorization for clean-source adoption first. No runtime changes or test results are claimed.
+
+Track #73 for manifest/runtime defaults, pinned SDK schema, package allowlist, install/data separation, saves, launch/settings persistence and media rights. The current public audit identifies 48 manifest settings versus 47 documented; verify against the exact manifest before changing counts. Windows-only until other platforms are validated. Consult [current main documentation](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/RECOMPLAUNCHER.md), [engineering plan](PROJECT_ENGINEERING.md) and [portal](project-portal.html). Historical instructions below are not a release authorization.
+
+---
+
 **[English](#english) | [Português (BR)](#português-br)**
 
 ---

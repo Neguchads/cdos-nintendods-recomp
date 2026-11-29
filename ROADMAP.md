@@ -1,5 +1,81 @@
 # Roadmap — Castlevania: Dawn of Sorrow: Recompiled (ACVE)
 
+## Active engineering roadmap — 2026-11-29
+
+> **Branch safety / current status (2026-11-29):** this is the legacy `development` branch. Before this documentation-only update it was 4 commits ahead and 50 behind `main` (`33a6991`). Historical sections below describe older builds, not the current public release or permission to distribute old bundled mods. Current release documentation is on [main](https://github.com/Neguchads/cdos-nintendods-recomp/tree/main). Follow #72 and #73: do not merge, reset, force-push, or open a public PR from unreviewed legacy content. Audit provenance and obtain separate authorization for clean-source adoption first. No runtime changes or test results are claimed.
+
+- [Interactive project portal](docs/project-portal.html) — download/open locally in a browser (GitHub's file viewer does not execute JavaScript).
+- [Engineering plan and audit](docs/PROJECT_ENGINEERING.md) — source references, proposed architecture, priority gates and QA.
+- [Portal maintenance contract](docs/PROJECT_PORTAL.md) — data, components, accessibility and evidence rules.
+- [Current main feature assurance](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/FEATURE_STATUS.md) and [native UI proposal](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/UI_DESIGN_SYSTEM.md).
+
+### P0 — Safe development baseline
+Audit the four legacy-exclusive commits and their provenance; identify approved changes, plan a clean integration from current main, preserve security and creator-respect cleanup. No merge/reset or public PR from legacy content until separately authorized.
+
+- [ ] Inventory exclusive commits and patch provenance
+- [ ] Review security and licensing differences
+- [ ] Obtain authorization for clean-source adoption
+
+**Exit gate:** Reviewed integration plan and verified clean baseline. Tracking: [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72), [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73).
+
+### P1 — Widescreen diagnostics and coordinate integrity
+Trace OAM and GPU3D producers, viewport, room state, camera, hook preflight and actual object positions. Separate HUD anchoring from world coordinates.
+
+- [ ] Reproduce left/right damage and drops
+- [ ] Trace OAM 9-bit wrapping and offsets
+- [ ] Verify narrow-room HUD policy
+
+**Exit gate:** Deterministic transform tests plus gameplay evidence. Tracking: [#69](https://github.com/Neguchads/cdos-nintendods-recomp/issues/69), [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72).
+
+### P1 — Entity lifecycle and rendering
+Trace creation, update, culling and draw submission independently; preserve original gameplay timing, collisions and bosses.
+
+- [ ] Investigate doors, ice, enemies and Manticore
+- [ ] Audit 2D/3D/parallax paths and edge conditions
+- [ ] Verify narrow rooms and boss framing
+
+**Exit gate:** Documented before/after captures and behavior parity. Tracking: [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72).
+
+### P1 — Context-aware original UI
+Distinguish original game panels from the native F1 menu. Keep dialogue and soul panels continuous; hide nonessential secondary overlay only in appropriate contexts.
+
+- [ ] Trace dialogue and soul notification state
+- [ ] Implement and test viewport/UI policies
+- [ ] Pilot shared native widgets on Windows
+
+**Exit gate:** No fragmented panels, covered stats or lost touch input. Tracking: [#62](https://github.com/Neguchads/cdos-nintendods-recomp/issues/62), [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65), [#68](https://github.com/Neguchads/cdos-nintendods-recomp/issues/68), [#69](https://github.com/Neguchads/cdos-nintendods-recomp/issues/69), [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72).
+
+### P1 — Save interoperability and mod compatibility
+Validate 8192-byte raw EEPROM saves, profile paths, failure handling and authorized local patch combinations. No redistribution or universal compatibility claims.
+
+- [ ] Test raw save import/export and backup
+- [ ] Verify PT-BR hook mismatch and fallback
+- [ ] Compare authorized mod variants
+
+**Exit gate:** Safe migration and reproducible compatibility evidence. Tracking: [#64](https://github.com/Neguchads/cdos-nintendods-recomp/issues/64), [#67](https://github.com/Neguchads/cdos-nintendods-recomp/issues/67), [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72).
+
+### P2 — Campaign QA and distribution
+Test full campaign, DX12/Vulkan, original/true wide and authorized profiles. Validate RecompLauncher package, manifest and clean install separately.
+
+- [ ] Complete room and boss coverage
+- [ ] Record evidence in feature assurance registry
+- [ ] Verify release package and launcher integration
+
+**Exit gate:** Reviewed campaign evidence; no automatic Beta promotion. Tracking: [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72), [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73).
+
+### P3 — Independent platforms and extensions
+Maintain Linux and Android as separate deliverables. Other managers and localization research retain their own trackers; do not expand gameplay scope before stability.
+
+- [ ] Review platform-specific runtime evidence
+- [ ] Continue authorized localization and terminology research
+- [ ] Prioritize optional managers against stability
+
+**Exit gate:** Per-feature and per-platform evidence; no implied release dates. Tracking: [#36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36), [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37), [#38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38), [#40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40), [#52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52), [#61](https://github.com/Neguchads/cdos-nintendods-recomp/issues/61), [#63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63), [#70](https://github.com/Neguchads/cdos-nintendods-recomp/issues/70), [#71](https://github.com/Neguchads/cdos-nintendods-recomp/issues/71).
+
+No tasks above are marked completed. Historical roadmap follows.
+
+---
+
 **[English](#english) | [Português (BR)](#português-br)**
 
 ---

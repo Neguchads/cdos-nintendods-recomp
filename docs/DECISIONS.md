@@ -1,5 +1,13 @@
 # Technical Decisions / Decisões Técnicas — Castlevania: Dawn of Sorrow: Recompiled
 
+## Documentation architecture proposal — 2026-11-29
+
+> **Branch safety / current status (2026-11-29):** this is the legacy `development` branch. Before this documentation-only update it was 4 commits ahead and 50 behind `main` (`33a6991`). Historical sections below describe older builds, not the current public release or permission to distribute old bundled mods. Current release documentation is on [main](https://github.com/Neguchads/cdos-nintendods-recomp/tree/main). Follow #72 and #73: do not merge, reset, force-push, or open a public PR from unreviewed legacy content. Audit provenance and obtain separate authorization for clean-source adoption first. No runtime changes or test results are claimed.
+
+See [portal maintenance contract](PROJECT_PORTAL.md) for data-driven generation, reusable UI components, reactive state and visualization. This is a documentation-only architecture, not a replacement for the C++/Dear ImGui runtime (#65). Existing decisions below are historical; current decisions are on [main](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/DECISIONS.md). No new ADR number is assigned to avoid conflicting with current main.
+
+---
+
 **[English](#english) | [Português (BR)](#português-br)**
 
 ---
