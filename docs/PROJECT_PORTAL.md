@@ -26,3 +26,7 @@ GitHub renders Markdown but does not execute JavaScript in repository file previ
 - [ ] After authorized baseline reconciliation, add deterministic generator integration and tests. Update HANDOFF and ROADMAP with verified outcomes.
 
 This portal is documentation only. The runtime's shared C++/Dear ImGui design remains #65 and is not replaced by HTML. No public PR or deployment is authorized from legacy development (#73).
+
+## Offline consistency checker
+
+Run `node tools/quality/check-project-portal.mjs` from this checkout. Optionally pass the exact canonical registry JSON path from a reviewed main checkout to compare data. The checker validates embedded schema basics, unique IDs, issue/roadmap references, QA rows, source metadata, local navigation anchors and JavaScript syntax; it does not execute browser interactions or establish runtime test success. Integrate it into the canonical generator and non-release CI only after clean baseline adoption (#72/#73).

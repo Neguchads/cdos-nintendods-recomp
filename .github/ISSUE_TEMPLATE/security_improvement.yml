@@ -1,0 +1,35 @@
+name: "Security improvement"
+description: "Propose non-sensitive defensive improvements"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues/PRs, the feature inventory and roadmap before submitting. Do not include ROMs, private saves, secrets or unauthorized assets.
+  - type: input
+    id: baseline
+    attributes:
+      label: Baseline or related issue
+      description: Exact commit, version or relevant issue.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and threat model
+      description: Describe security goals and affected boundary without publishing exploit or secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed mitigation
+      description: Describe safe change and compatibility risks.
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: Validation and rollback
+      description: Define tests and rollback.
+    validations:
+      required: true

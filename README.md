@@ -279,3 +279,8 @@ integridade estão descritos em [docs/CI_AUTOMATION.md](docs/CI_AUTOMATION.md).
 A publicação de releases permanece sujeita a revisão humana.
 
 Para ativar o Sccache localmente (PowerShell): `$env:NDS_SCCACHE = "1"`. Veja [docs/BUILD_CACHE.md](docs/BUILD_CACHE.md) para instalação e uso; a opção não é permanente.
+
+
+## P0 governance follow-up — 2026-11-29
+
+The [baseline audit](docs/DEVELOPMENT_BASELINE_AUDIT.md) records all five previously exclusive commits and explicitly rejects blind legacy integration. [Governance proposal](GOVERNANCE.md) and English issue/PR templates are staged on legacy development; public defaults and branch protection are unchanged. Main's creator-respect policy and package guards must be preserved. Next: obtain explicit approval for clean-source adoption, then apply the reviewed documentation/templates and enable non-release quality gates on the reconciled baseline. No runtime or release changes.

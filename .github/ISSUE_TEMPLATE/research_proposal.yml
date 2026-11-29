@@ -1,0 +1,42 @@
+name: "Research proposal"
+description: "Evaluate feasibility and reusable approaches"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues/PRs, the feature inventory and roadmap before submitting. Do not include ROMs, private saves, secrets or unauthorized assets.
+  - type: input
+    id: baseline
+    attributes:
+      label: Baseline or related issue
+      description: Exact commit, version or relevant issue.
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Research question
+      description: State the question and known constraints.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source and provenance
+      description: Link candidate sources, versions and licenses; distinguish facts from hypotheses.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method and deliverables
+      description: Explain the comparison, experiment or documentation deliverable.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Decision criteria
+      description: Define what evidence supports adoption or rejection.
+    validations:
+      required: true

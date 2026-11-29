@@ -163,3 +163,8 @@ No tasks above are marked completed. Historical roadmap follows.
 - Promoção opcional de futuros blocos caso sessões em áreas muito avançadas do castelo registrem novos endereços nos manifestos de cobertura (`play-profile.bat`).
 
 [Voltar ao topo / Back to top](#roadmap--castlevania-dawn-of-sorrow-recompiled-acve)
+
+
+## P0 governance follow-up — 2026-11-29
+
+The [baseline audit](docs/DEVELOPMENT_BASELINE_AUDIT.md) records all five previously exclusive commits and explicitly rejects blind legacy integration. [Governance proposal](GOVERNANCE.md) and English issue/PR templates are staged on legacy development; public defaults and branch protection are unchanged. Main's creator-respect policy and package guards must be preserved. Next: obtain explicit approval for clean-source adoption, then apply the reviewed documentation/templates and enable non-release quality gates on the reconciled baseline. No runtime or release changes.

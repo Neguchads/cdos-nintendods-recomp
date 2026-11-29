@@ -1,0 +1,42 @@
+name: "Technical implementation"
+description: "Define a focused engineering task"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues/PRs, the feature inventory and roadmap before submitting. Do not include ROMs, private saves, secrets or unauthorized assets.
+  - type: input
+    id: baseline
+    attributes:
+      label: Baseline or related issue
+      description: Exact commit, version or relevant issue.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and motivation
+      description: Describe affected subsystems and exclusions.
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Design and alternatives
+      description: Describe implementation boundaries, compatibility and alternatives.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance and regression tests
+      description: Specify observable criteria and required evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and dependencies
+      description: Record dependencies, permissions and rollback.
+    validations:
+      required: false
