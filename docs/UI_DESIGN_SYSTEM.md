@@ -1,6 +1,6 @@
 # Shared native UI design system / Sistema visual nativo compartilhado
 
-Status: **Proposed — not implemented or runtime-verified.** Tracking: [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65). Android [#52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and Linux [#63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) remain independent deliverables.
+Status: **Windows Pilot Integrated (`Home`, `Display`, `Controls`, `Cheats` + graphical controller glyphs; remaining tabs and `480x320` interactive/multi-backend sign-off ongoing).** Tracking: [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65). Android [#52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and Linux [#63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) remain independent deliverables.
 
 ## English
 
@@ -32,8 +32,8 @@ This is a proposed architecture, not a claim about current source organization. 
 
 ### Windows-first implementation plan
 
-- [ ] Audit existing F1 panels, localization, navigation and configuration bindings.
-- [ ] Define common widgets and theme tokens; pilot Home and Screen & Layout.
+- [x] Audit existing F1 panels, localization, navigation and configuration bindings.
+- [x] Define common widgets and theme tokens (`ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`); pilot `Home`, `Screen & Layout`, `Controls`, and `Cheats` with vector controller glyphs (PlayStation/Xbox/Nintendo/Keyboard).
 - [ ] Test mouse, keyboard and controller focus, toggles, settings reload, and EN/PT-BR labels.
 - [ ] Test 480×320, 640×480 and desktop sizes; avoid clipped controls or inaccessible scrolling.
 - [ ] Extend Graphics, Audio, Controls, Mods & Campaigns, Performance & Dev; reuse components for future managers.

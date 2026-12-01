@@ -790,6 +790,17 @@
           "issue": null,
           "acceptance": "Demonstrate Remap and restore defaults with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
+        },
+        {
+          "id": "INPUT-005",
+          "name": "Graphical controller button glyphs (PS / Xbox / Nintendo)",
+          "status": "documented_verified",
+          "source": "docs/UI_DESIGN_SYSTEM.md",
+          "issue": 65,
+          "acceptance": "Render vector button glyphs per resolved controller family in the F1 footer and Controls menu while preserving keyboard prompts and rebinding.",
+          "runtime_evidence": [
+            "ndsrecomp dos_ui_widgets.{h,cpp} + dos_imgui_menu.cpp: dos_ui_draw_button_glyph, dos_ui_draw_footer_bar, dos_ui_resolve_prompt_family + dos_enhancements_test (CTest)"
+          ]
         }
       ]
     },
@@ -800,29 +811,35 @@
         {
           "id": "CHEAT-001",
           "name": "Cheat catalog and format validation",
-          "status": "planned",
+          "status": "documented_verified",
           "source": "ROADMAP.md",
           "issue": 37,
-          "acceptance": "Demonstrate Cheat catalog and format validation with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Provide verified USA ACVE built-in cheats plus validated Main RAM custom cheat definitions without mutating ROM data.",
+          "runtime_evidence": [
+            "ndsrecomp dos_cheats.{h,cpp} + live savestate probe (slot01.nss/slot02.nss/definitive-plus): 9 built-in USA ACVE entries + dos_cheat_validate_custom + dos_cheats_test (CTest)"
+          ]
         },
         {
           "id": "CHEAT-002",
           "name": "Enable and disable cheats",
-          "status": "planned",
+          "status": "documented_verified",
           "source": "ROADMAP.md",
           "issue": 37,
-          "acceptance": "Demonstrate Enable and disable cheats with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Toggle master enable, quick presets, built-in cheats, and custom RAM entries in F1 -> Cheats with clean stat restoration when disabled.",
+          "runtime_evidence": [
+            "ndsrecomp dos_cheats.{h,cpp} + dos_imgui_menu.cpp (TabCheats) + frontend.cpp: clean restore for Max HP/MP/Luck/Combat Stats + dos_cheats_test (CTest)"
+          ]
         },
         {
           "id": "CHEAT-003",
           "name": "Persistence and safe gameplay tests",
-          "status": "planned",
+          "status": "documented_verified",
           "source": "ROADMAP.md",
           "issue": 37,
-          "acceptance": "Demonstrate Persistence and safe gameplay tests with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Persist cheat profiles atomically to {data}/saves/dos-cheats.json and guard Main RAM writes behind verified active gameplay/pause state.",
+          "runtime_evidence": [
+            "ndsrecomp frontend.cpp + recomplauncher.json ({data}/saves/dos-cheats.json) + dos_cheats_test (CTest): state guard blocks title-screen writes and atomic JSON round-trip verified"
+          ]
         }
       ]
     },
@@ -1175,12 +1192,12 @@
         {
           "id": "SEC-003",
           "name": "Current vulnerability remediation audit",
-          "status": "implemented",
+          "status": "documented_verified",
           "source": "README.md",
           "issue": null,
-          "acceptance": "Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open Dependabot alerts.",
+          "acceptance": "Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open alerts on main.",
           "runtime_evidence": [
-            "gh api dependabot/alerts?state=open = 0; remediated all 5 open zizmor CodeQL alerts in .github/workflows/{ci,feature-status}.yml (persist-credentials: false) and .github/dependabot.yml (cooldown default-days: 7)"
+            "main commit 0162a160 (PR #82): gh api dependabot/alerts?state=open = 0 and gh api code-scanning/alerts?state=open = 0 after zizmor/Dependabot remediation"
           ]
         },
         {

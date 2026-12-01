@@ -8,8 +8,12 @@
 
 ## English
 
-### Current Technical State (`Post-v1.3.1` — Save Interop `#72` + QA/Sec Audit `#73`)
-- **Latest Slice (P0 Save Interop + Workflow Security Remediation + Release Audit):**
+### Current Technical State (`Post-v1.3.1` — Native UI Cards, Controller Glyphs `#65` & Cheat Manager `#37`)
+- **Latest Slice (P1 UI Design System Pilot + Vector Controller Glyphs + F1 Cheat Manager):**
+  - **Shared UI Widgets & Graphical Glyphs (`#65` Pilot, `INPUT-005`):** Added `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (Status/Feature/Selection Cards, Collapsible Sections, responsive 1/2-column helpers, and `ImDrawList` vector glyphs for PlayStation, Xbox, Nintendo, and Keyboard keycaps), piloted in `Home`, `Display`, `Controls` (table + preview card), `Cheats`, and the footer bar (`dos_enhancements_test` CTest).
+  - **Cheat Manager (`#37`, `CHEAT-001..003`):** Added verified USA (`ACVE`) Main RAM cheat engine (`ndsrecomp/runner/src/dos_cheats.{h,cpp}`, `F1 -> Cheats` tab, `{data}/saves/dos-cheats.json`, `recomplauncher.json` `"saves"` entry), 9 built-in cheats (Infinite HP/MP, Max HP/MP 999, Max Luck 99, Max Combat Stats 99, Max Gold, 2x EXP, +10k Gold) with clean stat restoration and gameplay/pause state guard, presets (*Off*, *Soul Farming*, *God Mode*), and custom 8/16/32-bit RAM editor (`dos_cheats_test` CTest).
+  - **`SEC-003` Verified:** Confirmed `0` open Dependabot alerts and `0` open CodeQL/`zizmor` alerts on `main` (`0162a160`) after PR #82.
+- **Previous Slice (P0 Save Interop `#72` + Workflow Security Remediation + Release Audit):**
   - **`.sav` / `.dsv` Save Interop (`#72`):** Added `nds_battery_save_parse_import`, `nds_battery_save_load_import_file`, and `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), SDL3 `Import Save (.sav/.dsv)...` / `Export Save (.sav/.dsv)...` buttons & dialogs (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` with mandatory `{data}/backups/` snapshot before overwrite + live soft reset), plus offline Python CLI `tools/save_interop.py`. Verified by `battery_save_test` (CTest) and `tests/test_save_interop.py`.
   - **QA & Security Remediation (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Remediated all 5 open `zizmor` CodeQL alerts (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), verified `v1.3.1` archive SHA-256 (`tools/rbs_artifact.py`), `recomplauncher.json` (`50` settings / `36` INI keys), media kit, and updated `quality/features.json` + dashboard SVGs (`node tools/quality/generate-dashboard.mjs`).
 - **Previous Release (`v1.3.1` — Widescreen Stabilization & Minimap UX: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**
@@ -87,8 +91,12 @@ python tools/prepare_media_assets.py --check-only
 
 ## Português (BR)
 
-### Estado Técnico Atual (`Pós-v1.3.1` — Interop de Saves `#72` + Auditoria QA/Sec `#73`)
-- **Última fatia (P0 Interop `.sav`/`.dsv` + Remediação de Segurança CI + Auditoria de Release):**
+### Estado Técnico Atual (`Pós-v1.3.1` — UI em Cards, Glifos de Controle `#65` & Cheat Manager `#37`)
+- **Última fatia (P1 Piloto Design System + Glifos Vetoriais de Controle + Gerenciador de Cheats):**
+  - **Componentes UI & Glifos Gráficos (Piloto `#65`, `INPUT-005`):** Adicionado `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (cards de status/seleção/seções, colunas responsivas e glifos vetoriais `ImDrawList` para PlayStation, Xbox, Nintendo e Teclado), integrado em `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé (`dos_enhancements_test` CTest).
+  - **Cheat Manager (`#37`, `CHEAT-001..003`):** Motor em RAM Principal USA (`ACVE`) em `dos_cheats.{h,cpp}` + aba `Cheats` + JSON atômico em `{data}/saves/dos-cheats.json` (`recomplauncher.json`), 9 cheats verificados com guarda de estado e restauração limpa ao desligar, 3 perfis rápidos e editor customizado 8/16/32-bit (`dos_cheats_test` CTest).
+  - **`SEC-003` Verificado:** `0` alertas Dependabot e `0` alertas CodeQL/`zizmor` na `main` (`0162a160`) após o PR #82.
+- **Fatia Anterior (P0 Interop `.sav`/`.dsv` `#72` + Remediação de Segurança CI + Auditoria de Release):**
   - **Importar/Exportar Saves (`.sav` / `.dsv`, `#72`):** Implementados `nds_battery_save_parse_import`, `nds_battery_save_load_import_file` e `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), botões/diálogos SDL3 no `F1 -> Início` (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` com backup obrigatório em `{data}/backups/` antes de substituir + soft reset ao vivo) e CLI offline `tools/save_interop.py`. Verificado via `battery_save_test` (CTest) e `tests/test_save_interop.py`.
   - **Segurança & Auditoria (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Corrigidos todos os 5 alertas `zizmor` do CodeQL (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), validado ZIP `v1.3.1` via `tools/rbs_artifact.py`, `recomplauncher.json` (`50` opções / `36` chaves INI) e kit de mídia, atualizando `quality/features.json` e o painel SVG (`node tools/quality/generate-dashboard.mjs`).
 - **Release Anterior (`v1.3.1` — Estabilização Widescreen & UX do Minimapa: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**

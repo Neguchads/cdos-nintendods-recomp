@@ -1,15 +1,12 @@
-# Notas de Sessão (Fatia P0 — Interop de Saves `#72` + Auditoria QA/Sec `#73`)
+# Notas de Sessão (Fatia 2 P1 — UI em Cards & Glifos `#65` + Cheat Manager `#37`)
 
 ## Feito
-- **Interop de Saves `.sav` / `.dsv` (`#72`):**
-  - `ndsrecomp/runner/src/battery_save.{h,cpp}` + `io.{h,cpp}`: leitura, validação exata (8.192 B `.sav` ou 8.314 B `.dsv` terminado em `"|-DESMUME SAVE-|"`), gravação `.dsv` e `nds_io_replace_cartridge_save`.
-  - `ndsrecomp/runner/src/{dos_i18n,dos_imgui_menu,frontend}`: botões `Importar Save (.sav/.dsv)...` e `Exportar Save (.sav/.dsv)...` na aba `Início` do menu `F1`, com backup automático em `{data}/backups/` antes de sobrescrever o EEPROM ativo e soft reset ao vivo.
-  - `tools/save_interop.py` + `tests/test_save_interop.py` + `tests/battery_save_test.cpp`: CLI offline + cobertura automatizada C++/Python.
-- **Segurança e Auditoria P0 (`QA-003`, `SEC-003`, `SEC-004`, `#73`):**
-  - Corrigidos todos os 5 alertas `zizmor` (`persist-credentials: false` em `ci.yml`/`feature-status.yml` e `cooldown` de 7 dias em `dependabot.yml`).
-  - Validado ZIP `v1.3.1` (`rbs_artifact.py`), manifesto `recomplauncher.json` (`50` opções / `36` chaves INI) e mídia (`prepare_media_assets.py`); atualizados `quality/features.json` (`SAVE-005`, `SAVE-006`, `QA-003`, `SEC-003`, `SEC-004`) e o painel SVG.
+- **Piloto UI Design System & Glifos Vetoriais de Controle (`#65`, `INPUT-005`):**
+  - `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`: cards (`DosUiBeginCard`, `DosUiSelectionCard`, `DosUiStatusCard`), seções recolhíveis, layout responsivo (1/2 colunas) e glifos gráficos via `ImDrawList` (PlayStation, Xbox, Nintendo e teclas) em `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé do menu `F1`.
+- **Cheat Manager no `F1` (`#37`, `CHEAT-001..003`):**
+  - `ndsrecomp/runner/src/dos_cheats.{h,cpp}` + `tests/dos_cheats_test.cpp`: catálogo com 9 cheats verificados na RAM USA (`ACVE`) (HP/MP Infinito, HP/MP Max 999, Sorte 99, Status 99, Ouro Max, 2x EXP, +10k Ouro), perfis rápidos, restauração limpa ao desativar, guarda de modo de jogo (`0x02`/`0x0A`), editor customizado 8/16/32-bit e persistência JSON em `{data}/saves/dos-cheats.json` (incluída em `recomplauncher.json`).
+- **Qualidade & Segurança:** `SEC-003` promovido para `documented_verified` (`0` alertas CodeQL/`zizmor` + `0` Dependabot na `main` pós-PR #82); `Cheat Manager` elevado de `0%` para `100%`.
 
 ## Falta / Próximos passos
-- **Fatia 2 (P1):** Probe de RAM ao vivo (`slot01.nss` / `slot02.nss`) + Sistema de Cards/Glifos Gráficos (`#65`) + Cheat Manager no `F1` (`#37`).
 - **Fatia 3 (P1):** Detector avançado de conflitos de mods e overlays (`#67`).
-- **Pendências contínuas:** Playtest de campanha tardia para promover *Widescreen 2D* (`#72`) e validação no app externo RecompLauncher (`#73`).
+- **Pendências contínuas:** Expandir cards `#65` para abas restantes + teste visual `480x320` interativo; playtest tardio do Widescreen 2D (`#72`) e validação no app externo RecompLauncher (`#73`).

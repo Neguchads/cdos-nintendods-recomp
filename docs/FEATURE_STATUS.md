@@ -16,7 +16,7 @@ Baseline: `v1.3.1` / `8e212b8eecd390edfaf6c954c7758106bf1346fd`. Documentary inv
   <img alt="Subsystem progress" src="../assets/dashboard/subsystems.svg" width="880">
 </picture>
 
-**Implementation coverage: 63% · Documented verification: 50% · Newly registered evidence: 7% · 126 requirements.**
+**Implementation coverage: 65% · Documented verification: 54% · Newly registered evidence: 10% · 127 requirements.**
 
 Implementation = (documented verified + implemented + beta) / total; partial is not counted as complete. Documented verification is a historical documentation claim, not an independent re-test. New evidence coverage counts requirements with a recorded evidence reference; it does not measure pass rate. Percentages are rounded, depend on the catalog scope and do not represent effort or release readiness.
 
@@ -32,8 +32,8 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | Custom Music Manager | 42 | 36% | 36% | 22 | 2 |
 | Mod Manager | 7 | 86% | 71% | 0 | 1 |
 | HD Texture Manager | 3 | 0% | 0% | 3 | 0 |
-| Input System | 4 | 100% | 100% | 0 | 0 |
-| Cheat Manager | 3 | 0% | 0% | 3 | 0 |
+| Input System | 5 | 100% | 100% | 0 | 0 |
+| Cheat Manager | 3 | 100% | 100% | 0 | 0 |
 | Save System | 6 | 100% | 100% | 0 | 0 |
 | Localization | 4 | 75% | 75% | 1 | 0 |
 | Performance | 3 | 67% | 67% | 0 | 1 |
@@ -42,7 +42,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | Android Platform | 4 | 25% | 0% | 3 | 0 |
 | RecompLauncher | 3 | 100% | 100% | 0 | 0 |
 | Build System | 4 | 75% | 0% | 0 | 1 |
-| Security | 4 | 100% | 25% | 0 | 0 |
+| Security | 4 | 100% | 50% | 0 | 0 |
 | Quality Assurance | 4 | 75% | 25% | 0 | 1 |
 | Documentation | 4 | 100% | 0% | 0 | 0 |
 
@@ -171,14 +171,15 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | INPUT-002 | Gamepad mapping | Documented verified | [source](../README.md) | — | Demonstrate Gamepad mapping with a reproducible test or review appropriate to the subsystem. | 0 |
 | INPUT-003 | Touch input and magic seals | Documented verified | [source](../README.md) | — | Demonstrate Touch input and magic seals with a reproducible test or review appropriate to the subsystem. | 0 |
 | INPUT-004 | Remap and restore defaults | Documented verified | [source](../README.md) | — | Demonstrate Remap and restore defaults with a reproducible test or review appropriate to the subsystem. | 0 |
+| INPUT-005 | Graphical controller button glyphs (PS / Xbox / Nintendo) | Documented verified | [source](../docs/UI_DESIGN_SYSTEM.md) | [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65) | Render vector button glyphs per resolved controller family in the F1 footer and Controls menu while preserving keyboard prompts and rebinding. | 1 |
 
 ## Cheat Manager
 
 | ID | Feature | Status | Source | Issue | Acceptance criterion | New evidence |
 |---|---|---|---|---|---|---|
-| CHEAT-001 | Cheat catalog and format validation | Planned | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Demonstrate Cheat catalog and format validation with a reproducible test or review appropriate to the subsystem. | 0 |
-| CHEAT-002 | Enable and disable cheats | Planned | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Demonstrate Enable and disable cheats with a reproducible test or review appropriate to the subsystem. | 0 |
-| CHEAT-003 | Persistence and safe gameplay tests | Planned | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Demonstrate Persistence and safe gameplay tests with a reproducible test or review appropriate to the subsystem. | 0 |
+| CHEAT-001 | Cheat catalog and format validation | Documented verified | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Provide verified USA ACVE built-in cheats plus validated Main RAM custom cheat definitions without mutating ROM data. | 1 |
+| CHEAT-002 | Enable and disable cheats | Documented verified | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Toggle master enable, quick presets, built-in cheats, and custom RAM entries in F1 -> Cheats with clean stat restoration when disabled. | 1 |
+| CHEAT-003 | Persistence and safe gameplay tests | Documented verified | [source](../ROADMAP.md) | [#37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37) | Persist cheat profiles atomically to {data}/saves/dos-cheats.json and guard Main RAM writes behind verified active gameplay/pause state. | 1 |
 
 ## Save System
 
@@ -256,7 +257,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 |---|---|---|---|---|---|---|
 | SEC-001 | Clean-room and package allowlist | Implemented | [source](../README.md) | — | Demonstrate Clean-room and package allowlist with a reproducible test or review appropriate to the subsystem. | 0 |
 | SEC-002 | Dependency update configuration | Implemented | [source](../README.md) | — | Demonstrate Dependency update configuration with a reproducible test or review appropriate to the subsystem. | 0 |
-| SEC-003 | Current vulnerability remediation audit | Implemented | [source](../README.md) | — | Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open Dependabot alerts. | 1 |
+| SEC-003 | Current vulnerability remediation audit | Documented verified | [source](../README.md) | — | Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open alerts on main. | 1 |
 | SEC-004 | Release supply-chain verification | Documented verified | [source](../README.md) | [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73) | Verify v1.3.1 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards. | 1 |
 
 ## Quality Assurance
