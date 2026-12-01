@@ -67,13 +67,18 @@ def format_dsv_bytes(eeprom: bytes, expected_size: int = EEPROM_SIZE) -> bytes:
 
 
 def _write_atomic(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_name(path.name + ".tmp")
-    with tmp_path.open("wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(tmp_path, path)
+    if path.is_dir():
+        raise SaveInteropError(f"destination is a directory: {path}")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = path.with_name(path.name + ".tmp")
+        with tmp_path.open("wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except OSError as exc:
+        raise SaveInteropError(f"cannot write save file {path}: {exc}") from exc
 
 
 def inspect_save(path: Path | str, expected_size: int = EEPROM_SIZE) -> dict[str, Any]:
@@ -81,7 +86,10 @@ def inspect_save(path: Path | str, expected_size: int = EEPROM_SIZE) -> dict[str
     p = Path(path)
     if not p.is_file():
         raise SaveInteropError(f"save file not found: {p}")
-    raw = p.read_bytes()
+    try:
+        raw = p.read_bytes()
+    except OSError as exc:
+        raise SaveInteropError(f"cannot read save file {p}: {exc}") from exc
     eeprom, fmt = parse_save_bytes(raw, expected_size=expected_size)
     return {
         "path": str(p),
@@ -103,15 +111,25 @@ def import_save(
     dst_path = Path(dst)
     if not src_path.is_file():
         raise SaveInteropError(f"source save not found: {src_path}")
-    eeprom, fmt = parse_save_bytes(src_path.read_bytes(), expected_size=expected_size)
+    if dst_path.is_dir():
+        raise SaveInteropError(f"destination is a directory: {dst_path}")
+    try:
+        src_bytes = src_path.read_bytes()
+    except OSError as exc:
+        raise SaveInteropError(f"cannot read source save {src_path}: {exc}") from exc
+    eeprom, fmt = parse_save_bytes(src_bytes, expected_size=expected_size)
 
     backup_path: Path | None = None
     if dst_path.exists():
         bdir = Path(backup_dir) if backup_dir is not None else (dst_path.parent / "backups")
-        bdir.mkdir(parents=True, exist_ok=True)
+        try:
+            bdir.mkdir(parents=True, exist_ok=True)
+            existing_bytes = dst_path.read_bytes()
+        except OSError as exc:
+            raise SaveInteropError(f"cannot prepare backup for {dst_path}: {exc}") from exc
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         backup_path = bdir / f"{dst_path.stem}-pre-import-{stamp}{dst_path.suffix or '.sav'}"
-        _write_atomic(backup_path, dst_path.read_bytes())
+        _write_atomic(backup_path, existing_bytes)
 
     _write_atomic(dst_path, eeprom)
     return {
@@ -134,7 +152,13 @@ def export_save(
     dst_path = Path(dst)
     if not src_path.is_file():
         raise SaveInteropError(f"source save not found: {src_path}")
-    eeprom, src_fmt = parse_save_bytes(src_path.read_bytes(), expected_size=expected_size)
+    if dst_path.is_dir():
+        raise SaveInteropError(f"destination is a directory: {dst_path}")
+    try:
+        src_bytes = src_path.read_bytes()
+    except OSError as exc:
+        raise SaveInteropError(f"cannot read source save {src_path}: {exc}") from exc
+    eeprom, src_fmt = parse_save_bytes(src_bytes, expected_size=expected_size)
 
     target_fmt = fmt.lower()
     if target_fmt == "auto":

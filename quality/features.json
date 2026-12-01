@@ -874,7 +874,7 @@
           "issue": null,
           "acceptance": "Verify exact 8,192-byte EEPROM save serialization, atomic write, corruption rejection, and mod-stack isolation via automated C++/Python regression tests.",
           "runtime_evidence": [
-            "battery_save_test (CTest) + tests/test_save_interop.py + tests/test_mod_pipeline.py: verified atomic writes, corrupted footer/size rejection, and save-namespace isolation"
+            "battery_save_test (CTest) + tests/test_save_interop.py + tests/test_p3_p4_mods.py: verified atomic writes, corrupted footer/size rejection, and save-namespace isolation"
           ]
         },
         {

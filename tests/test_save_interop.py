@@ -100,6 +100,18 @@ class SaveInteropTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("ERROR:", err.getvalue())
 
+    def test_directory_destination_raises_save_interop_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            sav_path = tmp_path / "dos.sav"
+            sav_path.write_bytes(self.eeprom)
+            dst_dir = tmp_path / "dir_target"
+            dst_dir.mkdir()
+            with self.assertRaises(save_interop.SaveInteropError):
+                save_interop.import_save(sav_path, dst_dir)
+            with self.assertRaises(save_interop.SaveInteropError):
+                save_interop.export_save(sav_path, dst_dir)
+
 
 if __name__ == "__main__":
     unittest.main()
