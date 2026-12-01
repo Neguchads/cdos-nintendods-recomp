@@ -1,9 +1,9 @@
 {
   "baseline": "8e212b8eecd390edfaf6c954c7758106bf1346fd",
   "overall": {
-    "total": 127,
+    "total": 128,
     "counts": [
-      68,
+      69,
       13,
       2,
       3,
@@ -13,9 +13,9 @@
       0,
       0
     ],
-    "implemented": 65,
+    "implemented": 66,
     "documented": 54,
-    "evidenced": 10
+    "evidenced": 11
   },
   "subsystems": [
     {
@@ -135,9 +135,9 @@
     {
       "id": "MODS",
       "name": "Mod Manager",
-      "total": 7,
+      "total": 8,
       "counts": [
-        5,
+        6,
         0,
         1,
         0,
@@ -147,9 +147,9 @@
         0,
         0
       ],
-      "implemented": 86,
-      "documented": 71,
-      "evidenced": 0
+      "implemented": 88,
+      "documented": 75,
+      "evidenced": 13
     },
     {
       "id": "TEXTURE",

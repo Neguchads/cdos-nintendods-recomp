@@ -1,12 +1,14 @@
-# Notas de Sessão (Fatia 2 P1 — UI em Cards & Glifos `#65` + Cheat Manager `#37`)
+# Notas de Sessão (Fatia 3 P1 — Detector Avançado de Conflitos de Mods & Overlays `#67`)
 
 ## Feito
-- **Piloto UI Design System & Glifos Vetoriais de Controle (`#65`, `INPUT-005`):**
-  - `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`: cards (`DosUiBeginCard`, `DosUiSelectionCard`, `DosUiStatusCard`), seções recolhíveis, layout responsivo (1/2 colunas) e glifos gráficos via `ImDrawList` (PlayStation, Xbox, Nintendo e teclas) em `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé do menu `F1`.
-- **Cheat Manager no `F1` (`#37`, `CHEAT-001..003`):**
-  - `ndsrecomp/runner/src/dos_cheats.{h,cpp}` + `tests/dos_cheats_test.cpp`: catálogo com 9 cheats verificados na RAM USA (`ACVE`) (HP/MP Infinito, HP/MP Max 999, Sorte 99, Status 99, Ouro Max, 2x EXP, +10k Ouro), perfis rápidos, restauração limpa ao desativar, guarda de modo de jogo (`0x02`/`0x0A`), editor customizado 8/16/32-bit e persistência JSON em `{data}/saves/dos-cheats.json` (incluída em `recomplauncher.json`).
-- **Qualidade & Segurança:** `SEC-003` promovido para `documented_verified` (`0` alertas CodeQL/`zizmor` + `0` Dependabot na `main` pós-PR #82); `Cheat Manager` elevado de `0%` para `100%`.
+- **Fatia 1 P0 (`#72` `.sav`/`.dsv` + `#73` / `QA-003` / `SEC-003` / `SEC-004`, PR #82 mergeado):** Interop completo de saves, zero alertas `zizmor`/Dependabot abertos e pacote `v1.3.1` auditado.
+- **Fatia 2 P1 (`#65` Piloto UI & Glifos + `#37` Cheat Manager, PR #83 mergeado):** Cards responsivos, glifos vetoriais de controle e motor de cheats USA `ACVE` em 100% (Issue `#37` fechada).
+- **Fatia 3 P1 (`#67` Detector Avançado de Overlays & Conflitos, `MODS-008`):**
+  - `ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `tests/dos_nds_rom_audit_test.cpp`: parser estrutural de cabeçalho NDS, CRC-16, FNT, FAT e tabelas de overlays ARM9/ARM7 integrado em `dos_mod_registry.cpp` com bloqueio seguro pré-boot e cards/indicadores no `F1 -> Mods & Campanhas`.
+  - `tools/mod_audit.py` + `tests/test_mod_audit.py`: auditoria offline CLI (verificada `clean` na ROM USA `ACVE` real e em fixtures clean-room DSVEdit/overlay) + `docs/MOD_COMPATIBILITY_AUDIT.md`.
 
 ## Falta / Próximos passos
-- **Fatia 3 (P1):** Detector avançado de conflitos de mods e overlays (`#67`).
-- **Pendências contínuas:** Expandir cards `#65` para abas restantes + teste visual `480x320` interativo; playtest tardio do Widescreen 2D (`#72`) e validação no app externo RecompLauncher (`#73`).
+- **Validações manuais em gameplay (externas / longo prazo):**
+  - Playtest completo mid/late-game do Widescreen 2D (`#72`) usando importador `.sav`/`.dsv`.
+  - Matriz manual de combinações de mods de terceiros no gameplay (PT-BR + Voice Restoration / Dawn of Dignity / No Magic Seals — `#67`).
+  - Migração das abas restantes do `F1` e captura interativa multi-backend em `480x320` (`#65`) + build no app externo RecompLauncher (`#73`).

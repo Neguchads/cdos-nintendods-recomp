@@ -16,7 +16,7 @@ Baseline: `v1.3.1` / `8e212b8eecd390edfaf6c954c7758106bf1346fd`. Documentary inv
   <img alt="Subsystem progress" src="../assets/dashboard/subsystems.svg" width="880">
 </picture>
 
-**Implementation coverage: 65% · Documented verification: 54% · Newly registered evidence: 10% · 127 requirements.**
+**Implementation coverage: 66% · Documented verification: 54% · Newly registered evidence: 11% · 128 requirements.**
 
 Implementation = (documented verified + implemented + beta) / total; partial is not counted as complete. Documented verification is a historical documentation claim, not an independent re-test. New evidence coverage counts requirements with a recorded evidence reference; it does not measure pass rate. Percentages are rounded, depend on the catalog scope and do not represent effort or release readiness.
 
@@ -30,7 +30,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | Display & Widescreen | 7 | 86% | 71% | 1 | 0 |
 | Audio Engine | 4 | 75% | 75% | 0 | 1 |
 | Custom Music Manager | 42 | 36% | 36% | 22 | 2 |
-| Mod Manager | 7 | 86% | 71% | 0 | 1 |
+| Mod Manager | 8 | 88% | 75% | 0 | 1 |
 | HD Texture Manager | 3 | 0% | 0% | 3 | 0 |
 | Input System | 5 | 100% | 100% | 0 | 0 |
 | Cheat Manager | 3 | 100% | 100% | 0 | 0 |
@@ -154,6 +154,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | MODS-005 | Manual-import community mod slots | Documented verified | [source](../README.md) | — | Demonstrate Manual-import community mod slots with a reproducible test or review appropriate to the subsystem. | 0 |
 | MODS-006 | Native offline seed mutator | Beta | [source](../README.md) | — | Demonstrate Native offline seed mutator with a reproducible test or review appropriate to the subsystem. | 0 |
 | MODS-007 | Full campaign compatibility for every mod | Unverified | [source](../README.md) | — | Demonstrate Full campaign compatibility for every mod with a reproducible test or review appropriate to the subsystem. | 0 |
+| MODS-008 | Structural NDS header, overlay, and FAT/FNT conflict diagnostics | Documented verified | [source](../docs/MOD_COMPATIBILITY_AUDIT.md) | [#67](https://github.com/Neguchads/cdos-nintendods-recomp/issues/67) | Parse NDS headers, FAT/FNT and ARM9/ARM7 overlay tables, classify overlapping patches and dual overlay edits before boot, and expose CLI + F1 UI diagnostic indicators. | 2 |
 
 ## HD Texture Manager
 

@@ -8,8 +8,11 @@
 
 ## English
 
-### Current Technical State (`Post-v1.3.1` — Native UI Cards, Controller Glyphs `#65` & Cheat Manager `#37`)
-- **Latest Slice (P1 UI Design System Pilot + Vector Controller Glyphs + F1 Cheat Manager):**
+### Current Technical State (`Post-v1.3.1` — Mod Overlay Diagnostics `#67`, UI Cards `#65` & Cheat Manager `#37`)
+- **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
+  - **C++ Structural Audit Engine (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Parses NDS header CRC-16 (`0x15E..0x15F`), ARM9/ARM7/FNT/FAT bounds, and 32-byte ARM9/ARM7 overlay tables; detects added/removed/relocated/modified overlays and ARM9/FAT/OVT collisions in streaming fashion inside `dos_mod_build_rom_from_registry` and fails safely before boot on `structurally_incompatible` mixes without modifying base ROM or saves (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
+  - **`F1 -> Mods & Campaigns` Diagnostics & Offline CLI (`tools/mod_audit.py`):** Exposes separate Import Support, Creator Permission, Tested Compatibility, and live Structural Diagnostics cards in `dos_imgui_menu.cpp`, plus reproducible offline CLI + JSON/Markdown reports verified clean on the real USA `ACVE` ROM and synthetic DSVEdit/overlay fixtures (`tests/test_mod_audit.py`). Documented in `docs/MOD_COMPATIBILITY_AUDIT.md`.
+- **Previous Slice (P1 UI Design System Pilot `#65` + Vector Controller Glyphs + F1 Cheat Manager `#37` — PR #83):**
   - **Shared UI Widgets & Graphical Glyphs (`#65` Pilot, `INPUT-005`):** Added `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (Status/Feature/Selection Cards, Collapsible Sections, responsive 1/2-column helpers, and `ImDrawList` vector glyphs for PlayStation, Xbox, Nintendo, and Keyboard keycaps), piloted in `Home`, `Display`, `Controls` (table + preview card), `Cheats`, and the footer bar (`dos_enhancements_test` CTest).
   - **Cheat Manager (`#37`, `CHEAT-001..003`):** Added verified USA (`ACVE`) Main RAM cheat engine (`ndsrecomp/runner/src/dos_cheats.{h,cpp}`, `F1 -> Cheats` tab, `{data}/saves/dos-cheats.json`, `recomplauncher.json` `"saves"` entry), 9 built-in cheats (Infinite HP/MP, Max HP/MP 999, Max Luck 99, Max Combat Stats 99, Max Gold, 2x EXP, +10k Gold) with clean stat restoration and gameplay/pause state guard, presets (*Off*, *Soul Farming*, *God Mode*), and custom 8/16/32-bit RAM editor (`dos_cheats_test` CTest).
   - **`SEC-003` Verified:** Confirmed `0` open Dependabot alerts and `0` open CodeQL/`zizmor` alerts on `main` (`0162a160`) after PR #82.
@@ -91,8 +94,11 @@ python tools/prepare_media_assets.py --check-only
 
 ## Português (BR)
 
-### Estado Técnico Atual (`Pós-v1.3.1` — UI em Cards, Glifos de Controle `#65` & Cheat Manager `#37`)
-- **Última fatia (P1 Piloto Design System + Glifos Vetoriais de Controle + Gerenciador de Cheats):**
+### Estado Técnico Atual (`Pós-v1.3.1` — Diagnóstico de Overlays `#67`, UI em Cards `#65` & Cheat Manager `#37`)
+- **Última fatia (P1 Detector Avançado de Conflitos de Mods e Overlays `#67`, `MODS-008`):**
+  - **Motor Estrutural C++ (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Valida cabeçalho NDS/CRC-16, seções ARM9/ARM7/FNT/FAT e tabelas de overlays ARM9/ARM7 em streaming; detecta overlays adicionados/realocados/colidentes e bloqueia composições `structurally_incompatible` antes do boot preservando ROM e saves isolados (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
+  - **Cards no `F1 -> Mods` & CLI (`tools/mod_audit.py`):** Exibe indicadores separados (Importação, Permissão do Autor, Status Testado e Diagnóstico Estrutural ao vivo) e gera relatórios JSON/Markdown reproduzíveis testados na ROM USA `ACVE` real e em fixtures clean-room (`tests/test_mod_audit.py`), documentados em `docs/MOD_COMPATIBILITY_AUDIT.md`.
+- **Fatia Anterior (P1 Piloto Design System `#65` + Glifos Vetoriais de Controle + Gerenciador de Cheats `#37` — PR #83):**
   - **Componentes UI & Glifos Gráficos (Piloto `#65`, `INPUT-005`):** Adicionado `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (cards de status/seleção/seções, colunas responsivas e glifos vetoriais `ImDrawList` para PlayStation, Xbox, Nintendo e Teclado), integrado em `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé (`dos_enhancements_test` CTest).
   - **Cheat Manager (`#37`, `CHEAT-001..003`):** Motor em RAM Principal USA (`ACVE`) em `dos_cheats.{h,cpp}` + aba `Cheats` + JSON atômico em `{data}/saves/dos-cheats.json` (`recomplauncher.json`), 9 cheats verificados com guarda de estado e restauração limpa ao desligar, 3 perfis rápidos e editor customizado 8/16/32-bit (`dos_cheats_test` CTest).
   - **`SEC-003` Verificado:** `0` alertas Dependabot e `0` alertas CodeQL/`zizmor` na `main` (`0162a160`) após o PR #82.
