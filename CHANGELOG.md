@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 (2026-12-01)
+
+### Added & Improved (PRs #82, #83, #84 — Issues #37, #65, #67, #72, #73)
+- **Emulator Save Interoperability (`.sav` / DeSmuME `.dsv`, #72):** added native 8,192-byte raw `.sav` and `.dsv` (`|-DESMUME SAVE-|` 122-byte footer) import/export in `F1 -> Home` (`battery_save.{h,cpp}`, `io.{h,cpp}`, `frontend.cpp`) with automatic pre-import backup in `{data}/backups/`, live soft reset on import, and offline CLI [`tools/save_interop.py`](tools/save_interop.py).
+- **F1 Cheat Manager (#37):** added an offline-verified USA (`ACVE`) Main RAM cheat engine (`dos_cheats.{h,cpp}`, new **`Cheats`** tab in `F1`, atomic persistence at `{data}/saves/dos-cheats.json` registered in `recomplauncher.json`), featuring gameplay/pause state guards, 9 built-in cheats (Infinite HP/MP, Max HP/MP 999, Max Luck 99, Max Combat Stats 99, Max Gold, 2x EXP, +10k Gold one-shot) with clean stat restoration when disabled, 3 quick presets, and a validated 8/16/32-bit Custom RAM Cheat Editor.
+- **Native UI Cards & Vector Controller Glyphs (Pilot for #65):** added reusable responsive card/badge widgets and crisp `ImDrawList` vector glyphs (`PlayStation`, `Xbox`, `Nintendo`, `Keyboard`) in `dos_ui_widgets.{h,cpp}`, piloted across `Home`, `Screen & Layout`, `Controls`, `Cheats`, `Mods`, and the dynamic footer bar.
+- **Advanced Mod & Overlay Conflict Diagnostics (#67):** added pre-boot C++ Nintendo DS header CRC-16, ARM9/ARM7/FNT/FAT, and 32-byte overlay-table inspection (`dos_nds_rom_audit.{h,cpp}` + streaming verification inside `dos_mod_build_rom_from_registry()`), blocking `structurally_incompatible` combinations cleanly before boot without modifying ROMs or isolated saves; surfaced Import Support / Creator Permission / Tested Status / live Structural Diagnostics cards in `F1 -> Mods & Campaigns`, plus offline CLI [`tools/mod_audit.py`](tools/mod_audit.py) and [`docs/MOD_COMPATIBILITY_AUDIT.md`](docs/MOD_COMPATIBILITY_AUDIT.md).
+- **Security & QA Remediation (#73):** resolved all 5 workflow/Dependabot `zizmor` alerts (`persist-credentials: false`, `cooldown: default-days: 7`) with 0 open alerts on `main`.
+
 ## 1.3.1 (2026-12-01)
 
 ### Fixed & Added (PR #77 — Issues #62, #64, #68, #69, #72)

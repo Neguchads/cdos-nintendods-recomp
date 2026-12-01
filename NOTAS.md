@@ -1,4 +1,4 @@
-# Notas de Sessão (Fatia 3 P1 — Detector Avançado de Conflitos de Mods & Overlays `#67`)
+# Notas de Sessão (`v1.4.0` — Interop `.sav`/`.dsv`, UI & Glifos, Cheat Manager & Auditoria de Overlays)
 
 ## Feito
 - **Fatia 1 P0 (`#72` `.sav`/`.dsv` + `#73` / `QA-003` / `SEC-003` / `SEC-004`, PR #82 mergeado):** Interop completo de saves, zero alertas `zizmor`/Dependabot abertos e pacote `v1.3.1` auditado.

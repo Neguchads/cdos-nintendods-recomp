@@ -8,7 +8,7 @@
 
 ## English
 
-### Current Technical State (`Post-v1.3.1` — Mod Overlay Diagnostics `#67`, UI Cards `#65` & Cheat Manager `#37`)
+### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
 - **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
   - **C++ Structural Audit Engine (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Parses NDS header CRC-16 (`0x15E..0x15F`), ARM9/ARM7/FNT/FAT bounds, and 32-byte ARM9/ARM7 overlay tables; detects added/removed/relocated/modified overlays and ARM9/FAT/OVT collisions in streaming fashion inside `dos_mod_build_rom_from_registry` and fails safely before boot on `structurally_incompatible` mixes without modifying base ROM or saves (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
   - **`F1 -> Mods & Campaigns` Diagnostics & Offline CLI (`tools/mod_audit.py`):** Exposes separate Import Support, Creator Permission, Tested Compatibility, and live Structural Diagnostics cards in `dos_imgui_menu.cpp`, plus reproducible offline CLI + JSON/Markdown reports verified clean on the real USA `ACVE` ROM and synthetic DSVEdit/overlay fixtures (`tests/test_mod_audit.py`). Documented in `docs/MOD_COMPATIBILITY_AUDIT.md`.
@@ -94,7 +94,7 @@ python tools/prepare_media_assets.py --check-only
 
 ## Português (BR)
 
-### Estado Técnico Atual (`Pós-v1.3.1` — Diagnóstico de Overlays `#67`, UI em Cards `#65` & Cheat Manager `#37`)
+### Estado Técnico Atual (`v1.4.0` — Diagnóstico de Overlays `#67`, UI em Cards `#65`, Cheat Manager `#37` & Interop `.sav`/`.dsv` `#72`)
 - **Última fatia (P1 Detector Avançado de Conflitos de Mods e Overlays `#67`, `MODS-008`):**
   - **Motor Estrutural C++ (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Valida cabeçalho NDS/CRC-16, seções ARM9/ARM7/FNT/FAT e tabelas de overlays ARM9/ARM7 em streaming; detecta overlays adicionados/realocados/colidentes e bloqueia composições `structurally_incompatible` antes do boot preservando ROM e saves isolados (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
   - **Cards no `F1 -> Mods` & CLI (`tools/mod_audit.py`):** Exibe indicadores separados (Importação, Permissão do Autor, Status Testado e Diagnóstico Estrutural ao vivo) e gera relatórios JSON/Markdown reproduzíveis testados na ROM USA `ACVE` real e em fixtures clean-room (`tests/test_mod_audit.py`), documentados em `docs/MOD_COMPATIBILITY_AUDIT.md`.
