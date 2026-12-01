@@ -10,7 +10,9 @@
   - Added camera-locked 1-screen room/boss arena detection (`0x020F7094` vs `0x020F7098`, cleanly restoring `wrap_x = 0`), independent-preflight `ov000` culling patches (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`), and Lost Village bridge water fill + cyan surface wave expansion (`0x021BECA8`, `0x021BEDAC`, plus `>= 4 px` untextured quad threshold in `GPU3D.cpp` and `native_3d_raster.cpp`).
 - **Auto-Hide Top Screen in Menus (`#62`):** added persisted `dos_auto_hide_top_in_menus` (`F1 -> Screen & Layout` & `recomplauncher.json`) using `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0A`) to hide the PiP/Minimap top-screen inset while Pause/Equip menus are open without changing layout settings or touch geometry.
 - **Bloodstained-Style Zoomed Follow-Player Minimap (`#68`):** added persisted `dos_minimap_zoom` (`1x..4x`), cropping inside the 8 px Castle Map border around Soma's `B_OAM[40]` blinking dot (`0x020C5991 == 3`, `+16` double-size affine 16x16 center, 8-bit vertical negative wrap, blink-off decoy guard), scaled dynamically via `SDL_GetTextureSize` (`dos_antialiasing > 0`), reverting to the full uncropped view on Status (`SELECT`), and enabling `3x` zoom automatically when selecting `MinimapHud` or clicking **1-Click 16:9 Metroidvania HUD**.
-- **CI & Tooling:** updated GitHub Actions dependencies (`codeql-action`, `anchore/sbom-action`, `zizmor-action`, `actions/upload-artifact v7.0.2`, `googleapis/release-please-action v5.0.0`).
+
+### Changed & Tooling (PRs #74, #75, #76)
+- **CI & Dependencies:** updated GitHub Actions dependencies (`codeql-action`, `anchore/sbom-action`, `zizmor-action`, `actions/upload-artifact v7.0.2`, `googleapis/release-please-action v5.0.0`).
 
 ## 1.3.0 (2026-11-26)
 
