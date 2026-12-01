@@ -78,6 +78,7 @@
   "saves": [
     "{data}/saves/dos.sav",
     "{data}/saves/dos-settings.ini",
+    "{data}/saves/dos-cheats.json",
     "{data}/run/savestates",
     "{data}/saves/definitive",
     "{data}/saves/profiles"

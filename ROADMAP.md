@@ -74,7 +74,11 @@
 
 ### Done (Post-`v1.3.1` — P0 Save Interop `#72` + QA/Security Audit `#73`)
 - **Emulator Save Interop (`.sav` / `.dsv`, `#72`):** Added 8,192-byte raw `.sav` and DeSmuME `.dsv` (8,192 + 122-byte `|-DESMUME SAVE-|` footer) import/export in `ndsrecomp` (`battery_save.{h,cpp}`, `io.{h,cpp}`, `dos_i18n`, `dos_imgui_menu`, `frontend.cpp`) with automatic pre-import backup to `{data}/backups/`, live soft reset on import, and offline parity CLI [`tools/save_interop.py`](tools/save_interop.py) (`battery_save_test` CTest + `tests/test_save_interop.py`).
-- **QA & Security Remediation (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Remediated all 5 open `zizmor` CodeQL workflow/Dependabot alerts (`persist-credentials: false` in `.github/workflows/{ci,feature-status}.yml` and `cooldown: default-days: 7` in `.github/dependabot.yml`), audited green `main` CI runs and `v1.3.1` release SHA-256/manifest/media assets.
+- **QA & Security Remediation (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Remediated all 5 open `zizmor` CodeQL workflow/Dependabot alerts (`persist-credentials: false` in `.github/workflows/{ci,feature-status}.yml` and `cooldown: default-days: 7` in `.github/dependabot.yml`), audited green `main` CI runs and `v1.3.1` release SHA-256/manifest/media assets (0 open alerts post-merge).
+
+### Done (P1 — Native UI Cards, Controller Glyphs & Cheat Manager: Issues `#65`, `#37`)
+- **Shared Native UI Cards & Graphical Controller Glyphs (`#65` Pilot):** Added reusable Dear ImGui widgets and vector `ImDrawList` button glyphs (`ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`) covering PlayStation (`X`/`O`/`[]`/`/\`, `L1`/`R1`), Xbox (`A`/`B`/`X`/`Y`, `LB`/`RB`), Nintendo (`B`/`A`/`Y`/`X`, `L`/`R`), and Keyboard keycaps (`F1`/`ESC`/`F12`), integrated into `Home`, `Screen & Layout`, `Controls` (binding table + preview strip), `Cheats`, and the persistent footer bar (`dos_enhancements_test` CTest).
+- **F1 Cheat Manager (`#37`, `CHEAT-001..003`):** Added verified USA (`ACVE`) Main RAM cheat engine (`ndsrecomp/runner/src/dos_cheats.{h,cpp}` + `F1 -> Cheats` tab + `{data}/saves/dos-cheats.json` atomic persistence + RecompLauncher backup entry) with state-pointer/mode safety guard, 9 built-in cheats (Infinite HP/MP, Max HP/MP 999, 99 LCK, Max Combat Stats 99, Max Gold, 2x EXP, +10k Gold one-shot) with clean stat restoration, 3 quick presets, and a validated 8/16/32-bit Custom RAM Cheat Editor (`dos_cheats_test` CTest).
 
 ### Exploratory community research (not committed)
 
@@ -168,7 +172,11 @@
 
 ### Feito (Pós-`v1.3.1` — Interop de Saves `#72` + Auditoria QA/Segurança `#73`)
 - **Importar/Exportar Saves de Emuladores (`.sav` / `.dsv`, `#72`):** Adicionada validação e troca ao vivo de saves EEPROM de 8.192 bytes (`.sav` cru e `.dsv` do DeSmuME com rodapé de 122 bytes `|-DESMUME SAVE-|`) no `ndsrecomp` (`battery_save.{h,cpp}`, `io.{h,cpp}`, `dos_i18n`, `dos_imgui_menu`, `frontend.cpp`) com backup automático em `{data}/backups/` antes de sobrescrever, soft reset ao vivo e CLI offline [`tools/save_interop.py`](tools/save_interop.py) (`battery_save_test` CTest + `tests/test_save_interop.py`).
-- **Correção de Segurança e Auditoria (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Corrigidos todos os 5 alertas `zizmor` abertos (`persist-credentials: false` em `.github/workflows/{ci,feature-status}.yml` e `cooldown: default-days: 7` em `.github/dependabot.yml`), auditados os 5 workflows verdes na `main` e o pacote `v1.3.1` (SHA-256, manifesto RecompLauncher e kit de mídia).
+- **Correção de Segurança e Auditoria (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Corrigidos todos os 5 alertas `zizmor` abertos (`persist-credentials: false` em `.github/workflows/{ci,feature-status}.yml` e `cooldown: default-days: 7` em `.github/dependabot.yml`), auditados os 5 workflows verdes na `main` e o pacote `v1.3.1` (`0` alertas abertos após merge).
+
+### Feito (P1 — UI Nativa em Cards, Glifos de Controle & Cheat Manager: Issues `#65`, `#37`)
+- **UI em Cards & Glifos Gráficos de Controle (Piloto `#65`):** Adicionados componentes Dear ImGui reutilizáveis e glifos vetoriais (`ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`) para PlayStation, Xbox, Nintendo e Teclado, integrados nas abas `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé dinâmico do menu `F1` (`dos_enhancements_test` CTest).
+- **Gerenciador de Cheats no `F1` (`#37`, `CHEAT-001..003`):** Adicionado motor de cheats em RAM Principal USA (`ACVE`) em `dos_cheats.{h,cpp}` + aba `Cheats` + persistência atômica em `{data}/saves/dos-cheats.json` (incluída em `recomplauncher.json`), 9 cheats verificados com restauração limpa ao desativar, 3 perfis rápidos e editor customizado 8/16/32-bit com validação estrita (`dos_cheats_test` CTest).
 
 ### Pesquisa comunitária exploratória (sem compromisso de entrega)
 

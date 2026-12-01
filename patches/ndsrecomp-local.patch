@@ -1,5 +1,5 @@
 diff --git a/runner/CMakeLists.txt b/runner/CMakeLists.txt
-index addb5d1..510a0f6 100644
+index addb5d1..3193429 100644
 --- a/runner/CMakeLists.txt
 +++ b/runner/CMakeLists.txt
 @@ -468,11 +468,23 @@ if(NDS_PREBUILT_BANK_ARCHIVE)
@@ -52,15 +52,17 @@ index addb5d1..510a0f6 100644
      ${GEN}/freebios_arm7.c ${GEN}/freebios_arm7_dispatch.c)
  set(SM64DS_ARM9_BANK_SOURCES)
  set(SM64DS_HLE_PROFILE_SOURCES)
-@@ -820,6 +831,16 @@ add_executable(nds_runner
+@@ -820,6 +831,18 @@ add_executable(nds_runner
      src/profile_report.cpp
      src/scheduler.cpp
      src/debug_server.cpp
 +    src/dos_custom_music.cpp
++    src/dos_cheats.cpp
 +    src/dos_enhancements.cpp
 +    src/dos_gpu_shader.cpp
 +    src/dos_i18n.cpp
 +    src/dos_imgui_menu.cpp
++    src/dos_ui_widgets.cpp
 +    src/dos_intro_player.cpp
 +    src/dos_mod_profile.cpp
 +    src/dos_mod_registry.cpp
@@ -69,7 +71,7 @@ index addb5d1..510a0f6 100644
      src/frontend_config.cpp
      src/relative_mouse_touch.cpp
      "${NDS_RECOMP_UI_ROOT}/src/common/recomp_runtime_ui.c"
-@@ -1148,6 +1169,12 @@ if(NDS_ENABLE_COMPUTE_RENDERER)
+@@ -1148,6 +1171,12 @@ if(NDS_ENABLE_COMPUTE_RENDERER)
      endif()
  endif()
  target_link_libraries(nds_runner PRIVATE nds_banks nds_support nds_armv4t slirp)
@@ -82,7 +84,7 @@ index addb5d1..510a0f6 100644
  if(NDS_MKDS_PERFORMANCE)
      if(TARGET nds_performance_banks)
          target_link_libraries(nds_runner PRIVATE nds_performance_banks)
-@@ -1254,6 +1281,22 @@ if(NDS_SDL_BACKEND STREQUAL "SDL3")
+@@ -1254,6 +1283,22 @@ if(NDS_SDL_BACKEND STREQUAL "SDL3")
      if(NOT TARGET SDL3::SDL3)
          message(FATAL_ERROR "NDS_SDL_BACKEND=SDL3 requires target SDL3::SDL3")
      endif()
@@ -105,7 +107,7 @@ index addb5d1..510a0f6 100644
      target_compile_definitions(nds_runner PRIVATE
          NDS_HAVE_SDL3=1
          NDS_SDL_BACKEND_NAME="SDL3")
-@@ -1279,7 +1322,7 @@ if(CMAKE_DL_LIBS)
+@@ -1279,7 +1324,7 @@ if(CMAKE_DL_LIBS)
      target_link_libraries(nds_runner PRIVATE ${CMAKE_DL_LIBS})
  endif()
  if(WIN32)
@@ -114,7 +116,7 @@ index addb5d1..510a0f6 100644
      if(NDS_ENABLE_PCAP_BACKEND)
          target_link_libraries(nds_runner PRIVATE iphlpapi)
      endif()
-@@ -1317,11 +1360,29 @@ add_test(NAME cpu_render_handoff_test COMMAND cpu_render_handoff_test)
+@@ -1317,11 +1362,37 @@ add_test(NAME cpu_render_handoff_test COMMAND cpu_render_handoff_test)
  
    add_executable(frontend_config_test
        tests/frontend_config_test.cpp
@@ -132,6 +134,7 @@ index addb5d1..510a0f6 100644
 +    src/dos_enhancements.cpp
 +    src/dos_gpu_shader.cpp
 +    src/dos_i18n.cpp
++    src/dos_ui_widgets.cpp
 +    src/dos_intro_player.cpp
 +    src/dos_mod_profile.cpp
 +    src/dos_mod_registry.cpp
@@ -141,6 +144,13 @@ index addb5d1..510a0f6 100644
 +target_include_directories(dos_enhancements_test PRIVATE src
 +    ${CMAKE_CURRENT_SOURCE_DIR}/../recompiler/support)
 +add_test(NAME dos_enhancements_test COMMAND dos_enhancements_test)
++
++add_executable(dos_cheats_test
++    tests/dos_cheats_test.cpp
++    src/dos_cheats.cpp
++    src/battery_save.cpp)
++target_include_directories(dos_cheats_test PRIVATE src)
++add_test(NAME dos_cheats_test COMMAND dos_cheats_test)
 +
    add_executable(screen_layout_test tests/screen_layout_test.cpp)
    target_include_directories(screen_layout_test PRIVATE src)
@@ -388,6 +398,1018 @@ index f9cf87f..6c3e12d 100644
 +bool bus_gba_slot2_aria_bonus() {
 +    return g_gba_slot2_aria_bonus;
 +}
+diff --git a/runner/src/dos_cheats.cpp b/runner/src/dos_cheats.cpp
+new file mode 100644
+index 0000000..e0b0e8b
+--- /dev/null
++++ b/runner/src/dos_cheats.cpp
+@@ -0,0 +1,875 @@
++#include "dos_cheats.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdio>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <sstream>
++
++#include "battery_save.h"
++
++namespace {
++
++// Verified Castlevania: Dawn of Sorrow (USA ACVE) RAM addresses
++constexpr uint32_t kMainRamLo = 0x02000000u;
++constexpr uint32_t kMainRamHi = 0x02400000u;
++constexpr uint32_t kDosStatePtrAddr = 0x0208AC20u;
++constexpr uint32_t kDosExpectedStatePtr = 0x020C07E0u;
++constexpr uint32_t kDosGameModeAddr = 0x020C07E8u;
++
++constexpr uint32_t kAddrHpCur = 0x020F7410u;
++constexpr uint32_t kAddrHpMax = 0x020F7412u;
++constexpr uint32_t kAddrMpCur = 0x020F7414u;
++constexpr uint32_t kAddrMpMax = 0x020F7416u;
++constexpr uint32_t kAddrExp = 0x020F7448u;
++constexpr uint32_t kAddrGold = 0x020F744Cu;
++
++constexpr uint32_t kAddrBaseStr = 0x020F7360u;
++constexpr uint32_t kAddrBaseCon = 0x020F7362u;
++constexpr uint32_t kAddrBaseInt = 0x020F7364u;
++constexpr uint32_t kAddrBaseLck = 0x020F7366u;
++constexpr uint32_t kAddrEffStr = 0x020F7370u;
++constexpr uint32_t kAddrEffCon = 0x020F7372u;
++constexpr uint32_t kAddrEffInt = 0x020F7374u;
++constexpr uint32_t kAddrEffLck = 0x020F7376u;
++
++constexpr std::array<DosBuiltinCheatInfo, kDosBuiltinCheatCount> kBuiltinCatalog = {{
++    {"infinite_hp", DosCheatCategory::Health,
++     "Infinite HP", "HP Infinito",
++     "Keeps Current HP equal to Max HP.", "Mantém o HP Atual igual ao HP Máximo.",
++     false, false},
++    {"max_hp_999", DosCheatCategory::Health,
++     "Max HP 999", "HP Máximo 999",
++     "Boosts Max & Current HP to 999 (restored on disable).", "Eleva o HP Máximo e Atual para 999 (restaura ao desligar).",
++     true, false},
++    {"infinite_mp", DosCheatCategory::Magic,
++     "Infinite MP", "MP Infinito",
++     "Keeps Current MP equal to Max MP.", "Mantém o MP Atual igual ao MP Máximo.",
++     false, false},
++    {"max_mp_999", DosCheatCategory::Magic,
++     "Max MP 999", "MP Máximo 999",
++     "Boosts Max & Current MP to 999 (restored on disable).", "Eleva o MP Máximo e Atual para 999 (restaura ao desligar).",
++     true, false},
++    {"max_luck_99", DosCheatCategory::Souls,
++     "Max Luck (99 LCK)", "Sorte Máxima (99 LCK)",
++     "Raises base & effective LCK to 99 for higher soul/drop rates.", "Define LCK base e efetivo para 99 (facilita drop de almas).",
++     false, false},
++    {"power_boost", DosCheatCategory::Player,
++     "Max Combat Stats (99 STR/CON/INT)", "Status de Combate 99 (STR/CON/INT)",
++     "Sets base & effective STR/CON/INT to 99 (restored on disable).", "Define STR/CON/INT para 99 (restaura ao desligar).",
++     true, false},
++    {"max_gold", DosCheatCategory::Currency,
++     "Max Gold (999,999)", "Ouro Máximo (999.999)",
++     "Freezes Gold at 999,999.", "Trava o Ouro em 999.999.",
++     true, false},
++    {"exp_boost_2x", DosCheatCategory::Player,
++     "Double EXP Gain (2x)", "EXP em Dobro (2x)",
++     "Doubles earned EXP deltas during combat.", "Dobra o ganho de EXP durante o combate.",
++     true, false},
++    {"add_gold_10k", DosCheatCategory::Currency,
++     "+10,000 Gold (One-Shot)", "+10.000 de Ouro (Uso Único)",
++     "Adds 10,000 Gold on the next active frame.", "Adiciona 10.000 de Ouro no próximo frame ativo.",
++     true, true},
++}};
++
++std::string trim_copy(const std::string& s) {
++    size_t start = 0;
++    while (start < s.size() && std::isspace(static_cast<unsigned char>(s[start]))) ++start;
++    size_t end = s.size();
++    while (end > start && std::isspace(static_cast<unsigned char>(s[end - 1]))) --end;
++    return s.substr(start, end - start);
++}
++
++uint32_t parse_custom_seq(const std::string& id) {
++    static constexpr const char kPrefix[] = "custom_";
++    static constexpr size_t kPrefixLen = sizeof(kPrefix) - 1u;
++    if (id.compare(0, kPrefixLen, kPrefix) != 0 || id.size() <= kPrefixLen) return 0u;
++    uint64_t num = 0u;
++    for (size_t k = kPrefixLen; k < id.size(); ++k) {
++        const unsigned char ch = static_cast<unsigned char>(id[k]);
++        if (!std::isdigit(ch)) return 0u;
++        num = num * 10u + static_cast<uint64_t>(ch - '0');
++        if (num > 0xFFFFFFFEull) return 0u;
++    }
++    return static_cast<uint32_t>(num);
++}
++
++std::string json_escape(const std::string& in) {
++    std::string out;
++    out.reserve(in.size() + 8u);
++    for (char ch : in) {
++        switch (ch) {
++            case '"': out += "\\\""; break;
++            case '\\': out += "\\\\"; break;
++            case '\n': out += "\\n"; break;
++            case '\r': out += "\\r"; break;
++            case '\t': out += "\\t"; break;
++            default:
++                if (static_cast<unsigned char>(ch) >= 0x20u) out.push_back(ch);
++                break;
++        }
++    }
++    return out;
++}
++
++const char* width_name(DosCheatWidth w) {
++    switch (w) {
++        case DosCheatWidth::U8: return "u8";
++        case DosCheatWidth::U32: return "u32";
++        case DosCheatWidth::U16:
++        default: return "u16";
++    }
++}
++
++DosCheatWidth parse_width(const std::string& s) {
++    if (s == "u8") return DosCheatWidth::U8;
++    if (s == "u32") return DosCheatWidth::U32;
++    return DosCheatWidth::U16;
++}
++
++const char* mode_name(DosCheatMode m) {
++    switch (m) {
++        case DosCheatMode::MinClamp: return "min_clamp";
++        case DosCheatMode::WriteOnce: return "write_once";
++        case DosCheatMode::Freeze:
++        default: return "freeze";
++    }
++}
++
++DosCheatMode parse_mode(const std::string& s) {
++    if (s == "min_clamp") return DosCheatMode::MinClamp;
++    if (s == "write_once") return DosCheatMode::WriteOnce;
++    return DosCheatMode::Freeze;
++}
++
++void skip_ws(const std::string& s, size_t& i) {
++    while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i]))) ++i;
++}
++
++bool parse_json_string(const std::string& s, size_t& i, std::string& out) {
++    skip_ws(s, i);
++    if (i >= s.size() || s[i] != '"') return false;
++    ++i;
++    out.clear();
++    while (i < s.size()) {
++        char ch = s[i++];
++        if (ch == '"') return true;
++        if (ch == '\\') {
++            if (i >= s.size()) return false;
++            char esc = s[i++];
++            switch (esc) {
++                case '"': out.push_back('"'); break;
++                case '\\': out.push_back('\\'); break;
++                case 'n': out.push_back('\n'); break;
++                case 'r': out.push_back('\r'); break;
++                case 't': out.push_back('\t'); break;
++                default: out.push_back(esc); break;
++            }
++        } else {
++            out.push_back(ch);
++        }
++    }
++    return false;
++}
++
++bool parse_json_bool(const std::string& s, size_t& i, bool& out) {
++    skip_ws(s, i);
++    if (s.compare(i, 4, "true") == 0) {
++        out = true;
++        i += 4;
++        return true;
++    }
++    if (s.compare(i, 5, "false") == 0) {
++        out = false;
++        i += 5;
++        return true;
++    }
++    return false;
++}
++
++bool parse_json_uint(const std::string& s, size_t& i, uint32_t& out) {
++    skip_ws(s, i);
++    if (i >= s.size() || !std::isdigit(static_cast<unsigned char>(s[i]))) return false;
++    uint64_t val = 0;
++    while (i < s.size() && std::isdigit(static_cast<unsigned char>(s[i]))) {
++        val = val * 10u + static_cast<uint64_t>(s[i++] - '0');
++        if (val > 0xFFFFFFFFull) return false;
++    }
++    out = static_cast<uint32_t>(val);
++    return true;
++}
++
++bool skip_json_value(const std::string& s, size_t& i) {
++    skip_ws(s, i);
++    if (i >= s.size()) return false;
++    const char c = s[i];
++    if (c == '"') {
++        std::string tmp;
++        return parse_json_string(s, i, tmp);
++    }
++    if (c == 't' || c == 'f') {
++        bool b = false;
++        return parse_json_bool(s, i, b);
++    }
++    if (s.compare(i, 4, "null") == 0) {
++        i += 4;
++        return true;
++    }
++    if (std::isdigit(static_cast<unsigned char>(c)) || c == '-') {
++        if (c == '-') ++i;
++        while (i < s.size() && (std::isdigit(static_cast<unsigned char>(s[i])) ||
++                                s[i] == '.' || s[i] == 'e' || s[i] == 'E' ||
++                                s[i] == '+' || s[i] == '-')) {
++            ++i;
++        }
++        return true;
++    }
++    if (c == '{' || c == '[') {
++        const char open = c;
++        const char close = (c == '{') ? '}' : ']';
++        int depth = 1;
++        ++i;
++        while (i < s.size() && depth > 0) {
++            if (s[i] == '"') {
++                std::string tmp;
++                if (!parse_json_string(s, i, tmp)) return false;
++                continue;
++            }
++            if (s[i] == open) ++depth;
++            else if (s[i] == close) --depth;
++            ++i;
++        }
++        return depth == 0;
++    }
++    return false;
++}
++
++}  // namespace
++
++const std::array<DosBuiltinCheatInfo, kDosBuiltinCheatCount>& dos_cheat_builtin_catalog() {
++    return kBuiltinCatalog;
++}
++
++bool dos_cheat_parse_hex_address(const std::string& raw, uint32_t* out, std::string* error) {
++    if (error) error->clear();
++    if (!out) return false;
++    std::string s = trim_copy(raw);
++    if (s.size() >= 2u && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
++        s.erase(0, 2u);
++    }
++    if (s.empty() || s.size() > 8u) {
++        if (error) *error = "address must be 1..8 hex digits";
++        return false;
++    }
++    uint64_t val = 0u;
++    for (char ch : s) {
++        const unsigned char uc = static_cast<unsigned char>(ch);
++        if (!std::isxdigit(uc)) {
++            if (error) *error = "address contains invalid hex characters";
++            return false;
++        }
++        uint64_t digit = 0u;
++        if (uc >= '0' && uc <= '9') digit = static_cast<uint64_t>(uc - '0');
++        else if (uc >= 'a' && uc <= 'f') digit = static_cast<uint64_t>(10 + (uc - 'a'));
++        else digit = static_cast<uint64_t>(10 + (uc - 'A'));
++        val = (val << 4u) | digit;
++    }
++    *out = static_cast<uint32_t>(val);
++    return true;
++}
++
++bool dos_cheat_validate_custom(const DosCustomCheat& entry, std::string* error) {
++    if (error) error->clear();
++    const std::string trimmed = trim_copy(entry.name);
++    if (trimmed.empty() || trimmed.size() > 64u) {
++        if (error) *error = "cheat name must be 1..64 characters";
++        return false;
++    }
++    const uint32_t width_bytes = static_cast<uint32_t>(entry.width);
++    if (width_bytes != 1u && width_bytes != 2u && width_bytes != 4u) {
++        if (error) *error = "width must be 8, 16, or 32 bits";
++        return false;
++    }
++    if (entry.address < kMainRamLo || entry.address >= kMainRamHi ||
++        (kMainRamHi - entry.address) < width_bytes) {
++        if (error) *error = "address must stay within Main RAM [0x02000000..0x023FFFFF]";
++        return false;
++    }
++    if ((width_bytes == 2u && (entry.address & 1u) != 0u) ||
++        (width_bytes == 4u && (entry.address & 3u) != 0u)) {
++        if (error) *error = "address must match width alignment";
++        return false;
++    }
++    if ((entry.width == DosCheatWidth::U8 && entry.value > 0xFFu) ||
++        (entry.width == DosCheatWidth::U16 && entry.value > 0xFFFFu)) {
++        if (error) *error = "value exceeds selected bit width";
++        return false;
++    }
++    return true;
++}
++
++DosCheatManager::DosCheatManager() = default;
++
++void DosCheatManager::set_master_enabled(bool enabled) {
++    if (master_enabled == enabled) return;
++    master_enabled = enabled;
++    if (!enabled) {
++        mark_restore_if_needed(1);
++        mark_restore_if_needed(3);
++        mark_restore_if_needed(4);
++        mark_restore_if_needed(5);
++        mark_restore_if_needed(7);
++    }
++}
++
++int DosCheatManager::find_builtin_index(const char* id) const {
++    if (!id) return -1;
++    for (size_t i = 0; i < kBuiltinCatalog.size(); ++i) {
++        if (std::strcmp(kBuiltinCatalog[i].id, id) == 0) return static_cast<int>(i);
++    }
++    return -1;
++}
++
++bool DosCheatManager::is_builtin_enabled(const char* id) const {
++    const int idx = find_builtin_index(id);
++    return idx >= 0 ? builtin_enabled_[static_cast<size_t>(idx)] : false;
++}
++
++void DosCheatManager::mark_restore_if_needed(int idx) {
++    if (idx == 1 && max_hp_backup_.valid) max_hp_backup_.pending_restore = true;
++    else if (idx == 3 && max_mp_backup_.valid) max_mp_backup_.pending_restore = true;
++    else if (idx == 4 && luck_backup_.valid) luck_backup_.pending_restore = true;
++    else if (idx == 5 && power_backup_.valid) power_backup_.pending_restore = true;
++    else if (idx == 7) has_last_exp_ = false;
++}
++
++void DosCheatManager::set_builtin_enabled(const char* id, bool enabled) {
++    const int idx = find_builtin_index(id);
++    if (idx < 0) return;
++    const bool prev = builtin_enabled_[static_cast<size_t>(idx)];
++    builtin_enabled_[static_cast<size_t>(idx)] = enabled;
++    if (prev && !enabled) mark_restore_if_needed(idx);
++}
++
++void DosCheatManager::trigger_one_shot(const char* id) {
++    const int idx = find_builtin_index(id);
++    if (idx < 0 || !kBuiltinCatalog[static_cast<size_t>(idx)].one_shot) return;
++    master_enabled = true;
++    builtin_enabled_[static_cast<size_t>(idx)] = true;
++}
++
++void DosCheatManager::disable_all() {
++    master_enabled = false;
++    for (size_t i = 0; i < kDosBuiltinCheatCount; ++i) {
++        if (builtin_enabled_[i]) {
++            builtin_enabled_[i] = false;
++            mark_restore_if_needed(static_cast<int>(i));
++        }
++    }
++    for (auto& c : custom_) {
++        c.enabled = false;
++        c.applied_once = false;
++    }
++}
++
++void DosCheatManager::apply_preset(DosCheatPreset preset) {
++    disable_all();
++    if (preset == DosCheatPreset::Off) return;
++    master_enabled = true;
++    if (preset == DosCheatPreset::SoulFarming) {
++        set_builtin_enabled("max_luck_99", true);
++        set_builtin_enabled("infinite_mp", true);
++    } else if (preset == DosCheatPreset::GodMode) {
++        set_builtin_enabled("infinite_hp", true);
++        set_builtin_enabled("infinite_mp", true);
++        set_builtin_enabled("power_boost", true);
++    }
++}
++
++void DosCheatManager::on_session_reset() {
++    max_hp_backup_ = {};
++    max_mp_backup_ = {};
++    luck_backup_ = {};
++    power_backup_ = {};
++    has_last_exp_ = false;
++    last_exp_ = 0u;
++    for (auto& c : custom_) {
++        c.applied_once = false;
++    }
++}
++
++bool DosCheatManager::add_custom_cheat(const DosCustomCheat& entry, std::string* error) {
++    DosCustomCheat normalized = entry;
++    normalized.id = trim_copy(entry.id);
++    normalized.name = trim_copy(entry.name);
++    normalized.description = trim_copy(entry.description);
++    if (!dos_cheat_validate_custom(normalized, error)) return false;
++    auto has_id = [&](const std::string& candidate) {
++        return std::any_of(custom_.begin(), custom_.end(),
++                           [&](const DosCustomCheat& c) { return c.id == candidate; });
++    };
++    if (normalized.id.empty() || has_id(normalized.id)) {
++        do {
++            normalized.id = "custom_" + std::to_string(next_custom_seq_++);
++        } while (has_id(normalized.id));
++    } else {
++        const uint32_t seq = parse_custom_seq(normalized.id);
++        if (seq >= next_custom_seq_) next_custom_seq_ = seq + 1u;
++    }
++    normalized.applied_once = false;
++    custom_.push_back(std::move(normalized));
++    return true;
++}
++
++bool DosCheatManager::remove_custom_cheat(const std::string& id) {
++    const auto it = std::find_if(custom_.begin(), custom_.end(),
++                                 [&](const DosCustomCheat& c) { return c.id == id; });
++    if (it == custom_.end()) return false;
++    custom_.erase(it);
++    return true;
++}
++
++bool DosCheatManager::set_custom_enabled(const std::string& id, bool enabled) {
++    for (auto& c : custom_) {
++        if (c.id == id) {
++            c.enabled = enabled;
++            if (!enabled) c.applied_once = false;
++            return true;
++        }
++    }
++    return false;
++}
++
++size_t DosCheatManager::active_cheat_count() const {
++    if (!master_enabled) return 0u;
++    size_t count = 0u;
++    for (bool b : builtin_enabled_) if (b) ++count;
++    for (const auto& c : custom_) if (c.enabled) ++count;
++    return count;
++}
++
++bool DosCheatManager::has_pending_work() const {
++    if (max_hp_backup_.pending_restore || max_mp_backup_.pending_restore ||
++        luck_backup_.pending_restore || power_backup_.pending_restore) {
++        return true;
++    }
++    return active_cheat_count() > 0u;
++}
++
++bool DosCheatManager::state_guard_ok(const DosCheatMemoryOps& mem) const {
++    if (!mem.read || !mem.write) return false;
++    const uint32_t state_ptr = mem.read(mem.ctx, kDosStatePtrAddr, 4u);
++    if (state_ptr != kDosExpectedStatePtr) return false;
++    const uint8_t mode = static_cast<uint8_t>(mem.read(mem.ctx, kDosGameModeAddr, 1u) & 0xFFu);
++    return mode == 0x02u || mode == 0x0Au;
++}
++
++void DosCheatManager::apply_frame(const DosCheatMemoryOps& mem) {
++    if (!state_guard_ok(mem)) {
++        has_last_exp_ = false;
++        last_exp_ = 0u;
++        return;
++    }
++    if (!has_pending_work()) return;
++
++    auto handle_restore = [&](StatBackup& bkp, auto&& apply_restore_fn) {
++        if (bkp.pending_restore && bkp.valid) {
++            apply_restore_fn(bkp);
++            bkp = {};
++        }
++    };
++
++    const bool active_max_hp = master_enabled && builtin_enabled_[1];
++    const bool active_max_mp = master_enabled && builtin_enabled_[3];
++    const bool active_luck = master_enabled && builtin_enabled_[4];
++    const bool active_power = master_enabled && builtin_enabled_[5];
++
++    if (!active_max_hp) {
++        handle_restore(max_hp_backup_, [&](const StatBackup& bkp) {
++            mem.write(mem.ctx, kAddrHpMax, 2u, bkp.values[0]);
++            const uint32_t cur = mem.read(mem.ctx, kAddrHpCur, 2u);
++            if (cur > bkp.values[0]) mem.write(mem.ctx, kAddrHpCur, 2u, bkp.values[0]);
++        });
++    }
++    if (!active_max_mp) {
++        handle_restore(max_mp_backup_, [&](const StatBackup& bkp) {
++            mem.write(mem.ctx, kAddrMpMax, 2u, bkp.values[0]);
++            const uint32_t cur = mem.read(mem.ctx, kAddrMpCur, 2u);
++            if (cur > bkp.values[0]) mem.write(mem.ctx, kAddrMpCur, 2u, bkp.values[0]);
++        });
++    }
++    if (!active_luck) {
++        handle_restore(luck_backup_, [&](const StatBackup& bkp) {
++            mem.write(mem.ctx, kAddrBaseLck, 2u, bkp.values[0]);
++            mem.write(mem.ctx, kAddrEffLck, 2u, bkp.values[1]);
++        });
++    }
++    if (!active_power) {
++        handle_restore(power_backup_, [&](const StatBackup& bkp) {
++            mem.write(mem.ctx, kAddrBaseStr, 2u, bkp.values[0]);
++            mem.write(mem.ctx, kAddrBaseCon, 2u, bkp.values[1]);
++            mem.write(mem.ctx, kAddrBaseInt, 2u, bkp.values[2]);
++            mem.write(mem.ctx, kAddrEffStr, 2u, bkp.values[3]);
++            mem.write(mem.ctx, kAddrEffCon, 2u, bkp.values[4]);
++            mem.write(mem.ctx, kAddrEffInt, 2u, bkp.values[5]);
++        });
++    }
++
++    if (!master_enabled) return;
++
++    // 1. Max HP 999
++    if (builtin_enabled_[1]) {
++        if (!max_hp_backup_.valid) {
++            max_hp_backup_.valid = true;
++            max_hp_backup_.pending_restore = false;
++            max_hp_backup_.values[0] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrHpMax, 2u));
++        }
++        mem.write(mem.ctx, kAddrHpMax, 2u, 999u);
++        mem.write(mem.ctx, kAddrHpCur, 2u, 999u);
++    }
++    // 0. Infinite HP
++    if (builtin_enabled_[0]) {
++        const uint32_t max_hp = std::max<uint32_t>(1u, mem.read(mem.ctx, kAddrHpMax, 2u));
++        mem.write(mem.ctx, kAddrHpCur, 2u, max_hp);
++    }
++    // 3. Max MP 999
++    if (builtin_enabled_[3]) {
++        if (!max_mp_backup_.valid) {
++            max_mp_backup_.valid = true;
++            max_mp_backup_.pending_restore = false;
++            max_mp_backup_.values[0] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrMpMax, 2u));
++        }
++        mem.write(mem.ctx, kAddrMpMax, 2u, 999u);
++        mem.write(mem.ctx, kAddrMpCur, 2u, 999u);
++    }
++    // 2. Infinite MP
++    if (builtin_enabled_[2]) {
++        const uint32_t max_mp = mem.read(mem.ctx, kAddrMpMax, 2u);
++        mem.write(mem.ctx, kAddrMpCur, 2u, max_mp);
++    }
++    // 4. Max Luck 99
++    if (builtin_enabled_[4]) {
++        if (!luck_backup_.valid) {
++            luck_backup_.valid = true;
++            luck_backup_.pending_restore = false;
++            luck_backup_.values[0] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrBaseLck, 2u));
++            luck_backup_.values[1] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrEffLck, 2u));
++        }
++        mem.write(mem.ctx, kAddrBaseLck, 2u, 99u);
++        mem.write(mem.ctx, kAddrEffLck, 2u, 99u);
++    }
++    // 5. Max Combat Stats 99
++    if (builtin_enabled_[5]) {
++        if (!power_backup_.valid) {
++            power_backup_.valid = true;
++            power_backup_.pending_restore = false;
++            power_backup_.values[0] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrBaseStr, 2u));
++            power_backup_.values[1] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrBaseCon, 2u));
++            power_backup_.values[2] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrBaseInt, 2u));
++            power_backup_.values[3] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrEffStr, 2u));
++            power_backup_.values[4] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrEffCon, 2u));
++            power_backup_.values[5] = static_cast<uint16_t>(mem.read(mem.ctx, kAddrEffInt, 2u));
++        }
++        for (uint32_t a : {kAddrBaseStr, kAddrBaseCon, kAddrBaseInt,
++                           kAddrEffStr, kAddrEffCon, kAddrEffInt}) {
++            mem.write(mem.ctx, a, 2u, 99u);
++        }
++    }
++    // 6. Max Gold
++    if (builtin_enabled_[6]) {
++        mem.write(mem.ctx, kAddrGold, 4u, 999999u);
++    }
++    // 7. Double EXP Gain (2x)
++    if (builtin_enabled_[7]) {
++        uint32_t cur_exp = mem.read(mem.ctx, kAddrExp, 4u);
++        if (has_last_exp_ && cur_exp > last_exp_) {
++            const uint32_t delta = cur_exp - last_exp_;
++            if (delta < 50000u) {
++                const uint64_t boosted = static_cast<uint64_t>(cur_exp) + delta;
++                cur_exp = static_cast<uint32_t>(std::min<uint64_t>(9999999ull, boosted));
++                mem.write(mem.ctx, kAddrExp, 4u, cur_exp);
++            }
++        }
++        has_last_exp_ = true;
++        last_exp_ = cur_exp;
++    } else {
++        has_last_exp_ = false;
++    }
++    // 8. One-shot +10,000 Gold
++    if (builtin_enabled_[8]) {
++        const uint32_t cur_gold = mem.read(mem.ctx, kAddrGold, 4u);
++        const uint64_t boosted = static_cast<uint64_t>(cur_gold) + 10000ull;
++        const uint32_t next_gold = static_cast<uint32_t>(std::min<uint64_t>(9999999ull, boosted));
++        mem.write(mem.ctx, kAddrGold, 4u, next_gold);
++        builtin_enabled_[8] = false;
++    }
++
++    // Custom RAM cheats
++    for (auto& c : custom_) {
++        if (!c.enabled) continue;
++        const uint8_t w = static_cast<uint8_t>(c.width);
++        if (c.mode == DosCheatMode::WriteOnce) {
++            if (!c.applied_once) {
++                mem.write(mem.ctx, c.address, w, c.value);
++                c.applied_once = true;
++            }
++        } else if (c.mode == DosCheatMode::MinClamp) {
++            const uint32_t cur = mem.read(mem.ctx, c.address, w);
++            if (cur < c.value) mem.write(mem.ctx, c.address, w, c.value);
++        } else {
++            mem.write(mem.ctx, c.address, w, c.value);
++        }
++    }
++}
++
++std::string DosCheatManager::serialize_json() const {
++    std::ostringstream oss;
++    oss << "{\n"
++        << "  \"version\": 1,\n"
++        << "  \"master_enabled\": " << (master_enabled ? "true" : "false") << ",\n"
++        << "  \"builtin\": {\n";
++    for (size_t i = 0; i < kDosBuiltinCheatCount; ++i) {
++        oss << "    \"" << kBuiltinCatalog[i].id << "\": "
++            << (builtin_enabled_[i] ? "true" : "false")
++            << ((i + 1u < kDosBuiltinCheatCount) ? "," : "") << "\n";
++    }
++    oss << "  },\n"
++        << "  \"custom\": [\n";
++    for (size_t i = 0; i < custom_.size(); ++i) {
++        const auto& c = custom_[i];
++        char addr_hex[16]{};
++        std::snprintf(addr_hex, sizeof(addr_hex), "0x%08X", c.address);
++        oss << "    {\n"
++            << "      \"id\": \"" << json_escape(c.id) << "\",\n"
++            << "      \"name\": \"" << json_escape(c.name) << "\",\n"
++            << "      \"description\": \"" << json_escape(c.description) << "\",\n"
++            << "      \"address\": \"" << addr_hex << "\",\n"
++            << "      \"width\": \"" << width_name(c.width) << "\",\n"
++            << "      \"mode\": \"" << mode_name(c.mode) << "\",\n"
++            << "      \"value\": " << c.value << ",\n"
++            << "      \"enabled\": " << (c.enabled ? "true" : "false") << "\n"
++            << "    }" << ((i + 1u < custom_.size()) ? "," : "") << "\n";
++    }
++    oss << "  ]\n}\n";
++    return oss.str();
++}
++
++bool DosCheatManager::deserialize_json(const std::string& json, std::string* error) {
++    if (error) error->clear();
++    auto fail = [&](const char* msg) -> bool {
++        if (error) *error = msg;
++        return false;
++    };
++
++    size_t i = 0;
++    skip_ws(json, i);
++    if (i >= json.size() || json[i] != '{') return fail("expected JSON object");
++    ++i;
++
++    bool parsed_master = false;
++    std::array<bool, kDosBuiltinCheatCount> parsed_builtins{};
++    std::vector<DosCustomCheat> parsed_custom;
++    bool closed_root = false;
++
++    while (i < json.size()) {
++        skip_ws(json, i);
++        if (i < json.size() && json[i] == '}') {
++            ++i;
++            closed_root = true;
++            break;
++        }
++        std::string key;
++        if (!parse_json_string(json, i, key)) return fail("malformed JSON key");
++        skip_ws(json, i);
++        if (i >= json.size() || json[i] != ':') return fail("expected ':' after key");
++        ++i;
++        skip_ws(json, i);
++
++        if (key == "master_enabled") {
++            if (!parse_json_bool(json, i, parsed_master)) return fail("invalid master_enabled bool");
++        } else if (key == "builtin") {
++            if (i >= json.size() || json[i] != '{') return fail("invalid builtin object");
++            ++i;
++            bool closed_builtin = false;
++            while (i < json.size()) {
++                skip_ws(json, i);
++                if (i < json.size() && json[i] == '}') {
++                    ++i;
++                    closed_builtin = true;
++                    break;
++                }
++                std::string bid;
++                if (!parse_json_string(json, i, bid)) return fail("malformed builtin key");
++                skip_ws(json, i);
++                if (i >= json.size() || json[i] != ':') return fail("expected ':' in builtin");
++                ++i;
++                bool bval = false;
++                if (!parse_json_bool(json, i, bval)) return fail("invalid builtin bool");
++                const int idx = find_builtin_index(bid.c_str());
++                if (idx >= 0 && !kBuiltinCatalog[static_cast<size_t>(idx)].one_shot) {
++                    parsed_builtins[static_cast<size_t>(idx)] = bval;
++                }
++                skip_ws(json, i);
++                if (i < json.size() && json[i] == ',') {
++                    ++i;
++                } else if (i < json.size() && json[i] != '}') {
++                    return fail("expected ',' or '}' in builtin");
++                }
++            }
++            if (!closed_builtin) return fail("unterminated builtin object");
++        } else if (key == "custom") {
++            if (i >= json.size() || json[i] != '[') return fail("invalid custom array");
++            ++i;
++            bool closed_custom_arr = false;
++            while (i < json.size()) {
++                skip_ws(json, i);
++                if (i < json.size() && json[i] == ']') {
++                    ++i;
++                    closed_custom_arr = true;
++                    break;
++                }
++                if (i >= json.size() || json[i] != '{') return fail("invalid custom entry object");
++                ++i;
++                DosCustomCheat entry{};
++                bool closed_entry = false;
++                while (i < json.size()) {
++                    skip_ws(json, i);
++                    if (i < json.size() && json[i] == '}') {
++                        ++i;
++                        closed_entry = true;
++                        break;
++                    }
++                    std::string ck;
++                    if (!parse_json_string(json, i, ck)) return fail("malformed custom entry key");
++                    skip_ws(json, i);
++                    if (i >= json.size() || json[i] != ':') return fail("expected ':' in custom entry");
++                    ++i;
++                    skip_ws(json, i);
++                    if (ck == "id") {
++                        if (!parse_json_string(json, i, entry.id)) return fail("invalid custom id");
++                    } else if (ck == "name") {
++                        if (!parse_json_string(json, i, entry.name)) return fail("invalid custom name");
++                    } else if (ck == "description") {
++                        if (!parse_json_string(json, i, entry.description)) {
++                            return fail("invalid custom description");
++                        }
++                    } else if (ck == "address") {
++                        std::string hex_str;
++                        if (!parse_json_string(json, i, hex_str)) return fail("invalid custom address string");
++                        std::string addr_err;
++                        if (!dos_cheat_parse_hex_address(hex_str, &entry.address, &addr_err)) {
++                            return fail(addr_err.c_str());
++                        }
++                    } else if (ck == "width") {
++                        std::string w_str;
++                        if (!parse_json_string(json, i, w_str)) return fail("invalid custom width");
++                        entry.width = parse_width(w_str);
++                    } else if (ck == "mode") {
++                        std::string m_str;
++                        if (!parse_json_string(json, i, m_str)) return fail("invalid custom mode");
++                        entry.mode = parse_mode(m_str);
++                    } else if (ck == "value") {
++                        if (!parse_json_uint(json, i, entry.value)) return fail("invalid custom value");
++                    } else if (ck == "enabled") {
++                        if (!parse_json_bool(json, i, entry.enabled)) return fail("invalid custom enabled");
++                    } else {
++                        if (!skip_json_value(json, i)) return fail("invalid custom field value");
++                    }
++                    skip_ws(json, i);
++                    if (i < json.size() && json[i] == ',') {
++                        ++i;
++                    } else if (i < json.size() && json[i] != '}') {
++                        return fail("expected ',' or '}' in custom entry");
++                    }
++                }
++                if (!closed_entry) return fail("unterminated custom entry object");
++
++                entry.id = trim_copy(entry.id);
++                entry.name = trim_copy(entry.name);
++                entry.description = trim_copy(entry.description);
++                std::string verr;
++                if (dos_cheat_validate_custom(entry, &verr)) {
++                    parsed_custom.push_back(std::move(entry));
++                }
++                skip_ws(json, i);
++                if (i < json.size() && json[i] == ',') {
++                    ++i;
++                } else if (i < json.size() && json[i] != ']') {
++                    return fail("expected ',' or ']' in custom array");
++                }
++            }
++            if (!closed_custom_arr) return fail("unterminated custom array");
++        } else {
++            if (!skip_json_value(json, i)) return fail("invalid JSON field value");
++        }
++
++        skip_ws(json, i);
++        if (i < json.size() && json[i] == ',') {
++            ++i;
++        } else if (i < json.size() && json[i] != '}') {
++            return fail("expected ',' or '}' in root object");
++        }
++    }
++
++    if (!closed_root) return fail("unterminated JSON object");
++    skip_ws(json, i);
++    if (i != json.size()) return fail("unexpected trailing data after JSON object");
++
++    // Advance local sequence past all valid parsed custom_<N> IDs and deduplicate IDs atomically.
++    uint32_t local_seq = 1u;
++    for (const auto& entry : parsed_custom) {
++        const uint32_t seq = parse_custom_seq(entry.id);
++        if (seq >= local_seq) local_seq = seq + 1u;
++    }
++    std::vector<std::string> seen_ids;
++    seen_ids.reserve(parsed_custom.size());
++    for (auto& entry : parsed_custom) {
++        auto id_seen = [&](const std::string& candidate) {
++            return std::find(seen_ids.begin(), seen_ids.end(), candidate) != seen_ids.end();
++        };
++        if (entry.id.empty() || id_seen(entry.id)) {
++            do {
++                entry.id = "custom_" + std::to_string(local_seq++);
++            } while (id_seen(entry.id));
++        }
++        seen_ids.push_back(entry.id);
++    }
++
++    on_session_reset();
++    master_enabled = parsed_master;
++    builtin_enabled_ = parsed_builtins;
++    custom_ = std::move(parsed_custom);
++    next_custom_seq_ = local_seq;
++    return true;
++}
++
++bool DosCheatManager::save_to_file(const std::string& path, std::string* error) const {
++    const std::string text = serialize_json();
++    return nds_battery_save_write_atomic(
++        path, reinterpret_cast<const uint8_t*>(text.data()), text.size(), error);
++}
++
++bool DosCheatManager::load_from_file(const std::string& path, std::string* error) {
++    if (error) error->clear();
++    std::error_code ec;
++    const std::filesystem::path p(path);
++    if (!std::filesystem::exists(p, ec)) return true;  // missing file is normal first run
++    if (!std::filesystem::is_regular_file(p, ec) || ec) {
++        if (error) *error = "invalid cheats file path";
++        return false;
++    }
++    const uintmax_t sz = std::filesystem::file_size(p, ec);
++    if (ec || sz > 262144u) {
++        if (error) *error = "cheats JSON exceeds size limit";
++        return false;
++    }
++    std::string text(static_cast<size_t>(sz), '\0');
++    std::ifstream in(p, std::ios::binary);
++    if (!in || !in.read(text.data(), static_cast<std::streamsize>(sz))) {
++        if (error) *error = "cannot read cheats JSON";
++        return false;
++    }
++    return deserialize_json(text, error);
++}
+diff --git a/runner/src/dos_cheats.h b/runner/src/dos_cheats.h
+new file mode 100644
+index 0000000..7fe3632
+--- /dev/null
++++ b/runner/src/dos_cheats.h
+@@ -0,0 +1,125 @@
++#pragma once
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++// Verified Castlevania: Dawn of Sorrow (USA ACVE) Cheat Engine.
++// Never modifies ROM bytes; operates strictly on Main RAM [0x02000000..0x023FFFFF]
++// when the verified USA game state pointer/mode guard succeeds.
++
++enum class DosCheatCategory : uint8_t {
++    Health = 0,
++    Magic = 1,
++    Player = 2,
++    Currency = 3,
++    Souls = 4,
++    Custom = 5,
++};
++
++enum class DosCheatWidth : uint8_t {
++    U8 = 1,
++    U16 = 2,
++    U32 = 4,
++};
++
++enum class DosCheatMode : uint8_t {
++    Freeze = 0,
++    MinClamp = 1,
++    WriteOnce = 2,
++};
++
++enum class DosCheatPreset : uint8_t {
++    Off = 0,
++    SoulFarming = 1,
++    GodMode = 2,
++};
++
++struct DosCheatMemoryOps {
++    uint32_t (*read)(void* ctx, uint32_t addr, uint8_t width) = nullptr;
++    void (*write)(void* ctx, uint32_t addr, uint8_t width, uint32_t value) = nullptr;
++    void* ctx = nullptr;
++};
++
++struct DosBuiltinCheatInfo {
++    const char* id;
++    DosCheatCategory category;
++    const char* name_en;
++    const char* name_pt;
++    const char* desc_en;
++    const char* desc_pt;
++    bool alters_progression;
++    bool one_shot;
++};
++
++struct DosCustomCheat {
++    std::string id;
++    std::string name;
++    std::string description;
++    uint32_t address = 0x020F744Cu;
++    DosCheatWidth width = DosCheatWidth::U16;
++    DosCheatMode mode = DosCheatMode::Freeze;
++    uint32_t value = 0;
++    bool enabled = false;
++    bool applied_once = false;
++};
++
++inline constexpr size_t kDosBuiltinCheatCount = 9u;
++
++const std::array<DosBuiltinCheatInfo, kDosBuiltinCheatCount>& dos_cheat_builtin_catalog();
++
++bool dos_cheat_parse_hex_address(const std::string& raw, uint32_t* out, std::string* error);
++bool dos_cheat_validate_custom(const DosCustomCheat& entry, std::string* error);
++
++class DosCheatManager {
++public:
++    bool master_enabled = false;
++
++    DosCheatManager();
++
++    void set_master_enabled(bool enabled);
++    bool is_builtin_enabled(const char* id) const;
++    void set_builtin_enabled(const char* id, bool enabled);
++    void trigger_one_shot(const char* id);
++    void apply_preset(DosCheatPreset preset);
++    void disable_all();
++    void on_session_reset();
++
++    bool add_custom_cheat(const DosCustomCheat& entry, std::string* error);
++    bool remove_custom_cheat(const std::string& id);
++    bool set_custom_enabled(const std::string& id, bool enabled);
++    const std::vector<DosCustomCheat>& custom_cheats() const { return custom_; }
++
++    size_t active_cheat_count() const;
++    bool has_pending_work() const;
++
++    void apply_frame(const DosCheatMemoryOps& mem);
++
++    std::string serialize_json() const;
++    bool deserialize_json(const std::string& json, std::string* error);
++    bool save_to_file(const std::string& path, std::string* error) const;
++    bool load_from_file(const std::string& path, std::string* error);
++
++private:
++    struct StatBackup {
++        bool valid = false;
++        bool pending_restore = false;
++        std::array<uint16_t, 6> values{};
++    };
++
++    std::array<bool, kDosBuiltinCheatCount> builtin_enabled_{};
++    StatBackup max_hp_backup_{};
++    StatBackup max_mp_backup_{};
++    StatBackup luck_backup_{};
++    StatBackup power_backup_{};
++    bool has_last_exp_ = false;
++    uint32_t last_exp_ = 0u;
++    std::vector<DosCustomCheat> custom_;
++    uint32_t next_custom_seq_ = 1u;
++
++    int find_builtin_index(const char* id) const;
++    bool state_guard_ok(const DosCheatMemoryOps& mem) const;
++    void mark_restore_if_needed(int idx);
++};
 diff --git a/runner/src/dos_custom_music.cpp b/runner/src/dos_custom_music.cpp
 new file mode 100644
 index 0000000..4ee31f8
@@ -8115,10 +9137,10 @@ index 0000000..2f75d9f
 +inline constexpr size_t kDosPostProcessSpirvSize = sizeof(kDosPostProcessSpirv);
 diff --git a/runner/src/dos_i18n.cpp b/runner/src/dos_i18n.cpp
 new file mode 100644
-index 0000000..00aa3db
+index 0000000..5488a0f
 --- /dev/null
 +++ b/runner/src/dos_i18n.cpp
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,390 @@
 +#include "dos_i18n.h"
 +
 +#include <array>
@@ -8139,6 +9161,7 @@ index 0000000..00aa3db
 +    {DosStrId::TabAudio, "Audio", "Áudio"},
 +    {DosStrId::TabControls, "Controls", "Controles"},
 +    {DosStrId::TabMods, "Mods & Campaigns", "Mods & Campanhas"},
++    {DosStrId::TabCheats, "Cheats", "Cheats"},
 +    {DosStrId::TabPerformance, "Performance & Dev", "Desempenho & Dev"},
 +
 +    {DosStrId::AppSubtitle,
@@ -8459,6 +9482,36 @@ index 0000000..00aa3db
 +    {DosStrId::ToastProfileChanged, "Content profile switched.", "Perfil de conteúdo alterado."},
 +    {DosStrId::ToastDefaultsRestored, "Default settings restored.", "Configurações restauradas."},
 +    {DosStrId::ToastDriverNote, "Restart runner if changing API on this driver.", "Reinicie se a troca de API exigir novo contexto."},
++
++    {DosStrId::BadgeActive, "ACTIVE", "ATIVO"},
++    {DosStrId::SecPromptPreview, "Active Prompt Glyphs", "Glifos Ativos"},
++    {DosStrId::SecAdvancedDisplay, "Window, Display & Framing", "Janela, Monitor e Enquadramento"},
++    {DosStrId::SecCheatMaster, "Cheat Engine (USA ACVE RAM)", "Motor de Cheats (RAM USA ACVE)"},
++    {DosStrId::LblCheatMasterEnable, "Enable Active Cheats", "Ativar Motor de Cheats"},
++    {DosStrId::BadgeCheatActive, "Active", "Ativo"},
++    {DosStrId::BadgeProgressionAltering, "Alters Balance", "Altera Progresso"},
++    {DosStrId::SecCheatPresets, "Quick Profiles", "Perfis Rápidos"},
++    {DosStrId::PresetCheatOff, "Fair Play (Off)", "Jogo Limpo (Off)"},
++    {DosStrId::PresetCheatFarm, "Soul Farming (99 LCK + Inf MP)", "Farm de Almas (99 LCK + MP Inf.)"},
++    {DosStrId::PresetCheatGod, "God Mode (Inf HP/MP + 99 Stats)", "Modo Deus (HP/MP Inf. + 99 Status)"},
++    {DosStrId::BtnDisableAllCheats, "Disable All Cheats", "Desativar Todos"},
++    {DosStrId::SecCheatBuiltins, "Verified Built-in Cheats", "Cheats Embutidos Verificados"},
++    {DosStrId::SecCheatCustom, "Custom RAM Cheat Editor (Advanced)", "Editor de Cheats em RAM (Avançado)"},
++    {DosStrId::BtnAddCustomCheat, "Add Cheat", "Adicionar Cheat"},
++    {DosStrId::BtnRemoveCheat, "Remove", "Remover"},
++    {DosStrId::LblCheatName, "Name", "Nome"},
++    {DosStrId::LblCheatAddress, "RAM Address (0x02XXXXXX)", "Endereço RAM (0x02XXXXXX)"},
++    {DosStrId::LblCheatWidth, "Bit Width", "Tamanho"},
++    {DosStrId::LblCheatMode, "Write Mode", "Modo de Escrita"},
++    {DosStrId::LblCheatValue, "Value", "Valor"},
++    {DosStrId::CheatModeFreeze, "Freeze (Every Frame)", "Travar (Todo Frame)"},
++    {DosStrId::CheatModeMinClamp, "Min Floor (At Least)", "Mínimo (Piso)"},
++    {DosStrId::CheatModeWriteOnce, "Write Once", "Escrever Uma Vez"},
++    {DosStrId::CheatSafetyNote,
++     "Writes safely to Main RAM only while gameplay/pause state is valid. Never modifies ROM files; stats restore cleanly when toggled off.",
++     "Escreve apenas na RAM Principal quando o jogo está ativo. Nunca modifica a ROM; atributos são restaurados ao desligar."},
++    {DosStrId::ToastCheatsSaved, "Cheat configuration saved.", "Configuração de cheats salva."},
++    {DosStrId::ToastCheatError, "Invalid cheat entry.", "Entrada de cheat inválida."},
 +}};
 +
 +}  // namespace
@@ -8480,10 +9533,10 @@ index 0000000..00aa3db
 +}
 diff --git a/runner/src/dos_i18n.h b/runner/src/dos_i18n.h
 new file mode 100644
-index 0000000..b95fc77
+index 0000000..399f934
 --- /dev/null
 +++ b/runner/src/dos_i18n.h
-@@ -0,0 +1,313 @@
+@@ -0,0 +1,342 @@
 +#pragma once
 +
 +#include <cstdint>
@@ -8498,6 +9551,7 @@ index 0000000..b95fc77
 +    TabAudio,
 +    TabControls,
 +    TabMods,
++    TabCheats,
 +    TabPerformance,
 +
 +    AppSubtitle,
@@ -8789,6 +9843,34 @@ index 0000000..b95fc77
 +    ToastDefaultsRestored,
 +    ToastDriverNote,
 +
++    BadgeActive,
++    SecPromptPreview,
++    SecAdvancedDisplay,
++    SecCheatMaster,
++    LblCheatMasterEnable,
++    BadgeCheatActive,
++    BadgeProgressionAltering,
++    SecCheatPresets,
++    PresetCheatOff,
++    PresetCheatFarm,
++    PresetCheatGod,
++    BtnDisableAllCheats,
++    SecCheatBuiltins,
++    SecCheatCustom,
++    BtnAddCustomCheat,
++    BtnRemoveCheat,
++    LblCheatName,
++    LblCheatAddress,
++    LblCheatWidth,
++    LblCheatMode,
++    LblCheatValue,
++    CheatModeFreeze,
++    CheatModeMinClamp,
++    CheatModeWriteOnce,
++    CheatSafetyNote,
++    ToastCheatsSaved,
++    ToastCheatError,
++
 +    Count_
 +};
 +
@@ -8799,10 +9881,10 @@ index 0000000..b95fc77
 +bool dos_i18n_self_check();
 diff --git a/runner/src/dos_imgui_menu.cpp b/runner/src/dos_imgui_menu.cpp
 new file mode 100644
-index 0000000..537b0b5
+index 0000000..7866a26
 --- /dev/null
 +++ b/runner/src/dos_imgui_menu.cpp
-@@ -0,0 +1,2052 @@
+@@ -0,0 +1,2291 @@
 +#include "dos_imgui_menu.h"
 +
 +#if defined(NDS_HAVE_SDL3)
@@ -8818,9 +9900,11 @@ index 0000000..537b0b5
 +#include <functional>
 +#include <string>
 +
++#include "dos_cheats.h"
 +#include "dos_custom_music.h"
 +#include "dos_i18n.h"
 +#include "dos_mod_registry.h"
++#include "dos_ui_widgets.h"
 +#include "frontend.h"
 +#include "imgui.h"
 +#include "imgui_impl_sdl3.h"
@@ -8933,46 +10017,10 @@ index 0000000..537b0b5
 +    return changed;
 +}
 +
-+bool contains_icase(const char* haystack, const char* needle) {
-+    if (!haystack || !needle) return false;
-+    const std::string h(haystack);
-+    const std::string n(needle);
-+    auto it = std::search(h.begin(), h.end(), n.begin(), n.end(),
-+                          [](unsigned char a, unsigned char b) {
-+                              return std::tolower(a) == std::tolower(b);
-+                          });
-+    return it != h.end();
-+}
-+
-+const char* select_footer_text(const DosImGuiMenuContext& ctx, DosLanguage lang) {
-+    DosButtonPrompts mode = ctx.options ? ctx.options->dos.button_prompts
-+                                        : DosButtonPrompts::Auto;
-+    if (mode == DosButtonPrompts::Auto) {
-+        if (!ctx.gamepad_connected) return dos_tr(lang, DosStrId::MenuHintFooter);
-+        if (contains_icase(ctx.gamepad_name, "PlayStation") ||
-+            contains_icase(ctx.gamepad_name, "DualSense") ||
-+            contains_icase(ctx.gamepad_name, "DualShock")) {
-+            mode = DosButtonPrompts::PlayStation;
-+        } else if (contains_icase(ctx.gamepad_name, "Nintendo") ||
-+                   contains_icase(ctx.gamepad_name, "Switch") ||
-+                   contains_icase(ctx.gamepad_name, "Pro Controller")) {
-+            mode = DosButtonPrompts::Nintendo;
-+        } else {
-+            mode = DosButtonPrompts::Xbox;
-+        }
-+    }
-+    switch (mode) {
-+        case DosButtonPrompts::Xbox:
-+            return dos_tr(lang, DosStrId::ControllerFooterXbox);
-+        case DosButtonPrompts::PlayStation:
-+            return dos_tr(lang, DosStrId::ControllerFooterPs);
-+        case DosButtonPrompts::Nintendo:
-+            return dos_tr(lang, DosStrId::ControllerFooterNintendo);
-+        case DosButtonPrompts::Keyboard:
-+        case DosButtonPrompts::Auto:
-+        default:
-+            return dos_tr(lang, DosStrId::MenuHintFooter);
-+    }
++DosButtonPrompts resolved_prompts(const DosImGuiMenuContext& ctx) {
++    const DosButtonPrompts pref =
++        ctx.options ? ctx.options->dos.button_prompts : DosButtonPrompts::Auto;
++    return dos_ui_resolve_prompt_family(pref, ctx.gamepad_connected, ctx.gamepad_name);
 +}
 +
 +void mark_dirty(DosImGuiMenuContext& ctx, bool presentation) {
@@ -8983,120 +10031,149 @@ index 0000000..537b0b5
 +void draw_tab_home(DosImGuiMenuContext& ctx, DosLanguage lang, ImFont* heading_font,
 +                   bool& open_flag) {
 +    NdsFrontendOptions* opt = ctx.options;
-+    begin_section(dos_tr(lang, DosStrId::SecWelcome), heading_font);
-+    ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::WelcomeBody));
-+    ImGui::Spacing();
++    const float avail_w = ImGui::GetContentRegionAvail().x;
++    const int cols = dos_ui_responsive_columns(avail_w, 250.0f);
 +
 +    const char* title = (opt && !opt->game_title.empty())
 +                            ? opt->game_title.c_str()
 +                            : "Castlevania: Dawn of Sorrow";
-+    ImGui::TextDisabled("%s: %s  |  %s / %s",
-+                        dos_tr(lang, DosStrId::LblBootModeInfo), title,
-+                        ctx.active_driver ? ctx.active_driver : "auto",
-+                        ctx.active_shader_format ? ctx.active_shader_format : "none");
-+    ImGui::Spacing();
++    char drv_detail[96]{};
++    std::snprintf(drv_detail, sizeof(drv_detail), "%s / %s",
++                  ctx.active_driver ? ctx.active_driver : "auto",
++                  ctx.active_shader_format ? ctx.active_shader_format : "none");
 +
-+    static constexpr std::array<DosLanguage, 2> kLangs = {
-+        DosLanguage::English, DosLanguage::PtBr};
-+    static constexpr std::array<DosStrId, 2> kLangNames = {
-+        DosStrId::LangEnglish, DosStrId::LangPtBr};
-+    if (opt && combo_enum(dos_tr(lang, DosStrId::LblUiLanguage),
-+                          &opt->dos.ui_language, kLangs, kLangNames, lang)) {
-+        mark_dirty(ctx, false);
-+    }
-+
-+    if (opt) {
-+        const DosLanguage prev_game = opt->dos.game_language;
-+        if (!ctx.ptbr_patch_available) ImGui::BeginDisabled();
-+        if (combo_enum(dos_tr(lang, DosStrId::LblGameLanguage),
-+                       &opt->dos.game_language, kLangs, kLangNames, lang)) {
-+            if (opt->dos.game_language != prev_game) {
-+                if (opt->dos.game_language == DosLanguage::PtBr) {
-+                    opt->dos.active_addons.clear();
-+                }
-+                mark_dirty(ctx, false);
-+                if (ctx.language_swap_requested) *ctx.language_swap_requested = true;
-+            }
-+        }
-+        if (!ctx.ptbr_patch_available) ImGui::EndDisabled();
-+        ImGui::TextWrapped("%s", dos_tr(lang, ctx.ptbr_patch_available
-+                                                  ? DosStrId::GameLangActiveNote
-+                                                  : DosStrId::GameLangMissingNote));
-+        ImGui::Spacing();
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblSkipLauncher),
-+                            &opt->dos.skip_launcher)) {
-+            mark_dirty(ctx, false);
-+        }
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecSaveStates), heading_font);
-+    for (int slot = 1; slot <= 5; ++slot) {
-+        const NdsSavestateSlotMetadata meta =
-+            (!ctx.savestate_dir.empty())
-+                ? nds_savestate_slot_metadata(ctx.savestate_dir, static_cast<unsigned>(slot))
-+                : NdsSavestateSlotMetadata{};
-+        ImGui::PushID(slot);
-+        char info[96]{};
-+        if (meta.exists) {
-+            std::snprintf(info, sizeof(info), "%s %d  (%llu KB)",
-+                          dos_tr(lang, DosStrId::LblSlot), slot,
-+                          static_cast<unsigned long long>((meta.size_bytes + 1023ull) / 1024ull));
-+        } else {
-+            std::snprintf(info, sizeof(info), "%s %d  [%s]",
-+                          dos_tr(lang, DosStrId::LblSlot), slot,
-+                          dos_tr(lang, DosStrId::SlotEmpty));
-+        }
-+        ImGui::AlignTextToFramePadding();
-+        ImGui::Text("%-26s", info);
-+        ImGui::SameLine();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnSave), ImVec2(95.0f, 0.0f))) {
-+            if (ctx.save_slot_requested) *ctx.save_slot_requested = slot;
-+        }
-+        ImGui::SameLine();
-+        if (!meta.exists) ImGui::BeginDisabled();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnLoad), ImVec2(95.0f, 0.0f))) {
-+            if (ctx.load_slot_requested) *ctx.load_slot_requested = slot;
-+        }
-+        if (!meta.exists) ImGui::EndDisabled();
-+        ImGui::PopID();
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecUtilities), heading_font);
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnBackupEeprom), ImVec2(210.0f, 0.0f))) {
-+        if (ctx.backup_save_requested) *ctx.backup_save_requested = true;
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnScreenshot), ImVec2(210.0f, 0.0f))) {
-+        if (ctx.screenshot_requested) *ctx.screenshot_requested = true;
-+    }
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnImportSave), ImVec2(210.0f, 0.0f))) {
-+        if (ctx.import_save_requested) *ctx.import_save_requested = true;
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnExportSave), ImVec2(210.0f, 0.0f))) {
-+        if (ctx.export_save_requested) *ctx.export_save_requested = true;
-+    }
++    std::string save_name = "-";
 +    if (ctx.active_save_path && ctx.active_save_path[0] != '\0') {
 +        const std::string sp(ctx.active_save_path);
 +        const size_t slash = sp.find_last_of("/\\");
-+        const char* base = (slash != std::string::npos) ? (sp.c_str() + slash + 1u) : sp.c_str();
-+        ImGui::TextDisabled("%s", base);
++        save_name = (slash != std::string::npos) ? sp.substr(slash + 1u) : sp;
 +    }
 +
-+    ImGui::Spacing();
-+    ImGui::Separator();
++    const float col_w = (cols == 2) ? (avail_w - ImGui::GetStyle().ItemSpacing.x) * 0.5f : 0.0f;
++    dos_ui_status_card("##CardEngineStatus",
++                       dos_tr(lang, DosStrId::LblBootModeInfo),
++                       title, drv_detail, DosUiBadgeTone::Accent, col_w);
++    if (cols == 2) ImGui::SameLine();
++    dos_ui_status_card("##CardProfileStatus",
++                       dos_tr(lang, DosStrId::LblContentProfile),
++                       (ctx.active_profile_label && ctx.active_profile_label[0])
++                           ? ctx.active_profile_label
++                           : dos_tr(lang, DosStrId::ProfileOriginal),
++                       save_name.c_str(), DosUiBadgeTone::Success, col_w);
 +    ImGui::Spacing();
 +
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnResume), ImVec2(175.0f, 34.0f))) {
++    if (dos_ui_begin_card("##CardSession", dos_tr(lang, DosStrId::SecWelcome),
++                          dos_tr(lang, DosStrId::UnsavedBadge), DosUiBadgeTone::Success,
++                          heading_font)) {
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::WelcomeBody));
++        ImGui::Spacing();
++
++        static constexpr std::array<DosLanguage, 2> kLangs = {
++            DosLanguage::English, DosLanguage::PtBr};
++        static constexpr std::array<DosStrId, 2> kLangNames = {
++            DosStrId::LangEnglish, DosStrId::LangPtBr};
++        if (opt && combo_enum(dos_tr(lang, DosStrId::LblUiLanguage),
++                              &opt->dos.ui_language, kLangs, kLangNames, lang)) {
++            mark_dirty(ctx, false);
++        }
++
++        if (opt) {
++            const DosLanguage prev_game = opt->dos.game_language;
++            if (!ctx.ptbr_patch_available) ImGui::BeginDisabled();
++            if (combo_enum(dos_tr(lang, DosStrId::LblGameLanguage),
++                           &opt->dos.game_language, kLangs, kLangNames, lang)) {
++                if (opt->dos.game_language != prev_game) {
++                    if (opt->dos.game_language == DosLanguage::PtBr) {
++                        opt->dos.active_addons.clear();
++                    }
++                    mark_dirty(ctx, false);
++                    if (ctx.language_swap_requested) *ctx.language_swap_requested = true;
++                }
++            }
++            if (!ctx.ptbr_patch_available) ImGui::EndDisabled();
++            ImGui::TextWrapped("%s", dos_tr(lang, ctx.ptbr_patch_available
++                                                      ? DosStrId::GameLangActiveNote
++                                                      : DosStrId::GameLangMissingNote));
++            ImGui::Spacing();
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblSkipLauncher),
++                                &opt->dos.skip_launcher)) {
++                mark_dirty(ctx, false);
++            }
++        }
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardStates", dos_tr(lang, DosStrId::SecSaveStates),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        for (int slot = 1; slot <= 5; ++slot) {
++            const NdsSavestateSlotMetadata meta =
++                (!ctx.savestate_dir.empty())
++                    ? nds_savestate_slot_metadata(ctx.savestate_dir, static_cast<unsigned>(slot))
++                    : NdsSavestateSlotMetadata{};
++            ImGui::PushID(slot);
++            char info[96]{};
++            if (meta.exists) {
++                std::snprintf(info, sizeof(info), "%s %d  (%llu KB)",
++                              dos_tr(lang, DosStrId::LblSlot), slot,
++                              static_cast<unsigned long long>((meta.size_bytes + 1023ull) / 1024ull));
++            } else {
++                std::snprintf(info, sizeof(info), "%s %d  [%s]",
++                              dos_tr(lang, DosStrId::LblSlot), slot,
++                              dos_tr(lang, DosStrId::SlotEmpty));
++            }
++            ImGui::AlignTextToFramePadding();
++            ImGui::Text("%-24s", info);
++            ImGui::SameLine();
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnSave), ImVec2(90.0f, 0.0f))) {
++                if (ctx.save_slot_requested) *ctx.save_slot_requested = slot;
++            }
++            ImGui::SameLine();
++            if (!meta.exists) ImGui::BeginDisabled();
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnLoad), ImVec2(90.0f, 0.0f))) {
++                if (ctx.load_slot_requested) *ctx.load_slot_requested = slot;
++            }
++            if (!meta.exists) ImGui::EndDisabled();
++            ImGui::PopID();
++        }
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardSaveUtils", dos_tr(lang, DosStrId::SecUtilities),
++                          ".sav / .dsv", DosUiBadgeTone::Accent, heading_font)) {
++        const float btn_w = (cols == 2) ? 210.0f : -1.0f;
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnBackupEeprom), ImVec2(btn_w, 0.0f))) {
++            if (ctx.backup_save_requested) *ctx.backup_save_requested = true;
++        }
++        if (cols == 2) ImGui::SameLine();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnScreenshot), ImVec2(btn_w, 0.0f))) {
++            if (ctx.screenshot_requested) *ctx.screenshot_requested = true;
++        }
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnImportSave), ImVec2(btn_w, 0.0f))) {
++            if (ctx.import_save_requested) *ctx.import_save_requested = true;
++        }
++        if (cols == 2) ImGui::SameLine();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnExportSave), ImVec2(btn_w, 0.0f))) {
++            if (ctx.export_save_requested) *ctx.export_save_requested = true;
++        }
++        if (save_name != "-") {
++            ImGui::TextDisabled("%s", save_name.c_str());
++        }
++    }
++    dos_ui_end_card();
++
++    ImGui::Spacing();
++    if (ImGui::Button(dos_tr(lang, DosStrId::BtnResume), ImVec2(170.0f, 34.0f))) {
 +        open_flag = false;
 +    }
 +    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnResetDefaults), ImVec2(175.0f, 34.0f))) {
++    if (ImGui::Button(dos_tr(lang, DosStrId::BtnResetDefaults), ImVec2(170.0f, 34.0f))) {
 +        if (ctx.defaults_reset_requested) *ctx.defaults_reset_requested = true;
 +    }
 +    ImGui::SameLine();
 +    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.13f, 0.18f, 0.95f));
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnQuit), ImVec2(150.0f, 34.0f))) {
++    if (ImGui::Button(dos_tr(lang, DosStrId::BtnQuit), ImVec2(140.0f, 34.0f))) {
 +        if (ctx.running) *ctx.running = false;
 +        open_flag = false;
 +    }
@@ -9107,252 +10184,304 @@ index 0000000..537b0b5
 +    NdsFrontendOptions* opt = ctx.options;
 +    if (!opt) return;
 +
-+    begin_section(dos_tr(lang, DosStrId::SecLayout), heading_font);
-+    static constexpr std::array<NdsScreenLayout, 8> kLayouts = {
-+        NdsScreenLayout::PictureInPicture,
-+        NdsScreenLayout::MinimapHud,
-+        NdsScreenLayout::WidescreenTheatre,
-+        NdsScreenLayout::BottomOnly,
-+        NdsScreenLayout::TopOnly,
-+        NdsScreenLayout::Stacked,
-+        NdsScreenLayout::SideBySide,
-+        NdsScreenLayout::SideBySideBig,
-+    };
-+    static constexpr std::array<DosStrId, 8> kLayoutNames = {
-+        DosStrId::LayoutPip,
-+        DosStrId::LayoutMinimapHud,
-+        DosStrId::LayoutWidescreenTheatre,
-+        DosStrId::LayoutBottomOnly,
-+        DosStrId::LayoutTopOnly,
-+        DosStrId::LayoutStacked,
-+        DosStrId::LayoutSideBySide,
-+        DosStrId::LayoutSideBySideBig,
-+    };
-+    if (combo_enum(dos_tr(lang, DosStrId::LblScreenLayout), &opt->screen_layout,
-+                   kLayouts, kLayoutNames, lang)) {
-+        if (opt->screen_layout == NdsScreenLayout::MinimapHud) {
-+            if (opt->dos.pip_size_pct == 37 || opt->dos.pip_size_pct > 40) {
-+                opt->dos.pip_size_pct = 24;
-+            }
-+            if (opt->dos.minimap_zoom <= 1u) {
-+                opt->dos.minimap_zoom = 3u;
-+            }
-+        }
-+        mark_dirty(ctx, true);
-+    }
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetMetroidvania16x9))) {
-+        opt->screen_layout = NdsScreenLayout::MinimapHud;
-+        opt->pip_main_screen = NdsPipMainScreen::Bottom;
-+        opt->pip_corner = NdsPipCorner::TopRight;
-+        opt->dos.pip_size_pct = 24;
-+        opt->dos.pip_opacity_pct = 80;
-+        opt->dos.true_widescreen = true;
-+        opt->dos.wide_hud_mode = DosWideHudMode::EdgeAnchored;
-+        opt->dos.aspect_mode = DosAspectMode::Letterbox;
-+        if (opt->dos.minimap_zoom <= 1u) opt->dos.minimap_zoom = 3u;
-+        opt->dos.auto_hide_top_in_menus = true;
-+        mark_dirty(ctx, true);
-+    }
++    const float avail_w = ImGui::GetContentRegionAvail().x;
++    const int cols = dos_ui_responsive_columns(avail_w, 260.0f);
++    const float card_w = (cols == 2) ? (avail_w - ImGui::GetStyle().ItemSpacing.x) * 0.5f : 0.0f;
++    const char* badge_act = dos_tr(lang, DosStrId::BadgeActive);
 +
-+    static constexpr std::array<NdsPipMainScreen, 2> kMains = {
-+        NdsPipMainScreen::Bottom, NdsPipMainScreen::Top};
-+    static constexpr std::array<DosStrId, 2> kMainNames = {
-+        DosStrId::MainBottom, DosStrId::MainTop};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblPipMain), &opt->pip_main_screen,
-+                   kMains, kMainNames, lang)) {
-+        mark_dirty(ctx, true);
-+    }
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnSwapScreens))) {
-+        opt->pip_main_screen = (opt->pip_main_screen == NdsPipMainScreen::Bottom)
-+                                   ? NdsPipMainScreen::Top
-+                                   : NdsPipMainScreen::Bottom;
-+        mark_dirty(ctx, true);
-+    }
-+
-+    const bool is_pip = (opt->screen_layout == NdsScreenLayout::PictureInPicture ||
-+                         opt->screen_layout == NdsScreenLayout::MinimapHud);
-+    const bool is_theatre = (opt->screen_layout == NdsScreenLayout::WidescreenTheatre);
-+    if (!is_pip && !is_theatre) ImGui::BeginDisabled();
-+    static constexpr std::array<NdsPipCorner, 4> kCorners = {
-+        NdsPipCorner::TopLeft, NdsPipCorner::TopRight,
-+        NdsPipCorner::BottomLeft, NdsPipCorner::BottomRight};
-+    static constexpr std::array<DosStrId, 4> kCornerNames = {
-+        DosStrId::CornerTopLeft, DosStrId::CornerTopRight,
-+        DosStrId::CornerBottomLeft, DosStrId::CornerBottomRight};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblPipCorner), &opt->pip_corner,
-+                   kCorners, kCornerNames, lang)) {
-+        mark_dirty(ctx, true);
-+    }
-+    if (!is_pip && !is_theatre) ImGui::EndDisabled();
-+    if (!is_pip) ImGui::BeginDisabled();
-+    int pip_size = static_cast<int>(opt->dos.pip_size_pct);
-+    const int min_pip = (opt->screen_layout == NdsScreenLayout::MinimapHud) ? 16 : 20;
-+    const int max_pip = (opt->screen_layout == NdsScreenLayout::MinimapHud) ? 40 : 50;
-+    pip_size = std::clamp(pip_size, min_pip, max_pip);
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPipSize), &pip_size, min_pip, max_pip, "%d%%")) {
-+        opt->dos.pip_size_pct = static_cast<uint8_t>(pip_size);
-+        mark_dirty(ctx, true);
-+    }
-+    int pip_op = static_cast<int>(opt->dos.pip_opacity_pct);
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPipOpacity), &pip_op, 25, 100, "%d%%")) {
-+        opt->dos.pip_opacity_pct = static_cast<uint8_t>(pip_op);
-+        mark_dirty(ctx, true);
-+    }
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAutoHideTopInMenus),
-+                        &opt->dos.auto_hide_top_in_menus)) {
-+        mark_dirty(ctx, true);
-+    }
-+    static constexpr std::array<uint8_t, 4> kMinimapZooms = {1, 2, 3, 4};
-+    static constexpr std::array<DosStrId, 4> kMinimapZoomNames = {
-+        DosStrId::MinimapZoom1x, DosStrId::MinimapZoom2x,
-+        DosStrId::MinimapZoom3x, DosStrId::MinimapZoom4x};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblMinimapZoom), &opt->dos.minimap_zoom,
-+                   kMinimapZooms, kMinimapZoomNames, lang)) {
-+        mark_dirty(ctx, true);
-+    }
-+    if (!is_pip) ImGui::EndDisabled();
-+
-+    static constexpr std::array<DosAspectMode, 7> kAspects = {
-+        DosAspectMode::Stretch, DosAspectMode::Letterbox,
-+        DosAspectMode::SmartCrop16x9, DosAspectMode::Balanced16x10,
-+        DosAspectMode::Ultrawide21x9, DosAspectMode::Integer,
-+        DosAspectMode::Auto};
-+    static constexpr std::array<DosStrId, 7> kAspectNames = {
-+        DosStrId::AspectStretch, DosStrId::AspectLetterbox,
-+        DosStrId::AspectSmartCrop16x9, DosStrId::AspectBalanced16x10,
-+        DosStrId::AspectUltrawide21x9, DosStrId::AspectInteger,
-+        DosStrId::AspectAuto};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblAspectMode), &opt->dos.aspect_mode,
-+                   kAspects, kAspectNames, lang)) {
-+        mark_dirty(ctx, true);
-+    }
-+    if (opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9) {
-+        int crop_y = static_cast<int>(opt->dos.widescreen_crop_offset_y);
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblWidescreenCropY), &crop_y, -24, 24, "%+d px")) {
-+            opt->dos.widescreen_crop_offset_y = static_cast<int8_t>(crop_y);
++    if (dos_ui_begin_card("##CardDisplayLayout", dos_tr(lang, DosStrId::SecLayout),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        const bool pt = (lang == DosLanguage::PtBr);
++        if (dos_ui_selection_card(
++                "##SelLayoutMinimap",
++                dos_tr(lang, DosStrId::LayoutMinimapHud),
++                pt ? "Zoom 3x seguindo o Soma no canto superior"
++                   : "3x zoomed player-follow map overlay",
++                opt->screen_layout == NdsScreenLayout::MinimapHud, badge_act, card_w, 60.0f)) {
++            opt->screen_layout = NdsScreenLayout::MinimapHud;
++            if (opt->dos.pip_size_pct == 37 || opt->dos.pip_size_pct > 40) opt->dos.pip_size_pct = 24;
++            if (opt->dos.minimap_zoom <= 1u) opt->dos.minimap_zoom = 3u;
 +            mark_dirty(ctx, true);
 +        }
-+    }
-+    if ((opt->adaptive_supported & NDS_ADAPTIVE_BOTTOM) != 0u) {
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblTrueWidescreen),
-+                            &opt->dos.true_widescreen)) {
-+            if (opt->dos.true_widescreen &&
-+                (opt->dos.aspect_mode == DosAspectMode::Stretch ||
-+                 opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9 ||
-+                 opt->dos.aspect_mode == DosAspectMode::Balanced16x10 ||
-+                 opt->dos.aspect_mode == DosAspectMode::Ultrawide21x9)) {
-+                opt->dos.aspect_mode = DosAspectMode::Letterbox;
++        if (cols == 2) ImGui::SameLine();
++        if (dos_ui_selection_card(
++                "##SelLayoutPip",
++                dos_tr(lang, DosStrId::LayoutPip),
++                pt ? "Tela cheia + janela secundária flutuante"
++                   : "Full gameplay with floating secondary corner",
++                opt->screen_layout == NdsScreenLayout::PictureInPicture, badge_act, card_w, 60.0f)) {
++            opt->screen_layout = NdsScreenLayout::PictureInPicture;
++            mark_dirty(ctx, true);
++        }
++        if (dos_ui_selection_card(
++                "##SelLayoutTheatre",
++                dos_tr(lang, DosStrId::LayoutWidescreenTheatre),
++                pt ? "Jogo em destaque + painel lateral de mapa/status"
++                   : "Docked 16:9 gameplay + map/status sidebar",
++                opt->screen_layout == NdsScreenLayout::WidescreenTheatre, badge_act, card_w, 60.0f)) {
++            opt->screen_layout = NdsScreenLayout::WidescreenTheatre;
++            mark_dirty(ctx, true);
++        }
++        if (cols == 2) ImGui::SameLine();
++        if (dos_ui_selection_card(
++                "##SelLayoutStacked",
++                dos_tr(lang, DosStrId::LayoutStacked),
++                pt ? "Layout vertical clássico das duas telas DS"
++                   : "Classic vertical dual-screen DS stack",
++                opt->screen_layout == NdsScreenLayout::Stacked, badge_act, card_w, 60.0f)) {
++            opt->screen_layout = NdsScreenLayout::Stacked;
++            mark_dirty(ctx, true);
++        }
++        ImGui::Spacing();
++        static constexpr std::array<NdsScreenLayout, 8> kLayouts = {
++            NdsScreenLayout::PictureInPicture,
++            NdsScreenLayout::MinimapHud,
++            NdsScreenLayout::WidescreenTheatre,
++            NdsScreenLayout::BottomOnly,
++            NdsScreenLayout::TopOnly,
++            NdsScreenLayout::Stacked,
++            NdsScreenLayout::SideBySide,
++            NdsScreenLayout::SideBySideBig,
++        };
++        static constexpr std::array<DosStrId, 8> kLayoutNames = {
++            DosStrId::LayoutPip,
++            DosStrId::LayoutMinimapHud,
++            DosStrId::LayoutWidescreenTheatre,
++            DosStrId::LayoutBottomOnly,
++            DosStrId::LayoutTopOnly,
++            DosStrId::LayoutStacked,
++            DosStrId::LayoutSideBySide,
++            DosStrId::LayoutSideBySideBig,
++        };
++        if (combo_enum(dos_tr(lang, DosStrId::LblScreenLayout), &opt->screen_layout,
++                       kLayouts, kLayoutNames, lang)) {
++            if (opt->screen_layout == NdsScreenLayout::MinimapHud) {
++                if (opt->dos.pip_size_pct == 37 || opt->dos.pip_size_pct > 40) {
++                    opt->dos.pip_size_pct = 24;
++                }
++                if (opt->dos.minimap_zoom <= 1u) {
++                    opt->dos.minimap_zoom = 3u;
++                }
 +            }
 +            mark_dirty(ctx, true);
 +        }
-+        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::HintTrueWidescreen));
-+        if (!opt->dos.true_widescreen) ImGui::BeginDisabled();
-+        static constexpr std::array<DosWideHudMode, 2> kWideHudModes = {
-+            DosWideHudMode::EdgeAnchored, DosWideHudMode::Centered4x3};
-+        static constexpr std::array<DosStrId, 2> kWideHudNames = {
-+            DosStrId::WideHudEdge, DosStrId::WideHudCentered4x3};
-+        if (combo_enum(dos_tr(lang, DosStrId::LblWideHudMode),
-+                       &opt->dos.wide_hud_mode, kWideHudModes, kWideHudNames, lang)) {
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetMetroidvania16x9))) {
++            opt->screen_layout = NdsScreenLayout::MinimapHud;
++            opt->pip_main_screen = NdsPipMainScreen::Bottom;
++            opt->pip_corner = NdsPipCorner::TopRight;
++            opt->dos.pip_size_pct = 24;
++            opt->dos.pip_opacity_pct = 80;
++            opt->dos.true_widescreen = true;
++            opt->dos.wide_hud_mode = DosWideHudMode::EdgeAnchored;
++            opt->dos.aspect_mode = DosAspectMode::Letterbox;
++            if (opt->dos.minimap_zoom <= 1u) opt->dos.minimap_zoom = 3u;
++            opt->dos.auto_hide_top_in_menus = true;
 +            mark_dirty(ctx, true);
 +        }
-+        if (!opt->dos.true_widescreen) ImGui::EndDisabled();
-+        if (opt->dos.true_widescreen &&
-+            (opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9 ||
-+             opt->dos.aspect_mode == DosAspectMode::Balanced16x10 ||
-+             opt->dos.aspect_mode == DosAspectMode::Stretch)) {
-+            ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintTrueWidescreenAspect));
++        static constexpr std::array<NdsPipMainScreen, 2> kMains = {
++            NdsPipMainScreen::Bottom, NdsPipMainScreen::Top};
++        static constexpr std::array<DosStrId, 2> kMainNames = {
++            DosStrId::MainBottom, DosStrId::MainTop};
++        if (combo_enum(dos_tr(lang, DosStrId::LblPipMain), &opt->pip_main_screen,
++                       kMains, kMainNames, lang)) {
++            mark_dirty(ctx, true);
 +        }
-+    }
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnSwapScreens))) {
++            opt->pip_main_screen = (opt->pip_main_screen == NdsPipMainScreen::Bottom)
++                                       ? NdsPipMainScreen::Top
++                                       : NdsPipMainScreen::Bottom;
++            mark_dirty(ctx, true);
++        }
 +
-+    static constexpr std::array<NdsFullscreenMode, 3> kFsModes = {
-+        NdsFullscreenMode::Off,
-+        NdsFullscreenMode::Borderless,
-+        NdsFullscreenMode::Exclusive};
-+    static constexpr std::array<DosStrId, 3> kFsNames = {
-+        DosStrId::FullscreenWindowed,
-+        DosStrId::FullscreenBorderless,
-+        DosStrId::FullscreenExclusive};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblFullscreen), &opt->fullscreen,
-+                   kFsModes, kFsNames, lang)) {
-+        mark_dirty(ctx, true);
++        const bool is_pip = (opt->screen_layout == NdsScreenLayout::PictureInPicture ||
++                             opt->screen_layout == NdsScreenLayout::MinimapHud);
++        const bool is_theatre = (opt->screen_layout == NdsScreenLayout::WidescreenTheatre);
++        if (!is_pip && !is_theatre) ImGui::BeginDisabled();
++        static constexpr std::array<NdsPipCorner, 4> kCorners = {
++            NdsPipCorner::TopLeft, NdsPipCorner::TopRight,
++            NdsPipCorner::BottomLeft, NdsPipCorner::BottomRight};
++        static constexpr std::array<DosStrId, 4> kCornerNames = {
++            DosStrId::CornerTopLeft, DosStrId::CornerTopRight,
++            DosStrId::CornerBottomLeft, DosStrId::CornerBottomRight};
++        if (combo_enum(dos_tr(lang, DosStrId::LblPipCorner), &opt->pip_corner,
++                       kCorners, kCornerNames, lang)) {
++            mark_dirty(ctx, true);
++        }
++        if (!is_pip && !is_theatre) ImGui::EndDisabled();
++        if (!is_pip) ImGui::BeginDisabled();
++        int pip_size = static_cast<int>(opt->dos.pip_size_pct);
++        const int min_pip = (opt->screen_layout == NdsScreenLayout::MinimapHud) ? 16 : 20;
++        const int max_pip = (opt->screen_layout == NdsScreenLayout::MinimapHud) ? 40 : 50;
++        pip_size = std::clamp(pip_size, min_pip, max_pip);
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPipSize), &pip_size, min_pip, max_pip, "%d%%")) {
++            opt->dos.pip_size_pct = static_cast<uint8_t>(pip_size);
++            mark_dirty(ctx, true);
++        }
++        int pip_op = static_cast<int>(opt->dos.pip_opacity_pct);
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPipOpacity), &pip_op, 25, 100, "%d%%")) {
++            opt->dos.pip_opacity_pct = static_cast<uint8_t>(pip_op);
++            mark_dirty(ctx, true);
++        }
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAutoHideTopInMenus),
++                            &opt->dos.auto_hide_top_in_menus)) {
++            mark_dirty(ctx, true);
++        }
++        static constexpr std::array<uint8_t, 4> kMinimapZooms = {1, 2, 3, 4};
++        static constexpr std::array<DosStrId, 4> kMinimapZoomNames = {
++            DosStrId::MinimapZoom1x, DosStrId::MinimapZoom2x,
++            DosStrId::MinimapZoom3x, DosStrId::MinimapZoom4x};
++        if (combo_enum(dos_tr(lang, DosStrId::LblMinimapZoom), &opt->dos.minimap_zoom,
++                       kMinimapZooms, kMinimapZoomNames, lang)) {
++            mark_dirty(ctx, true);
++        }
++        if (!is_pip) ImGui::EndDisabled();
 +    }
++    dos_ui_end_card();
++    ImGui::Spacing();
 +
-+    {
-+        const int mon_count = static_cast<int>(ctx.display_names.size());
-+        const int cur_idx =
-+            (opt->dos.display_index >= 0 && opt->dos.display_index < mon_count)
-+                ? (opt->dos.display_index + 1)
-+                : 0;
-+        const char* preview =
-+            (cur_idx == 0)
-+                ? dos_tr(lang, DosStrId::MonitorAuto)
-+                : ctx.display_names[static_cast<size_t>(cur_idx - 1)].c_str();
-+        if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMonitor), preview)) {
-+            if (ImGui::Selectable(dos_tr(lang, DosStrId::MonitorAuto), cur_idx == 0)) {
-+                opt->dos.display_index = -1;
++    if (dos_ui_collapsible_section("##AdvDisplaySec",
++                                     dos_tr(lang, DosStrId::SecAdvancedDisplay), true)) {
++        static constexpr std::array<DosAspectMode, 7> kAspects = {
++            DosAspectMode::Stretch, DosAspectMode::Letterbox,
++            DosAspectMode::SmartCrop16x9, DosAspectMode::Balanced16x10,
++            DosAspectMode::Ultrawide21x9, DosAspectMode::Integer,
++            DosAspectMode::Auto};
++        static constexpr std::array<DosStrId, 7> kAspectNames = {
++            DosStrId::AspectStretch, DosStrId::AspectLetterbox,
++            DosStrId::AspectSmartCrop16x9, DosStrId::AspectBalanced16x10,
++            DosStrId::AspectUltrawide21x9, DosStrId::AspectInteger,
++            DosStrId::AspectAuto};
++        if (combo_enum(dos_tr(lang, DosStrId::LblAspectMode), &opt->dos.aspect_mode,
++                       kAspects, kAspectNames, lang)) {
++            mark_dirty(ctx, true);
++        }
++        if (opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9) {
++            int crop_y = static_cast<int>(opt->dos.widescreen_crop_offset_y);
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblWidescreenCropY), &crop_y, -24, 24, "%+d px")) {
++                opt->dos.widescreen_crop_offset_y = static_cast<int8_t>(crop_y);
 +                mark_dirty(ctx, true);
 +            }
-+            for (int i = 0; i < mon_count; ++i) {
-+                const bool sel = (cur_idx == i + 1);
-+                if (ImGui::Selectable(ctx.display_names[static_cast<size_t>(i)].c_str(), sel)) {
-+                    opt->dos.display_index = static_cast<int8_t>(i);
-+                    mark_dirty(ctx, true);
++        }
++        if ((opt->adaptive_supported & NDS_ADAPTIVE_BOTTOM) != 0u) {
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblTrueWidescreen),
++                                &opt->dos.true_widescreen)) {
++                if (opt->dos.true_widescreen &&
++                    (opt->dos.aspect_mode == DosAspectMode::Stretch ||
++                     opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9 ||
++                     opt->dos.aspect_mode == DosAspectMode::Balanced16x10 ||
++                     opt->dos.aspect_mode == DosAspectMode::Ultrawide21x9)) {
++                    opt->dos.aspect_mode = DosAspectMode::Letterbox;
 +                }
-+                if (sel) ImGui::SetItemDefaultFocus();
++                mark_dirty(ctx, true);
 +            }
-+            ImGui::EndCombo();
++            ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::HintTrueWidescreen));
++            if (!opt->dos.true_widescreen) ImGui::BeginDisabled();
++            static constexpr std::array<DosWideHudMode, 2> kWideHudModes = {
++                DosWideHudMode::EdgeAnchored, DosWideHudMode::Centered4x3};
++            static constexpr std::array<DosStrId, 2> kWideHudNames = {
++                DosStrId::WideHudEdge, DosStrId::WideHudCentered4x3};
++            if (combo_enum(dos_tr(lang, DosStrId::LblWideHudMode),
++                           &opt->dos.wide_hud_mode, kWideHudModes, kWideHudNames, lang)) {
++                mark_dirty(ctx, true);
++            }
++            if (!opt->dos.true_widescreen) ImGui::EndDisabled();
++            if (opt->dos.true_widescreen &&
++                (opt->dos.aspect_mode == DosAspectMode::SmartCrop16x9 ||
++                 opt->dos.aspect_mode == DosAspectMode::Balanced16x10 ||
++                 opt->dos.aspect_mode == DosAspectMode::Stretch)) {
++                ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintTrueWidescreenAspect));
++            }
 +        }
-+    }
 +
-+    if (opt->fullscreen != NdsFullscreenMode::Off) ImGui::BeginDisabled();
-+    {
-+        static constexpr uint8_t kScaleVals[] = {0, 2, 3, 4, 5, 6};
-+        const char* kScaleLabels[] = {
-+            dos_tr(lang, DosStrId::WindowScaleAuto),
-+            "2x (512x384)", "3x (768x576)", "4x (1024x768)",
-+            "5x (1280x960)", "6x (1536x1152)"};
-+        int sc_idx = 0;
-+        for (int i = 0; i < 6; ++i) {
-+            if (opt->dos.window_scale == kScaleVals[i]) {
-+                sc_idx = i;
-+                break;
-+            }
-+        }
-+        if (ImGui::Combo(dos_tr(lang, DosStrId::LblWindowScale), &sc_idx, kScaleLabels, 6)) {
-+            opt->dos.window_scale = kScaleVals[sc_idx];
++        static constexpr std::array<NdsFullscreenMode, 3> kFsModes = {
++            NdsFullscreenMode::Off,
++            NdsFullscreenMode::Borderless,
++            NdsFullscreenMode::Exclusive};
++        static constexpr std::array<DosStrId, 3> kFsNames = {
++            DosStrId::FullscreenWindowed,
++            DosStrId::FullscreenBorderless,
++            DosStrId::FullscreenExclusive};
++        if (combo_enum(dos_tr(lang, DosStrId::LblFullscreen), &opt->fullscreen,
++                       kFsModes, kFsNames, lang)) {
 +            mark_dirty(ctx, true);
 +        }
-+    }
-+    if (opt->fullscreen != NdsFullscreenMode::Off) ImGui::EndDisabled();
 +
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblFrameInterpolation),
-+                        &opt->dos.frame_interpolation)) {
-+        mark_dirty(ctx, true);
-+    }
-+    if (ctx.display_refresh_hz > 0) {
-+        const char* status_str =
-+            ctx.interpolation_active
-+                ? (lang == DosLanguage::PtBr ? "Ativo" : "Active")
-+                : (lang == DosLanguage::PtBr ? "Inativo" : "Inactive");
-+        ImGui::TextDisabled("%d Hz [%s] · %s", ctx.display_refresh_hz, status_str,
-+                            dos_tr(lang, DosStrId::HintFrameInterpolation));
-+    } else {
-+        ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintFrameInterpolation));
-+    }
++        {
++            const int mon_count = static_cast<int>(ctx.display_names.size());
++            const int cur_idx =
++                (opt->dos.display_index >= 0 && opt->dos.display_index < mon_count)
++                    ? (opt->dos.display_index + 1)
++                    : 0;
++            const char* preview =
++                (cur_idx == 0)
++                    ? dos_tr(lang, DosStrId::MonitorAuto)
++                    : ctx.display_names[static_cast<size_t>(cur_idx - 1)].c_str();
++            if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMonitor), preview)) {
++                if (ImGui::Selectable(dos_tr(lang, DosStrId::MonitorAuto), cur_idx == 0)) {
++                    opt->dos.display_index = -1;
++                    mark_dirty(ctx, true);
++                }
++                for (int i = 0; i < mon_count; ++i) {
++                    const bool sel = (cur_idx == i + 1);
++                    if (ImGui::Selectable(ctx.display_names[static_cast<size_t>(i)].c_str(), sel)) {
++                        opt->dos.display_index = static_cast<int8_t>(i);
++                        mark_dirty(ctx, true);
++                    }
++                    if (sel) ImGui::SetItemDefaultFocus();
++                }
++                ImGui::EndCombo();
++            }
++        }
 +
-+    begin_section(dos_tr(lang, DosStrId::SecBehavior), heading_font);
-+    int safe_zone = static_cast<int>(opt->dos.safe_zone_pct);
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblSafeZone), &safe_zone, 0, 10, "%d%%")) {
-+        opt->dos.safe_zone_pct = static_cast<uint8_t>(safe_zone);
-+        mark_dirty(ctx, true);
-+    }
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblPauseOnMenu),
-+                        &opt->dos.pause_on_menu)) {
-+        mark_dirty(ctx, false);
-+    }
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblPauseUnfocused),
-+                        &opt->dos.pause_unfocused)) {
-+        mark_dirty(ctx, false);
++        if (opt->fullscreen != NdsFullscreenMode::Off) ImGui::BeginDisabled();
++        {
++            static constexpr uint8_t kScaleVals[] = {0, 2, 3, 4, 5, 6};
++            const char* kScaleLabels[] = {
++                dos_tr(lang, DosStrId::WindowScaleAuto),
++                "2x (512x384)", "3x (768x576)", "4x (1024x768)",
++                "5x (1280x960)", "6x (1536x1152)"};
++            int sc_idx = 0;
++            for (int i = 0; i < 6; ++i) {
++                if (opt->dos.window_scale == kScaleVals[i]) {
++                    sc_idx = i;
++                    break;
++                }
++            }
++            if (ImGui::Combo(dos_tr(lang, DosStrId::LblWindowScale), &sc_idx, kScaleLabels, 6)) {
++                opt->dos.window_scale = kScaleVals[sc_idx];
++                mark_dirty(ctx, true);
++            }
++        }
++        if (opt->fullscreen != NdsFullscreenMode::Off) ImGui::EndDisabled();
++
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblFrameInterpolation),
++                            &opt->dos.frame_interpolation)) {
++            mark_dirty(ctx, true);
++        }
++        if (ctx.display_refresh_hz > 0) {
++            const char* status_str =
++                ctx.interpolation_active
++                    ? (lang == DosLanguage::PtBr ? "Ativo" : "Active")
++                    : (lang == DosLanguage::PtBr ? "Inativo" : "Inactive");
++            ImGui::TextDisabled("%d Hz [%s] · %s", ctx.display_refresh_hz, status_str,
++                                dos_tr(lang, DosStrId::HintFrameInterpolation));
++        } else {
++            ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintFrameInterpolation));
++        }
++
++        int safe_zone = static_cast<int>(opt->dos.safe_zone_pct);
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblSafeZone), &safe_zone, 0, 10, "%d%%")) {
++            opt->dos.safe_zone_pct = static_cast<uint8_t>(safe_zone);
++            mark_dirty(ctx, true);
++        }
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblPauseOnMenu),
++                            &opt->dos.pause_on_menu)) {
++            mark_dirty(ctx, false);
++        }
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblPauseUnfocused),
++                            &opt->dos.pause_unfocused)) {
++            mark_dirty(ctx, false);
++        }
 +    }
 +}
 +
@@ -9976,6 +11105,30 @@ index 0000000..537b0b5
 +                   kPrompts, kPromptNames, lang)) {
 +        mark_dirty(ctx, false);
 +    }
++    const DosButtonPrompts active_family = resolved_prompts(ctx);
++    const bool pt_ctrl = (lang == DosLanguage::PtBr);
++    if (dos_ui_begin_card("##CardPromptGlyphs", dos_tr(lang, DosStrId::SecPromptPreview),
++                          ctx.gamepad_connected ? (pt_ctrl ? "Controle" : "Gamepad")
++                                                : (pt_ctrl ? "Teclado" : "Keyboard"),
++                          ctx.gamepad_connected ? DosUiBadgeTone::Success : DosUiBadgeTone::Neutral,
++                          nullptr)) {
++        const DosButtonPrompts glyph_fam =
++            (active_family == DosButtonPrompts::Keyboard) ? DosButtonPrompts::Xbox : active_family;
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::South, 20.0f);
++        ImGui::SameLine(0.0f, 8.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::East, 20.0f);
++        ImGui::SameLine(0.0f, 8.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::West, 20.0f);
++        ImGui::SameLine(0.0f, 8.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::North, 20.0f);
++        ImGui::SameLine(0.0f, 12.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::L1, 20.0f);
++        ImGui::SameLine(0.0f, 8.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::R1, 20.0f);
++        ImGui::SameLine(0.0f, 12.0f);
++        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::Start, 20.0f);
++    }
++    dos_ui_end_card();
 +
 +    int dz = opt->dos.stick_deadzone_pct;
 +    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblStickDeadzone), &dz, 5, 45, "%d%%")) {
@@ -10065,6 +11218,15 @@ index 0000000..537b0b5
 +            ImGui::TableSetColumnIndex(2);
 +            cell_btn(2, raw_k2, k2, "k2");
 +            ImGui::TableSetColumnIndex(3);
++            DosGlyphButton pad_glyph{};
++            const DosButtonPrompts col_fam =
++                (active_family == DosButtonPrompts::Keyboard)
++                    ? DosButtonPrompts::Xbox
++                    : active_family;
++            if (dos_ui_sdl_pad_code_to_glyph(pad_code, &pad_glyph)) {
++                dos_ui_draw_button_glyph(col_fam, pad_glyph, 17.0f);
++                ImGui::SameLine(0.0f, 6.0f);
++            }
 +            cell_btn(3, pad_code, gp, "gp");
 +            ImGui::PopID();
 +        }
@@ -10501,6 +11663,162 @@ index 0000000..537b0b5
 +    }
 +}
 +
++void draw_tab_cheats(DosImGuiMenuContext& ctx, DosLanguage lang, ImFont* heading_font,
++                     DosImGuiMenu& self) {
++    const bool pt = (lang == DosLanguage::PtBr);
++    DosCheatManager* mgr = ctx.cheats;
++    if (!mgr) {
++        ImGui::TextDisabled("%s", pt ? "Gerenciador de cheats indisponivel." : "Cheat manager unavailable.");
++        return;
++    }
++    auto mark_cheats = [&]() {
++        if (ctx.cheats_dirty) *ctx.cheats_dirty = true;
++    };
++    const float avail_w = ImGui::GetContentRegionAvail().x;
++    const int cols = dos_ui_responsive_columns(avail_w, 260.0f);
++    const float card_w = (cols == 2) ? (avail_w - ImGui::GetStyle().ItemSpacing.x) * 0.5f : 0.0f;
++
++    char count_buf[48]{};
++    std::snprintf(count_buf, sizeof(count_buf), "%zu %s",
++                  mgr->active_cheat_count(), dos_tr(lang, DosStrId::BadgeCheatActive));
++    if (dos_ui_begin_card("##CardCheatMaster", dos_tr(lang, DosStrId::SecCheatMaster),
++                          mgr->master_enabled ? count_buf : (pt ? "DESLIGADO" : "OFF"),
++                          mgr->master_enabled ? DosUiBadgeTone::Warning : DosUiBadgeTone::Neutral,
++                          heading_font)) {
++        bool master = mgr->master_enabled;
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblCheatMasterEnable), &master)) {
++            mgr->set_master_enabled(master);
++            mark_cheats();
++        }
++        if (cols == 2) ImGui::SameLine();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnDisableAllCheats))) {
++            mgr->disable_all();
++            mark_cheats();
++        }
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::CheatSafetyNote));
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardCheatPresets", dos_tr(lang, DosStrId::SecCheatPresets),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetCheatOff))) {
++            mgr->apply_preset(DosCheatPreset::Off);
++            mark_cheats();
++        }
++        if (cols == 2) ImGui::SameLine();
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetCheatFarm))) {
++            mgr->apply_preset(DosCheatPreset::SoulFarming);
++            mark_cheats();
++        }
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetCheatGod))) {
++            mgr->apply_preset(DosCheatPreset::GodMode);
++            mark_cheats();
++        }
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardCheatBuiltins", dos_tr(lang, DosStrId::SecCheatBuiltins),
++                          nullptr, DosUiBadgeTone::Accent, heading_font)) {
++        const auto& catalog = dos_cheat_builtin_catalog();
++        for (size_t i = 0; i < catalog.size(); ++i) {
++            const auto& info = catalog[i];
++            ImGui::PushID(info.id);
++            const char* name = pt ? info.name_pt : info.name_en;
++            const char* desc = pt ? info.desc_pt : info.desc_en;
++            if (info.one_shot) {
++                if (ImGui::Button(name)) {
++                    mgr->trigger_one_shot(info.id);
++                    mark_cheats();
++                }
++            } else {
++                bool on = mgr->is_builtin_enabled(info.id);
++                if (ImGui::Checkbox(name, &on)) {
++                    mgr->set_builtin_enabled(info.id, on);
++                    mark_cheats();
++                }
++            }
++            if (info.alters_progression) {
++                const char* badge_lbl = dos_tr(lang, DosStrId::BadgeProgressionAltering);
++                const float badge_w = ImGui::CalcTextSize(badge_lbl).x + 16.0f;
++                if (ImGui::GetContentRegionAvail().x >= ImGui::GetItemRectSize().x + badge_w + 16.0f) {
++                    ImGui::SameLine();
++                }
++                dos_ui_draw_badge(badge_lbl, DosUiBadgeTone::Warning);
++            }
++            ImGui::TextDisabled("  %s", desc);
++            ImGui::PopID();
++        }
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_collapsible_section("##CardCheatCustom", dos_tr(lang, DosStrId::SecCheatCustom), false)) {
++        static char s_name[65] = "";
++        static char s_addr[16] = "020F744C";
++        static int s_width_idx = 2;  // 0=u8, 1=u16, 2=u32
++        static int s_mode_idx = 0;   // 0=Freeze, 1=MinClamp, 2=WriteOnce
++        static uint32_t s_val = 50000u;
++
++        ImGui::InputText(dos_tr(lang, DosStrId::LblCheatName), s_name, sizeof(s_name));
++        ImGui::InputText(dos_tr(lang, DosStrId::LblCheatAddress), s_addr, sizeof(s_addr),
++                         ImGuiInputTextFlags_CharsHexadecimal);
++        const char* widths[] = {"8-bit", "16-bit", "32-bit"};
++        ImGui::Combo(dos_tr(lang, DosStrId::LblCheatWidth), &s_width_idx, widths, 3);
++        const char* modes[] = {
++            dos_tr(lang, DosStrId::CheatModeFreeze),
++            dos_tr(lang, DosStrId::CheatModeMinClamp),
++            dos_tr(lang, DosStrId::CheatModeWriteOnce)};
++        ImGui::Combo(dos_tr(lang, DosStrId::LblCheatMode), &s_mode_idx, modes, 3);
++        ImGui::InputScalar(dos_tr(lang, DosStrId::LblCheatValue), ImGuiDataType_U32, &s_val);
++
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnAddCustomCheat))) {
++            DosCustomCheat entry{};
++            entry.name = s_name;
++            std::string err;
++            if (!dos_cheat_parse_hex_address(s_addr, &entry.address, &err)) {
++                self.push_toast(dos_tr(lang, DosStrId::ToastCheatError), err);
++            } else {
++                entry.width = (s_width_idx == 0) ? DosCheatWidth::U8
++                                                 : (s_width_idx == 1 ? DosCheatWidth::U16
++                                                                     : DosCheatWidth::U32);
++                entry.mode = static_cast<DosCheatMode>(std::clamp(s_mode_idx, 0, 2));
++                entry.value = s_val;
++                entry.enabled = true;
++                if (mgr->add_custom_cheat(entry, &err)) {
++                    mgr->set_master_enabled(true);
++                    s_name[0] = '\0';
++                    mark_cheats();
++                    self.push_toast(dos_tr(lang, DosStrId::ToastCheatsSaved));
++                } else {
++                    self.push_toast(dos_tr(lang, DosStrId::ToastCheatError), err);
++                }
++            }
++        }
++
++        const auto custom_copy = mgr->custom_cheats();
++        for (const auto& c : custom_copy) {
++            ImGui::PushID(c.id.c_str());
++            bool en = c.enabled;
++            char lbl[128]{};
++            std::snprintf(lbl, sizeof(lbl), "%s [0x%08X = %u]",
++                          c.name.c_str(), c.address, c.value);
++            if (ImGui::Checkbox(lbl, &en)) {
++                mgr->set_custom_enabled(c.id, en);
++                mark_cheats();
++            }
++            ImGui::SameLine();
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnRemoveCheat))) {
++                mgr->remove_custom_cheat(c.id);
++                mark_cheats();
++            }
++            ImGui::PopID();
++        }
++    }
++    (void)card_w;
++}
++
 +}  // namespace
 +
 +DosImGuiMenu::~DosImGuiMenu() {
@@ -10570,7 +11888,7 @@ index 0000000..537b0b5
 +
 +void DosImGuiMenu::set_open(bool open, int tab) {
 +    open_ = open;
-+    if (tab >= 0 && tab < 7) active_tab_ = tab;
++    if (tab >= 0 && tab < 8) active_tab_ = tab;
 +    if (!open_) {
 +        capture_kind_ = CaptureKind::None;
 +        capture_row_ = -1;
@@ -10680,11 +11998,11 @@ index 0000000..537b0b5
 +    if (event->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
 +        const auto btn = static_cast<SDL_GamepadButton>(event->gbutton.button);
 +        if (btn == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) {
-+            active_tab_ = (active_tab_ + 6) % 7;
++            active_tab_ = (active_tab_ + 7) % 8;
 +            return true;
 +        }
 +        if (btn == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) {
-+            active_tab_ = (active_tab_ + 1) % 7;
++            active_tab_ = (active_tab_ + 1) % 8;
 +            return true;
 +        }
 +        if (btn == SDL_GAMEPAD_BUTTON_START || btn == SDL_GAMEPAD_BUTTON_GUIDE) {
@@ -10760,11 +12078,11 @@ index 0000000..537b0b5
 +            const float sidebar_w = std::clamp(win_w * 0.23f, 148.0f, 220.0f);
 +
 +            if (ImGui::BeginChild("##Sidebar", ImVec2(sidebar_w, body_h), ImGuiChildFlags_Borders)) {
-+                static constexpr std::array<DosStrId, 7> kTabs = {
++                static constexpr std::array<DosStrId, 8> kTabs = {
 +                    DosStrId::TabHome, DosStrId::TabDisplay, DosStrId::TabGraphics,
 +                    DosStrId::TabAudio, DosStrId::TabControls, DosStrId::TabMods,
-+                    DosStrId::TabPerformance};
-+                for (int i = 0; i < 7; ++i) {
++                    DosStrId::TabCheats, DosStrId::TabPerformance};
++                for (int i = 0; i < 8; ++i) {
 +                    const bool selected = (active_tab_ == i);
 +                    if (selected) {
 +                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.76f, 0.17f, 0.24f, 0.95f));
@@ -10801,6 +12119,9 @@ index 0000000..537b0b5
 +                        draw_tab_mods(ctx, lang, head);
 +                        break;
 +                    case 6:
++                        draw_tab_cheats(ctx, lang, head, *this);
++                        break;
++                    case 7:
 +                        draw_tab_performance(ctx, lang, head, fps_history_.data(),
 +                                             fps_history_count_, fps_history_offset_,
 +                                             last_emu_ms_, last_present_ms_);
@@ -10811,7 +12132,7 @@ index 0000000..537b0b5
 +            ImGui::EndChild();
 +
 +            ImGui::Separator();
-+            ImGui::TextDisabled("%s", select_footer_text(ctx, lang));
++            dos_ui_draw_footer_bar(resolved_prompts(ctx), lang);
 +        }
 +        ImGui::End();
 +    }
@@ -10857,10 +12178,10 @@ index 0000000..537b0b5
 +#endif
 diff --git a/runner/src/dos_imgui_menu.h b/runner/src/dos_imgui_menu.h
 new file mode 100644
-index 0000000..b5188dc
+index 0000000..32a59c3
 --- /dev/null
 +++ b/runner/src/dos_imgui_menu.h
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,114 @@
 +#pragma once
 +
 +#include <array>
@@ -10872,6 +12193,7 @@ index 0000000..b5188dc
 +
 +struct DosModRegistry;
 +struct DosRomPatchSet;
++class DosCheatManager;
 +struct SDL_Window;
 +struct SDL_Renderer;
 +typedef union SDL_Event SDL_Event;
@@ -10914,6 +12236,8 @@ index 0000000..b5188dc
 +    const DosHudMetrics* hud_metrics = nullptr;
 +    bool gamepad_connected = false;
 +    const char* gamepad_name = nullptr;
++    DosCheatManager* cheats = nullptr;
++    bool* cheats_dirty = nullptr;
 +    std::string savestate_dir;
 +    std::vector<std::string> display_names;
 +    int display_refresh_hz = 0;
@@ -15091,11 +16415,588 @@ index 0000000..3525bd0
 +                            const std::string& data_mods_dir,
 +                            DosSeedMutatorResult* result_out = nullptr,
 +                            std::string* error_out = nullptr);
+diff --git a/runner/src/dos_ui_widgets.cpp b/runner/src/dos_ui_widgets.cpp
+new file mode 100644
+index 0000000..ec497b7
+--- /dev/null
++++ b/runner/src/dos_ui_widgets.cpp
+@@ -0,0 +1,497 @@
++#include "dos_ui_widgets.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cmath>
++#include <string>
++
++#if defined(NDS_HAVE_SDL3)
++#include "imgui.h"
++#endif
++
++namespace {
++
++bool contains_icase(const char* haystack, const char* needle) {
++    if (!haystack || !needle) return false;
++    const std::string h(haystack);
++    const std::string n(needle);
++    auto it = std::search(h.begin(), h.end(), n.begin(), n.end(),
++                          [](unsigned char a, unsigned char b) {
++                              return std::tolower(a) == std::tolower(b);
++                          });
++    return it != h.end();
++}
++
++}  // namespace
++
++int dos_ui_responsive_columns(float avail_width, float min_card_width) {
++    if (avail_width >= min_card_width * 2.0f + 16.0f) return 2;
++    return 1;
++}
++
++DosButtonPrompts dos_ui_resolve_prompt_family(
++    DosButtonPrompts pref, bool gamepad_connected, const char* gamepad_name) {
++    if (pref != DosButtonPrompts::Auto) return pref;
++    if (!gamepad_connected) return DosButtonPrompts::Keyboard;
++    if (contains_icase(gamepad_name, "PlayStation") ||
++        contains_icase(gamepad_name, "DualSense") ||
++        contains_icase(gamepad_name, "DualShock") ||
++        contains_icase(gamepad_name, "Sony") ||
++        contains_icase(gamepad_name, "PS4") ||
++        contains_icase(gamepad_name, "PS5")) {
++        return DosButtonPrompts::PlayStation;
++    }
++    if (contains_icase(gamepad_name, "Nintendo") ||
++        contains_icase(gamepad_name, "Switch") ||
++        contains_icase(gamepad_name, "Pro Controller") ||
++        contains_icase(gamepad_name, "Joy-Con")) {
++        return DosButtonPrompts::Nintendo;
++    }
++    return DosButtonPrompts::Xbox;
++}
++
++bool dos_ui_sdl_pad_code_to_glyph(int pad_code, DosGlyphButton* out) {
++    if (!out) return false;
++    switch (pad_code) {
++        case 1: *out = DosGlyphButton::South; return true;
++        case 2: *out = DosGlyphButton::East; return true;
++        case 3: *out = DosGlyphButton::West; return true;
++        case 4: *out = DosGlyphButton::North; return true;
++        case 5: *out = DosGlyphButton::Select; return true;
++        case 7: *out = DosGlyphButton::Start; return true;
++        case 10: *out = DosGlyphButton::L1; return true;
++        case 11: *out = DosGlyphButton::R1; return true;
++        case 12: *out = DosGlyphButton::DpadUp; return true;
++        case 13: *out = DosGlyphButton::DpadDown; return true;
++        case 14: *out = DosGlyphButton::DpadLeft; return true;
++        case 15: *out = DosGlyphButton::DpadRight; return true;
++        default: return false;
++    }
++}
++
++const char* dos_ui_pad_button_short_label(DosButtonPrompts family, DosGlyphButton btn) {
++    switch (btn) {
++        case DosGlyphButton::KeyF1: return "F1";
++        case DosGlyphButton::KeyEsc: return "ESC";
++        case DosGlyphButton::KeyF12: return "F12";
++        case DosGlyphButton::DpadUp: return "^";
++        case DosGlyphButton::DpadDown: return "v";
++        case DosGlyphButton::DpadLeft: return "<";
++        case DosGlyphButton::DpadRight: return ">";
++        default: break;
++    }
++    if (family == DosButtonPrompts::PlayStation) {
++        switch (btn) {
++            case DosGlyphButton::South: return "X";
++            case DosGlyphButton::East: return "O";
++            case DosGlyphButton::West: return "[]";
++            case DosGlyphButton::North: return "/\\";
++            case DosGlyphButton::L1: return "L1";
++            case DosGlyphButton::R1: return "R1";
++            case DosGlyphButton::Start: return "OPT";
++            case DosGlyphButton::Select: return "SHR";
++            default: return "?";
++        }
++    }
++    if (family == DosButtonPrompts::Nintendo) {
++        switch (btn) {
++            case DosGlyphButton::South: return "B";
++            case DosGlyphButton::East: return "A";
++            case DosGlyphButton::West: return "Y";
++            case DosGlyphButton::North: return "X";
++            case DosGlyphButton::L1: return "L";
++            case DosGlyphButton::R1: return "R";
++            case DosGlyphButton::Start: return "+";
++            case DosGlyphButton::Select: return "-";
++            default: return "?";
++        }
++    }
++    // Xbox / fallback
++    switch (btn) {
++        case DosGlyphButton::South: return "A";
++        case DosGlyphButton::East: return "B";
++        case DosGlyphButton::West: return "X";
++        case DosGlyphButton::North: return "Y";
++        case DosGlyphButton::L1: return "LB";
++        case DosGlyphButton::R1: return "RB";
++        case DosGlyphButton::Start: return "Start";
++        case DosGlyphButton::Select: return "Back";
++        default: return "?";
++    }
++}
++
++#if defined(NDS_HAVE_SDL3)
++
++namespace {
++
++ImVec4 badge_bg_color(DosUiBadgeTone tone) {
++    switch (tone) {
++        case DosUiBadgeTone::Accent:  return ImVec4(0.14f, 0.42f, 0.62f, 0.92f);
++        case DosUiBadgeTone::Success: return ImVec4(0.12f, 0.46f, 0.28f, 0.92f);
++        case DosUiBadgeTone::Warning: return ImVec4(0.56f, 0.36f, 0.10f, 0.92f);
++        case DosUiBadgeTone::Danger:  return ImVec4(0.62f, 0.14f, 0.20f, 0.92f);
++        case DosUiBadgeTone::Neutral:
++        default:                      return ImVec4(0.20f, 0.25f, 0.33f, 0.92f);
++    }
++}
++
++ImVec4 badge_fg_color(DosUiBadgeTone tone) {
++    switch (tone) {
++        case DosUiBadgeTone::Warning: return ImVec4(1.00f, 0.90f, 0.68f, 1.00f);
++        case DosUiBadgeTone::Danger:  return ImVec4(1.00f, 0.84f, 0.86f, 1.00f);
++        case DosUiBadgeTone::Success: return ImVec4(0.84f, 0.98f, 0.88f, 1.00f);
++        case DosUiBadgeTone::Accent:  return ImVec4(0.84f, 0.96f, 1.00f, 1.00f);
++        case DosUiBadgeTone::Neutral:
++        default:                      return ImVec4(0.86f, 0.90f, 0.95f, 1.00f);
++    }
++}
++
++void draw_centered_text(ImDrawList* dl, ImVec2 center, ImU32 color, const char* label) {
++    const ImVec2 tsz = ImGui::CalcTextSize(label);
++    dl->AddText(ImVec2(std::floor(center.x - tsz.x * 0.5f + 0.5f),
++                       std::floor(center.y - tsz.y * 0.5f + 0.5f)),
++                color, label);
++}
++
++}  // namespace
++
++void dos_ui_draw_badge(const char* text, DosUiBadgeTone tone) {
++    if (!text || text[0] == '\0') return;
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    const ImVec2 tsz = ImGui::CalcTextSize(text);
++    const ImVec2 pad(7.0f, 2.0f);
++    const ImVec2 sz(tsz.x + pad.x * 2.0f, tsz.y + pad.y * 2.0f);
++    const ImVec2 p0 = ImGui::GetCursorScreenPos();
++    const ImVec2 p1(p0.x + sz.x, p0.y + sz.y);
++    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(badge_bg_color(tone)), 8.0f);
++    dl->AddText(ImVec2(p0.x + pad.x, p0.y + pad.y),
++                ImGui::GetColorU32(badge_fg_color(tone)), text);
++    ImGui::Dummy(sz);
++}
++
++bool dos_ui_begin_card(const char* id, const char* title, const char* badge_text,
++                       DosUiBadgeTone tone, ImFont* heading_font,
++                       float width, float height) {
++    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
++    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
++    ImGuiChildFlags flags = ImGuiChildFlags_Borders;
++    if (height <= 0.0f) flags |= ImGuiChildFlags_AutoResizeY;
++    const bool open = ImGui::BeginChild(id, ImVec2(width, height), flags);
++    if (open) {
++        if (title && title[0] != '\0') {
++            const float avail_line = ImGui::GetContentRegionAvail().x;
++            const bool has_badge = (badge_text && badge_text[0] != '\0');
++            const float badge_w = has_badge ? (ImGui::CalcTextSize(badge_text).x + 14.0f) : 0.0f;
++            if (heading_font) ImGui::PushFont(heading_font);
++            const float title_w = ImGui::CalcTextSize(title).x;
++            const bool same_line_badge = has_badge && (avail_line >= title_w + badge_w + 12.0f);
++            if (same_line_badge) {
++                ImGui::TextColored(ImVec4(0.32f, 0.80f, 0.98f, 1.00f), "%s", title);
++                if (heading_font) ImGui::PopFont();
++                ImGui::SameLine();
++                ImGui::SetCursorPosX(
++                    ImGui::GetCursorPosX() + std::max(0.0f, ImGui::GetContentRegionAvail().x - badge_w));
++                dos_ui_draw_badge(badge_text, tone);
++            } else {
++                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(60.0f, avail_line));
++                ImGui::TextColored(ImVec4(0.32f, 0.80f, 0.98f, 1.00f), "%s", title);
++                ImGui::PopTextWrapPos();
++                if (heading_font) ImGui::PopFont();
++                if (has_badge) {
++                    dos_ui_draw_badge(badge_text, tone);
++                }
++            }
++            ImGui::Separator();
++            ImGui::Spacing();
++        }
++    }
++    return open;
++}
++
++void dos_ui_end_card() {
++    ImGui::EndChild();
++    ImGui::PopStyleVar(2);
++}
++
++bool dos_ui_selection_card(const char* id, const char* title, const char* subtitle,
++                           bool selected, const char* active_badge,
++                           float width, float height) {
++    const float w = (width > 0.0f) ? width : std::max(140.0f, ImGui::GetContentRegionAvail().x);
++    const float pad_x = 11.0f;
++    const float pad_y = 8.0f;
++    const char* safe_title = title ? title : "";
++    const bool has_badge = (selected && active_badge && active_badge[0] != '\0');
++    const ImVec2 bsz = has_badge ? ImGui::CalcTextSize(active_badge) : ImVec2(0.0f, 0.0f);
++    const float badge_reserve = has_badge ? (bsz.x + 14.0f + 8.0f) : 0.0f;
++    const float title_wrap_w = std::max(60.0f, w - pad_x * 2.0f - badge_reserve);
++    ImFont* font = ImGui::GetFont();
++    const float title_font_sz = ImGui::GetFontSize();
++    const ImVec2 title_sz = font->CalcTextSizeA(title_font_sz, 1e6f, title_wrap_w, safe_title);
++    const float sub_font_sz = title_font_sz * 0.92f;
++    const float sub_wrap_w = std::max(60.0f, w - pad_x * 2.0f);
++    const bool has_sub = (subtitle && subtitle[0] != '\0');
++    const ImVec2 sub_sz =
++        has_sub ? font->CalcTextSizeA(sub_font_sz, 1e6f, sub_wrap_w, subtitle) : ImVec2(0.0f, 0.0f);
++    const float header_h = std::max(title_sz.y, has_badge ? (bsz.y + 4.0f) : 0.0f);
++    const float needed_h = pad_y * 2.0f + header_h + (has_sub ? (4.0f + sub_sz.y) : 0.0f);
++
++    const ImVec2 card_sz(w, std::max(height, needed_h));
++    const ImVec2 p0 = ImGui::GetCursorScreenPos();
++    const bool clicked = ImGui::InvisibleButton(id, card_sz);
++    const bool hovered = ImGui::IsItemHovered();
++    const bool focused = ImGui::IsItemFocused();
++
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    const ImVec2 p1(p0.x + card_sz.x, p0.y + card_sz.y);
++
++    ImVec4 bg = selected ? ImVec4(0.14f, 0.22f, 0.34f, 0.96f)
++                         : (hovered ? ImVec4(0.13f, 0.17f, 0.24f, 0.96f)
++                                    : ImVec4(0.09f, 0.12f, 0.17f, 0.92f));
++    ImVec4 border = selected ? ImVec4(0.32f, 0.80f, 0.98f, 0.95f)
++                             : (focused || hovered ? ImVec4(0.76f, 0.28f, 0.36f, 0.85f)
++                                                   : ImVec4(0.20f, 0.30f, 0.42f, 0.65f));
++    dl->AddRectFilled(p0, p1, ImGui::GetColorU32(bg), 8.0f);
++    dl->AddRect(p0, p1, ImGui::GetColorU32(border), 8.0f, 0, selected ? 2.0f : 1.0f);
++
++    dl->PushClipRect(p0, p1, true);
++    dl->AddText(font, title_font_sz, ImVec2(p0.x + pad_x, p0.y + pad_y),
++                ImGui::GetColorU32(selected ? ImVec4(0.95f, 0.98f, 1.0f, 1.0f)
++                                            : ImVec4(0.88f, 0.91f, 0.96f, 1.0f)),
++                safe_title, nullptr, title_wrap_w);
++
++    if (has_badge) {
++        const ImVec2 bp1(p1.x - 10.0f, p0.y + pad_y + bsz.y + 4.0f);
++        const ImVec2 bp0(bp1.x - bsz.x - 14.0f, p0.y + pad_y - 1.0f);
++        dl->AddRectFilled(bp0, bp1, ImGui::GetColorU32(ImVec4(0.12f, 0.48f, 0.32f, 0.95f)), 7.0f);
++        dl->AddText(ImVec2(bp0.x + 7.0f, bp0.y + 2.0f),
++                    ImGui::GetColorU32(ImVec4(0.86f, 1.0f, 0.90f, 1.0f)), active_badge);
++    }
++
++    if (has_sub) {
++        dl->AddText(font, sub_font_sz,
++                    ImVec2(p0.x + pad_x, p0.y + pad_y + header_h + 4.0f),
++                    ImGui::GetColorU32(ImVec4(0.62f, 0.69f, 0.78f, 1.0f)),
++                    subtitle, nullptr, sub_wrap_w);
++    }
++    dl->PopClipRect();
++    return clicked;
++}
++
++void dos_ui_status_card(const char* id, const char* label, const char* value,
++                        const char* detail, DosUiBadgeTone tone, float width) {
++    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
++    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(11.0f, 8.0f));
++    if (ImGui::BeginChild(id, ImVec2(width, 0.0f),
++                          ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
++        if (label && label[0] != '\0') {
++            ImGui::TextDisabled("%s", label);
++        }
++        if (value && value[0] != '\0') {
++            ImGui::TextColored(badge_fg_color(tone), "%s", value);
++        }
++        if (detail && detail[0] != '\0') {
++            ImGui::TextWrapped("%s", detail);
++        }
++    }
++    ImGui::EndChild();
++    ImGui::PopStyleVar(2);
++}
++
++bool dos_ui_collapsible_section(const char* id, const char* title, bool default_open) {
++    ImGui::PushID(id);
++    const ImGuiTreeNodeFlags flags =
++        default_open ? ImGuiTreeNodeFlags_DefaultOpen : ImGuiTreeNodeFlags_None;
++    const bool open = ImGui::CollapsingHeader(title ? title : id, flags);
++    ImGui::PopID();
++    return open;
++}
++
++void dos_ui_draw_button_glyph(DosButtonPrompts family, DosGlyphButton btn, float size) {
++    ImDrawList* dl = ImGui::GetWindowDrawList();
++    const float line_h = std::max(size, ImGui::GetFrameHeight() * 0.76f);
++    const bool is_shoulder =
++        (btn == DosGlyphButton::L1 || btn == DosGlyphButton::R1 ||
++         btn == DosGlyphButton::Start || btn == DosGlyphButton::Select ||
++         btn == DosGlyphButton::KeyF1 || btn == DosGlyphButton::KeyEsc ||
++         btn == DosGlyphButton::KeyF12);
++    const char* txt = dos_ui_pad_button_short_label(family, btn);
++    const ImVec2 tsz = ImGui::CalcTextSize(txt);
++    const float w = is_shoulder ? std::max(size * 1.45f, tsz.x + 12.0f) : line_h;
++    const ImVec2 sz(w, line_h);
++    const ImVec2 p0 = ImGui::GetCursorScreenPos();
++    const ImVec2 p1(p0.x + sz.x, p0.y + sz.y);
++    const ImVec2 c((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
++    const float r = std::min(sz.x, sz.y) * 0.45f;
++
++    if (btn == DosGlyphButton::KeyF1 || btn == DosGlyphButton::KeyEsc ||
++        btn == DosGlyphButton::KeyF12) {
++        // Beveled dark keycap
++        dl->AddRectFilled(p0, p1, IM_COL32(36, 44, 58, 255), 4.0f);
++        dl->AddRect(p0, p1, IM_COL32(115, 136, 165, 255), 4.0f, 0, 1.2f);
++        draw_centered_text(dl, c, IM_COL32(236, 242, 250, 255), txt);
++        ImGui::Dummy(sz);
++        return;
++    }
++
++    if (btn == DosGlyphButton::DpadUp || btn == DosGlyphButton::DpadDown ||
++        btn == DosGlyphButton::DpadLeft || btn == DosGlyphButton::DpadRight) {
++        dl->AddRectFilled(p0, p1, IM_COL32(30, 36, 48, 255), 4.0f);
++        dl->AddRect(p0, p1, IM_COL32(105, 128, 160, 255), 4.0f, 0, 1.1f);
++        const float d = r * 0.48f;
++        const ImU32 arrow_col = IM_COL32(220, 232, 248, 255);
++        if (btn == DosGlyphButton::DpadUp) {
++            dl->AddTriangleFilled({c.x, c.y - d}, {c.x - d, c.y + d * 0.7f}, {c.x + d, c.y + d * 0.7f}, arrow_col);
++        } else if (btn == DosGlyphButton::DpadDown) {
++            dl->AddTriangleFilled({c.x, c.y + d}, {c.x - d, c.y - d * 0.7f}, {c.x + d, c.y - d * 0.7f}, arrow_col);
++        } else if (btn == DosGlyphButton::DpadLeft) {
++            dl->AddTriangleFilled({c.x - d, c.y}, {c.x + d * 0.7f, c.y - d}, {c.x + d * 0.7f, c.y + d}, arrow_col);
++        } else {
++            dl->AddTriangleFilled({c.x + d, c.y}, {c.x - d * 0.7f, c.y - d}, {c.x - d * 0.7f, c.y + d}, arrow_col);
++        }
++        ImGui::Dummy(sz);
++        return;
++    }
++
++    if (is_shoulder) {
++        const ImU32 pill_bg = (family == DosButtonPrompts::PlayStation)
++                                  ? IM_COL32(42, 50, 68, 255)
++                                  : IM_COL32(38, 46, 60, 255);
++        const ImU32 pill_bd = (family == DosButtonPrompts::PlayStation)
++                                  ? IM_COL32(130, 165, 225, 255)
++                                  : IM_COL32(150, 165, 185, 255);
++        dl->AddRectFilled(p0, p1, pill_bg, r);
++        dl->AddRect(p0, p1, pill_bd, r, 0, 1.2f);
++        draw_centered_text(dl, c, IM_COL32(240, 245, 252, 255), txt);
++        ImGui::Dummy(sz);
++        return;
++    }
++
++    if (family == DosButtonPrompts::PlayStation) {
++        // Dark PS button shell with crisp colored vector geometric symbol
++        dl->AddCircleFilled(c, r, IM_COL32(28, 33, 44, 255), 24);
++        dl->AddCircle(c, r, IM_COL32(115, 130, 155, 255), 24, 1.2f);
++        const float sym_r = r * 0.50f;
++        const float stroke = std::max(1.8f, size * 0.11f);
++        if (btn == DosGlyphButton::South) {
++            const ImU32 col = IM_COL32(96, 175, 255, 255);  // Blue Cross
++            dl->AddLine({c.x - sym_r, c.y - sym_r}, {c.x + sym_r, c.y + sym_r}, col, stroke);
++            dl->AddLine({c.x + sym_r, c.y - sym_r}, {c.x - sym_r, c.y + sym_r}, col, stroke);
++        } else if (btn == DosGlyphButton::East) {
++            dl->AddCircle(c, sym_r * 1.02f, IM_COL32(255, 98, 108, 255), 20, stroke);  // Red Circle
++        } else if (btn == DosGlyphButton::West) {
++            dl->AddRect({c.x - sym_r, c.y - sym_r}, {c.x + sym_r, c.y + sym_r},
++                        IM_COL32(244, 114, 182, 255), 1.0f, 0, stroke);  // Pink Square
++        } else {
++            dl->AddTriangle({c.x, c.y - sym_r * 1.1f},
++                            {c.x - sym_r * 1.05f, c.y + sym_r * 0.85f},
++                            {c.x + sym_r * 1.05f, c.y + sym_r * 0.85f},
++                            IM_COL32(52, 211, 153, 255), stroke);  // Green Triangle
++        }
++        ImGui::Dummy(sz);
++        return;
++    }
++
++    if (family == DosButtonPrompts::Nintendo) {
++        // Dark Nintendo circular shell with crisp white letters (Switch/DS physical positions)
++        dl->AddCircleFilled(c, r, IM_COL32(34, 39, 48, 255), 24);
++        dl->AddCircle(c, r, IM_COL32(185, 195, 210, 255), 24, 1.3f);
++        draw_centered_text(dl, c, IM_COL32(248, 250, 252, 255), txt);
++        ImGui::Dummy(sz);
++        return;
++    }
++
++    // Xbox (default gamepad colors)
++    ImU32 fill_col = IM_COL32(34, 165, 82, 255);
++    ImU32 txt_col = IM_COL32(250, 252, 255, 255);
++    if (btn == DosGlyphButton::East) fill_col = IM_COL32(220, 58, 62, 255);
++    else if (btn == DosGlyphButton::West) fill_col = IM_COL32(48, 118, 232, 255);
++    else if (btn == DosGlyphButton::North) {
++        fill_col = IM_COL32(232, 178, 24, 255);
++        txt_col = IM_COL32(20, 24, 30, 255);
++    }
++    dl->AddCircleFilled(c, r, fill_col, 24);
++    dl->AddCircle(c, r, IM_COL32(240, 245, 255, 140), 24, 1.0f);
++    draw_centered_text(dl, c, txt_col, txt);
++    ImGui::Dummy(sz);
++}
++
++void dos_ui_draw_footer_bar(DosButtonPrompts family, DosLanguage lang) {
++    const bool pt = (lang == DosLanguage::PtBr);
++    const float avail_row_w = std::max(120.0f, ImGui::GetContentRegionAvail().x);
++    const float gap = 14.0f;
++    float row_used_w = 0.0f;
++    bool first_item = true;
++
++    auto glyph_width = [&](DosGlyphButton b) {
++        const float line_h = std::max(17.0f, ImGui::GetFrameHeight() * 0.76f);
++        const bool is_shoulder =
++            (b == DosGlyphButton::L1 || b == DosGlyphButton::R1 ||
++             b == DosGlyphButton::Start || b == DosGlyphButton::Select ||
++             b == DosGlyphButton::KeyF1 || b == DosGlyphButton::KeyEsc ||
++             b == DosGlyphButton::KeyF12);
++        const char* txt = dos_ui_pad_button_short_label(family, b);
++        const float t_w = ImGui::CalcTextSize(txt).x;
++        return is_shoulder ? std::max(17.0f * 1.45f, t_w + 12.0f) : line_h;
++    };
++
++    auto item = [&](DosGlyphButton b1, const char* sep, DosGlyphButton* b2, const char* lbl) {
++        float item_w = glyph_width(b1) + 5.0f + ImGui::CalcTextSize(lbl).x;
++        if (b2) {
++            item_w += 6.0f + ImGui::CalcTextSize(sep ? sep : "/").x + glyph_width(*b2);
++        }
++        if (!first_item) {
++            if (row_used_w + gap + item_w <= avail_row_w) {
++                ImGui::SameLine(0.0f, gap);
++                row_used_w += gap + item_w;
++            } else {
++                row_used_w = item_w;
++            }
++        } else {
++            row_used_w = item_w;
++            first_item = false;
++        }
++        dos_ui_draw_button_glyph(family, b1, 17.0f);
++        if (b2) {
++            ImGui::SameLine(0.0f, 3.0f);
++            ImGui::AlignTextToFramePadding();
++            ImGui::TextDisabled("%s", sep ? sep : "/");
++            ImGui::SameLine(0.0f, 3.0f);
++            dos_ui_draw_button_glyph(family, *b2, 17.0f);
++        }
++        ImGui::SameLine(0.0f, 5.0f);
++        ImGui::AlignTextToFramePadding();
++        ImGui::TextDisabled("%s", lbl);
++    };
++
++    if (family == DosButtonPrompts::Keyboard) {
++        DosGlyphButton k_esc = DosGlyphButton::KeyEsc;
++        item(DosGlyphButton::KeyF1, "/", &k_esc, pt ? "Fechar" : "Close");
++        DosGlyphButton k_down = DosGlyphButton::DpadDown;
++        item(DosGlyphButton::DpadUp, "/", &k_down, pt ? "Navegar" : "Navigate");
++        item(DosGlyphButton::KeyF12, nullptr, nullptr, pt ? "Captura" : "Screenshot");
++        return;
++    }
++
++    item(DosGlyphButton::South, nullptr, nullptr, pt ? "Selecionar" : "Select");
++    item(DosGlyphButton::East, nullptr, nullptr, pt ? "Voltar" : "Back");
++    DosGlyphButton r1 = DosGlyphButton::R1;
++    item(DosGlyphButton::L1, "/", &r1, pt ? "Abas" : "Tabs");
++    item(DosGlyphButton::Start, nullptr, nullptr, pt ? "Fechar" : "Close");
++}
++
++#else
++
++void dos_ui_draw_badge(const char*, DosUiBadgeTone) {}
++bool dos_ui_begin_card(const char*, const char*, const char*, DosUiBadgeTone, ImFont*, float, float) {
++    return false;
++}
++void dos_ui_end_card() {}
++bool dos_ui_selection_card(const char*, const char*, const char*, bool, const char*, float, float) {
++    return false;
++}
++void dos_ui_status_card(const char*, const char*, const char*, const char*, DosUiBadgeTone, float) {}
++bool dos_ui_collapsible_section(const char*, const char*, bool) { return false; }
++void dos_ui_draw_button_glyph(DosButtonPrompts, DosGlyphButton, float) {}
++void dos_ui_draw_footer_bar(DosButtonPrompts, DosLanguage) {}
++
++#endif
+diff --git a/runner/src/dos_ui_widgets.h b/runner/src/dos_ui_widgets.h
+new file mode 100644
+index 0000000..52f47cb
+--- /dev/null
++++ b/runner/src/dos_ui_widgets.h
+@@ -0,0 +1,68 @@
++#pragma once
++
++#include <cstdint>
++
++#include "dos_enhancements.h"
++
++struct ImFont;
++
++// Reusable Native UI Design System widgets (#65) & vector controller glyphs.
++enum class DosUiBadgeTone : uint8_t {
++    Neutral = 0,
++    Accent = 1,
++    Success = 2,
++    Warning = 3,
++    Danger = 4,
++};
++
++enum class DosGlyphButton : uint8_t {
++    South = 0,
++    East,
++    West,
++    North,
++    L1,
++    R1,
++    Start,
++    Select,
++    DpadUp,
++    DpadDown,
++    DpadLeft,
++    DpadRight,
++    KeyF1,
++    KeyEsc,
++    KeyF12,
++};
++
++// Pure layout & controller-family helpers (safe to test headlessly).
++int dos_ui_responsive_columns(float avail_width, float min_card_width = 300.0f);
++
++DosButtonPrompts dos_ui_resolve_prompt_family(
++    DosButtonPrompts pref, bool gamepad_connected, const char* gamepad_name);
++
++bool dos_ui_sdl_pad_code_to_glyph(int pad_code, DosGlyphButton* out);
++
++const char* dos_ui_pad_button_short_label(DosButtonPrompts family, DosGlyphButton btn);
++
++// ImGui rendering components (require active ImGui + SDL3 frame).
++void dos_ui_draw_badge(const char* text, DosUiBadgeTone tone);
++
++bool dos_ui_begin_card(const char* id, const char* title, const char* badge_text,
++                       DosUiBadgeTone tone, ImFont* heading_font,
++                       float width = 0.0f, float height = 0.0f);
++void dos_ui_end_card();
++
++bool dos_ui_selection_card(const char* id, const char* title, const char* subtitle,
++                           bool selected, const char* active_badge,
++                           float width = 0.0f, float height = 66.0f);
++
++void dos_ui_status_card(const char* id, const char* label, const char* value,
++                        const char* detail, DosUiBadgeTone tone,
++                        float width = 0.0f);
++
++bool dos_ui_collapsible_section(const char* id, const char* title,
++                                bool default_open = false);
++
++void dos_ui_draw_button_glyph(DosButtonPrompts family, DosGlyphButton btn,
++                              float size = 18.0f);
++
++void dos_ui_draw_footer_bar(DosButtonPrompts family, DosLanguage lang);
 diff --git a/runner/src/frontend.cpp b/runner/src/frontend.cpp
-index 7ff4316..7883cbd 100644
+index 7ff4316..61c9627 100644
 --- a/runner/src/frontend.cpp
 +++ b/runner/src/frontend.cpp
-@@ -14,18 +14,27 @@
+@@ -14,18 +14,28 @@
  #include <cstdio>
  #include <cstdlib>
  #include <cstring>
@@ -15114,6 +17015,7 @@ index 7ff4316..7883cbd 100644
 +#include "battery_save.h"
  #include "debug_server.h"
  #include "diagnostics.h"
++#include "dos_cheats.h"
 +#include "dos_enhancements.h"
 +#include "dos_gpu_shader.h"
 +#include "dos_i18n.h"
@@ -15123,7 +17025,7 @@ index 7ff4316..7883cbd 100644
  #include "gpu2d.h"
  #include "gpu3d.h"
  #include "melonds_compute/TextureUpscale.h"
-@@ -34,8 +43,11 @@
+@@ -34,8 +44,11 @@
  #include "relative_mouse_touch.h"
  #include "runtime_arm.h"
  #include "scheduler.h"
@@ -15135,7 +17037,7 @@ index 7ff4316..7883cbd 100644
  #include "title_patches.h"
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
  #include "melonds_compute/ComputeHost.h"
-@@ -50,6 +62,60 @@ namespace {
+@@ -50,6 +63,60 @@ namespace {
  NdsFrontendLiveStats g_live_stats{};
  // Accessed only by the SDL/frontend owner, including debug_pump callbacks.
  bool g_frontend_paused = false;
@@ -15196,7 +17098,7 @@ index 7ff4316..7883cbd 100644
  NdsFrontendPacingStats g_pacing_stats{};
  uint64_t g_pacing_previous_counter = 0;
  
-@@ -721,15 +787,9 @@ constexpr int kWindowScale = 2;
+@@ -721,15 +788,9 @@ constexpr int kWindowScale = 2;
  constexpr uint64_t kSystemCyclesPerFrame = 2130ull * 263ull;
  constexpr int kAudioFrequency = 33513982 / 1024;
  constexpr uint32_t kAudioQueueFrames = 2048;
@@ -15215,7 +17117,7 @@ index 7ff4316..7883cbd 100644
  constexpr uint32_t kAudioFrameBytes = 2u * sizeof(int16_t);
  constexpr uint32_t kAudioCapacityFrames = 65536;
  
-@@ -866,6 +926,14 @@ bool sdl_event_shift(const SDL_Event& event) {
+@@ -866,6 +927,14 @@ bool sdl_event_shift(const SDL_Event& event) {
  #endif
  }
  
@@ -15230,7 +17132,7 @@ index 7ff4316..7883cbd 100644
  unsigned savestate_function_key(SDL_Scancode scancode) {
      if (scancode < SDL_SCANCODE_F1 || scancode > SDL_SCANCODE_F12)
          return 0u;
-@@ -1012,9 +1080,18 @@ uint32_t audio_queue_count(const NdsAudioDevice& device, AudioQueue& queue) {
+@@ -1012,9 +1081,18 @@ uint32_t audio_queue_count(const NdsAudioDevice& device, AudioQueue& queue) {
  
  uint32_t drain_audio(const NdsAudioDevice& device, AudioQueue& queue,
                       bool throttle, uint32_t pace_floor, bool& queue_error,
@@ -15250,7 +17152,7 @@ index 7ff4316..7883cbd 100644
      size_t pcm_offset=0;
      for (;;) {
          const uint32_t frames = owned_pcm
-@@ -1025,14 +1102,31 @@ uint32_t drain_audio(const NdsAudioDevice& device, AudioQueue& queue,
+@@ -1025,14 +1103,31 @@ uint32_t drain_audio(const NdsAudioDevice& device, AudioQueue& queue,
              std::copy_n(owned_pcm->data()+pcm_offset,frames*2u,samples.data());
              pcm_offset+=frames*2u;
          }
@@ -15285,7 +17187,7 @@ index 7ff4316..7883cbd 100644
                      pushed = true;
                  } else {
                      queue_error = true;
-@@ -1041,23 +1135,29 @@ uint32_t drain_audio(const NdsAudioDevice& device, AudioQueue& queue,
+@@ -1041,23 +1136,29 @@ uint32_t drain_audio(const NdsAudioDevice& device, AudioQueue& queue,
              }
  #else
              SDL_LockAudioDevice(device);
@@ -15323,7 +17225,7 @@ index 7ff4316..7883cbd 100644
                      queue_error = true;
                      return audio_queue_count(device, queue);
                  }
-@@ -1188,26 +1288,240 @@ uint64_t framebuffer_rgb_fnv(int screen) {
+@@ -1188,26 +1289,240 @@ uint64_t framebuffer_rgb_fnv(int screen) {
      return hash;
  }
  
@@ -15568,7 +17470,7 @@ index 7ff4316..7883cbd 100644
      return 0;
  }
  
-@@ -1215,12 +1529,162 @@ int runtime_menu_set_value(void* context, const RecompRuntimeUiItem* item,
+@@ -1215,12 +1530,162 @@ int runtime_menu_set_value(void* context, const RecompRuntimeUiItem* item,
                             int value) {
      auto* state = static_cast<RuntimeMenuState*>(context);
      if (!state || !state->options || !item) return 0;
@@ -15735,7 +17637,7 @@ index 7ff4316..7883cbd 100644
          return 1;
      }
      return 0;
-@@ -1229,14 +1693,58 @@ int runtime_menu_set_value(void* context, const RecompRuntimeUiItem* item,
+@@ -1229,14 +1694,58 @@ int runtime_menu_set_value(void* context, const RecompRuntimeUiItem* item,
  int runtime_menu_run_action(void* context, const RecompRuntimeUiItem* item) {
      auto* state = static_cast<RuntimeMenuState*>(context);
      if (!state || !item) return 0;
@@ -15796,7 +17698,7 @@ index 7ff4316..7883cbd 100644
      return 0;
  }
  
-@@ -1245,16 +1753,25 @@ int runtime_menu_is_enabled(void* context, const RecompRuntimeUiItem* item) {
+@@ -1245,16 +1754,25 @@ int runtime_menu_is_enabled(void* context, const RecompRuntimeUiItem* item) {
      if (!state || !state->options || !item) return 0;
      if (std::strcmp(item->key, kRuntimeMouseSensitivityKey) == 0)
          return state->options->relative_mouse_touch ? 1 : 0;
@@ -15826,7 +17728,7 @@ index 7ff4316..7883cbd 100644
  }
  
  bool runtime_menu_key_input(SDL_Scancode scancode,
-@@ -1262,6 +1779,7 @@ bool runtime_menu_key_input(SDL_Scancode scancode,
+@@ -1262,6 +1780,7 @@ bool runtime_menu_key_input(SDL_Scancode scancode,
      if (!input) return false;
      switch (scancode) {
          case SDL_SCANCODE_ESCAPE:
@@ -15834,7 +17736,7 @@ index 7ff4316..7883cbd 100644
              *input = RECOMP_RUNTIME_UI_INPUT_TOGGLE;
              return true;
          case SDL_SCANCODE_BACKSPACE:
-@@ -1348,18 +1866,44 @@ struct FrontendPresentation {
+@@ -1348,18 +1867,44 @@ struct FrontendPresentation {
      bool separate = false;
      bool pip = false;
      bool gl_top = false;
@@ -15879,7 +17781,7 @@ index 7ff4316..7883cbd 100644
  };
  
  // docs/frame_interpolation.md, MVP blend mode. Holds the previous DS frame's
-@@ -1421,14 +1965,41 @@ void destroy_presentation(FrontendPresentation& presentation) {
+@@ -1421,14 +1966,41 @@ void destroy_presentation(FrontendPresentation& presentation) {
          nds_survivor_host_stop();
      }
  #endif
@@ -15921,7 +17823,7 @@ index 7ff4316..7883cbd 100644
      if (presentation.separate && presentation.renderers[1])
          SDL_DestroyRenderer(presentation.renderers[1]);
      if (presentation.renderers[0])
-@@ -1443,34 +2014,160 @@ void destroy_presentation(FrontendPresentation& presentation) {
+@@ -1443,34 +2015,160 @@ void destroy_presentation(FrontendPresentation& presentation) {
      presentation.windows[1] = nullptr;
  }
  
@@ -16104,7 +18006,7 @@ index 7ff4316..7883cbd 100644
      if (const char* forced = std::getenv("NDS_SDL_RENDER_DRIVER")) {
          if (forced[0] != '\0') {
              renderer = SDL_CreateRenderer(window, forced);
-@@ -1480,21 +2177,74 @@ SDL_Renderer* create_renderer(SDL_Window* window,bool survivor_target=false) {
+@@ -1480,21 +2178,74 @@ SDL_Renderer* create_renderer(SDL_Window* window,bool survivor_target=false) {
                      forced, SDL_GetError());
          }
      }
@@ -16181,7 +18083,7 @@ index 7ff4316..7883cbd 100644
  #endif
      return renderer;
  }
-@@ -1524,11 +2274,40 @@ bool set_window_fullscreen(SDL_Window* window, NdsFullscreenMode mode) {
+@@ -1524,11 +2275,40 @@ bool set_window_fullscreen(SDL_Window* window, NdsFullscreenMode mode) {
  #endif
  }
  
@@ -16225,7 +18127,7 @@ index 7ff4316..7883cbd 100644
      return SDL_RenderSetLogicalSize(renderer, width, height) == 0;
  #endif
  }
-@@ -1612,17 +2391,394 @@ void convert_mouse_event_to_logical_coordinates(
+@@ -1612,17 +2392,394 @@ void convert_mouse_event_to_logical_coordinates(
  #endif
  }
  
@@ -16509,8 +18411,7 @@ index 7ff4316..7883cbd 100644
 +                                ? options.pip_main_screen
 +                                : NdsPipMainScreen::Top;
 +    presentation.pip_size_pct = std::clamp<uint8_t>(options.dos.pip_size_pct, 16u, 50u);
- #if defined(NDS_HAVE_SDL3)
--    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
++#if defined(NDS_HAVE_SDL3)
 +    const DosVsyncMode eff_vsync =
 +        (options.dos.vsync_mode != DosVsyncMode::Off)
 +            ? options.dos.vsync_mode
@@ -16555,7 +18456,8 @@ index 7ff4316..7883cbd 100644
 +                (fs_changed && options.fullscreen == NdsFullscreenMode::Off) ||
 +                (layout_changed && options.fullscreen == NdsFullscreenMode::Off &&
 +                 options.dos.window_scale >= 2);
-+#if defined(NDS_HAVE_SDL3)
+ #if defined(NDS_HAVE_SDL3)
+-    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 +            if (fs_changed || disp_changed || apply_size) {
 +                place_window_on_display(
 +                    presentation.windows[0], options.dos.display_index,
@@ -16623,7 +18525,7 @@ index 7ff4316..7883cbd 100644
      SDL_FRect dst{};
      const SDL_FRect* dst_ptr = nullptr;
      if (destination) {
-@@ -1632,9 +2788,9 @@ void render_texture(SDL_Renderer* renderer, SDL_Texture* texture,
+@@ -1632,9 +2789,9 @@ void render_texture(SDL_Renderer* renderer, SDL_Texture* texture,
          dst.h = static_cast<float>(destination->h);
          dst_ptr = &dst;
      }
@@ -16635,7 +18537,7 @@ index 7ff4316..7883cbd 100644
  #endif
  }
  
-@@ -1750,11 +2906,41 @@ void draw_savestate_notice(SDL_Renderer* renderer,
+@@ -1750,11 +2907,41 @@ void draw_savestate_notice(SDL_Renderer* renderer,
  bool create_presentation(const NdsFrontendOptions& options,
                           FrontendPresentation& presentation,
                           bool allow_gl_top = true) {
@@ -16678,7 +18580,7 @@ index 7ff4316..7883cbd 100644
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
      const char* direct_selection =
          std::getenv("NDS_COMPUTE_DIRECT_PRESENT");
-@@ -1764,12 +2950,15 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1764,12 +2951,15 @@ bool create_presentation(const NdsFrontendOptions& options,
      const bool direct_top_requested =
          (options.adaptive_screens & NDS_ADAPTIVE_TOP) != 0u ||
          options.internal_resolution > 1u;
@@ -16695,7 +18597,7 @@ index 7ff4316..7883cbd 100644
  #endif
      presentation.antialiasing = options.antialiasing;
      const int aa_scale = presentation.gl_top ? 1 : options.antialiasing >= 8 ? 4 :
-@@ -1784,26 +2973,26 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1784,26 +2974,26 @@ bool create_presentation(const NdsFrontendOptions& options,
                  options.adaptive_max_width[screen];
          }
      }
@@ -16736,7 +18638,7 @@ index 7ff4316..7883cbd 100644
          top_window_flags);
      if (!presentation.windows[0]) {
          std::fprintf(stderr, "[sdl] window failed: %s\n", SDL_GetError());
-@@ -1830,8 +3019,10 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1830,8 +3020,10 @@ bool create_presentation(const NdsFrontendOptions& options,
              presentation.separate || presentation.pip, options.window_scale, coordinate_scale,
              usable.w, usable.h);
          SDL_SetWindowSize(presentation.windows[0],
@@ -16749,7 +18651,7 @@ index 7ff4316..7883cbd 100644
              initial_size.height);
          SDL_SetWindowPosition(presentation.windows[0],
              SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-@@ -1846,13 +3037,21 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1846,13 +3038,21 @@ bool create_presentation(const NdsFrontendOptions& options,
              options.window_scale, coordinate_scale, initial_size.top_width,
              initial_size.height, initial_size.bottom_width, initial_size.height);
      }
@@ -16772,7 +18674,7 @@ index 7ff4316..7883cbd 100644
      }
  
      if (presentation.separate) {
-@@ -1873,10 +3072,15 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1873,10 +3073,15 @@ bool create_presentation(const NdsFrontendOptions& options,
              return false;
          }
          presentation.renderers[1] =
@@ -16790,7 +18692,7 @@ index 7ff4316..7883cbd 100644
              );
          if (!presentation.renderers[1]) {
              std::fprintf(stderr, "[sdl] bottom renderer failed: %s\n",
-@@ -1897,6 +3101,22 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1897,6 +3102,22 @@ bool create_presentation(const NdsFrontendOptions& options,
      // Fullscreen is applied only after both separate-layout windows have their
      // final placement. The primary combined/top window is deliberately the
      // sole target so the separate touch window remains usable.
@@ -16813,7 +18715,7 @@ index 7ff4316..7883cbd 100644
      if (!set_window_fullscreen(presentation.windows[0], options.fullscreen)) {
          std::fprintf(stderr, "[sdl] fullscreen (%s) failed: %s\n",
                       nds_fullscreen_mode_name(options.fullscreen),
-@@ -1905,6 +3125,38 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1905,6 +3126,38 @@ bool create_presentation(const NdsFrontendOptions& options,
          return false;
      }
  
@@ -16852,7 +18754,7 @@ index 7ff4316..7883cbd 100644
      for (int screen = 0; screen < 2; ++screen) {
          if ((screen == 0 || presentation.pip) && presentation.gl_top) {
              presentation.window_ids[screen] =
-@@ -1920,56 +3172,34 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1920,56 +3173,34 @@ bool create_presentation(const NdsFrontendOptions& options,
                  presentation.separate
                      ? presentation.screen_widths[screen]
                      : presentation.canvas_width,
@@ -16924,7 +18826,7 @@ index 7ff4316..7883cbd 100644
          }
          presentation.window_ids[screen] =
              SDL_GetWindowID(presentation.windows[screen]);
-@@ -1977,11 +3207,43 @@ bool create_presentation(const NdsFrontendOptions& options,
+@@ -1977,11 +3208,43 @@ bool create_presentation(const NdsFrontendOptions& options,
      return true;
  }
  
@@ -16970,7 +18872,7 @@ index 7ff4316..7883cbd 100644
          SDL_SetRenderTarget(renderer, presentation.sample_targets[screen]);
          SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
          SDL_RenderClear(renderer);
-@@ -1989,7 +3251,45 @@ void render_screen(FrontendPresentation& presentation, int screen,
+@@ -1989,7 +3252,45 @@ void render_screen(FrontendPresentation& presentation, int screen,
          SDL_SetRenderTarget(renderer, nullptr);
          source = presentation.sample_targets[screen];
      }
@@ -17017,7 +18919,7 @@ index 7ff4316..7883cbd 100644
      SDL_BlendMode blend{};
      uint8_t alpha = 255;
      if (opacity != 255) {
-@@ -1998,7 +3298,33 @@ void render_screen(FrontendPresentation& presentation, int screen,
+@@ -1998,7 +3299,33 @@ void render_screen(FrontendPresentation& presentation, int screen,
          SDL_SetTextureBlendMode(source, SDL_BLENDMODE_BLEND);
          SDL_SetTextureAlphaMod(source, opacity);
      }
@@ -17052,7 +18954,7 @@ index 7ff4316..7883cbd 100644
      if (opacity != 255) {
          SDL_SetTextureAlphaMod(source, alpha);
          SDL_SetTextureBlendMode(source, blend);
-@@ -2067,7 +3393,9 @@ struct OwnedPresentationFrame {
+@@ -2067,7 +3394,9 @@ struct OwnedPresentationFrame {
          if (((options.adaptive_screens & NDS_ADAPTIVE_TOP) || native_hd) && !direct)
              top=nds_gpu2d_adaptive_framebuffer(0,&widths[0]);
          else if (direct) widths[0]=nds_gpu3d_output_width();
@@ -17063,7 +18965,7 @@ index 7ff4316..7883cbd 100644
              bottom=nds_gpu2d_adaptive_framebuffer(1,&widths[1]);
          adaptive_ticks=SDL_GetPerformanceCounter()-start;
          pixels[0].assign(top,top+(direct ? 256u : widths[0])*192u);
-@@ -2107,6 +3435,7 @@ struct OwnedPresentationFrame {
+@@ -2107,6 +3436,7 @@ struct OwnedPresentationFrame {
  #endif
  
  PresentationTicks present_screens(FrontendPresentation& presentation,
@@ -17071,7 +18973,7 @@ index 7ff4316..7883cbd 100644
                                    const uint32_t* top_pixels,
                                    int top_width,
                                    const uint32_t* bottom_pixels,
-@@ -2115,10 +3444,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2115,10 +3445,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
                                    bool virtual_stylus_visible,
                                    float virtual_stylus_x,
                                    float virtual_stylus_y,
@@ -17086,7 +18988,7 @@ index 7ff4316..7883cbd 100644
                                    ) {
      PresentationTicks ticks{};
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
-@@ -2127,8 +3459,8 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2127,8 +3460,8 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
      if(presentation.pip && presentation.gl_top && !survivors) {
          // Before the first GPU publication, and immediately after a paused
          // state load, the canonical saved CPU images are the current frame.
@@ -17097,7 +18999,7 @@ index 7ff4316..7883cbd 100644
          std::vector<uint32_t> pixels(size_t(p.width)*p.height,0xFF000000u);
          const uint32_t* sources[2]{top_pixels,bottom_pixels};const int widths[2]{top_width,bottom_width};
          for(unsigned layer=0;layer<2;++layer) {
-@@ -2150,8 +3482,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2150,8 +3483,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
          return ticks;
      }
      if(presentation.pip && presentation.gl_top && survivors) {
@@ -17113,7 +19015,7 @@ index 7ff4316..7883cbd 100644
          std::vector<uint32_t> black[2],white[2];
          const bool menu=runtime_ui&&(recomp_runtime_ui_is_open(runtime_ui)||recomp_runtime_ui_toast_visible(runtime_ui));
          for(unsigned screen=0;screen<2;++screen) {
-@@ -2306,37 +3643,284 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2306,37 +3644,284 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
  #endif
          return ticks;
      }
@@ -17421,7 +19323,7 @@ index 7ff4316..7883cbd 100644
          start = SDL_GetPerformanceCounter();
          SDL_RenderPresent(renderer);
          ticks.swap += SDL_GetPerformanceCounter() - start;
-@@ -2348,15 +3932,47 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2348,15 +3933,47 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
              0, 0, presentation.screen_widths[screen], kScreenHeight};
          SDL_Renderer* renderer = presentation.renderers[screen];
          start = SDL_GetPerformanceCounter();
@@ -17471,7 +19373,7 @@ index 7ff4316..7883cbd 100644
          start = SDL_GetPerformanceCounter();
          SDL_RenderPresent(renderer);
          ticks.swap += SDL_GetPerformanceCounter() - start;
-@@ -2369,6 +3985,32 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2369,6 +3986,32 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
  int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      g_frontend_thread = std::this_thread::get_id();
      NdsFrontendOptions options = initial_options;
@@ -17504,7 +19406,7 @@ index 7ff4316..7883cbd 100644
      SDL_SetMainReady();
      // SDL_INIT_TIMER matters on Windows: it raises the OS timer resolution
      // to 1 ms (SDL_HINT_TIMER_RESOLUTION default). Without it SDL_Delay(1)
-@@ -2395,30 +4037,56 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2395,30 +4038,56 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          SDL_Quit();
          return 1;
      }
@@ -17579,7 +19481,7 @@ index 7ff4316..7883cbd 100644
      const uint16_t output_width = static_cast<uint16_t>(std::max(
          presentation.screen_widths[0],
          presentation.screen_widths[1]));
-@@ -2447,12 +4115,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2447,12 +4116,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          SDL_Quit();
          return 1;
      }
@@ -17597,7 +19499,7 @@ index 7ff4316..7883cbd 100644
      }
      // The adaptive compositor only pays for the extra per-pixel stores when
      // something can consume them.
-@@ -2461,6 +4129,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2461,6 +4130,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      nds_texture_upscale_set_factor(options.texture_upscale);
  
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
@@ -17617,7 +19519,7 @@ index 7ff4316..7883cbd 100644
      // Activate only after every fallible visible-frontend allocation. From
      // here onward teardown always destroys the compute renderer while this
      // context is current.
-@@ -2508,6 +4189,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2508,6 +4190,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          std::strcmp(window_direct, "1") == 0 : qualified_hd_windows;
      nds_gpu2d_set_direct_windows(window_requested &&
          (qualified_hd_windows || options.internal_resolution == 1u));
@@ -17625,7 +19527,7 @@ index 7ff4316..7883cbd 100644
  #else
      if (nds_gpu3d_renderer_policy() == NdsGpu3dRendererPolicy::Auto) {
          std::fprintf(stderr,
-@@ -2541,10 +4223,11 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2541,10 +4224,11 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              "[sdl] frame interpolation: diagnostic min-refresh override "
              "%d Hz\n", interpolation_min_refresh_hz);
      }
@@ -17640,7 +19542,7 @@ index 7ff4316..7883cbd 100644
      if (interpolation_requested) {
          if (presentation.gl_top) {
              std::fprintf(stderr,
-@@ -2553,10 +4236,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2553,10 +4237,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  "needs an offscreen output texture before a blended frame "
                  "can be inserted\n");
          } else {
@@ -17651,7 +19553,7 @@ index 7ff4316..7883cbd 100644
                  std::fprintf(stderr,
                      "[sdl] frame interpolation: display refresh unavailable "
                      "(%s)\n", SDL_GetError());
-@@ -2601,9 +4281,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2601,9 +4282,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      std::fputs("[sdl] keyboard:", stderr);
      for (size_t row = 0; row < options.keyboard_bindings.size(); ++row)
          std::fprintf(stderr, " %s=%s", kNdsButtonNames[row],
@@ -17673,7 +19575,7 @@ index 7ff4316..7883cbd 100644
      if (options.relative_mouse_touch) {
          std::fprintf(stderr,
              "[sdl] relative mouse: click game screen to capture; "
-@@ -2686,8 +4376,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2686,8 +4377,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          ? sdl_controller_id(controller)
          : -1;
      uint16_t keyboard_pressed = 0;
@@ -17686,7 +19588,7 @@ index 7ff4316..7883cbd 100644
      uint16_t mph_prime_pressed = 0;
      // Left analog stick mapped to the D-pad (movement in MPH, menus
      // everywhere), kept separate from button-event state so a wobbling
-@@ -2697,29 +4391,167 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2697,29 +4392,167 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          nds_set_key_mask(static_cast<uint16_t>(
              0x0FFFu &
              ~(keyboard_pressed | controller_pressed | mouse_pressed |
@@ -17870,7 +19772,7 @@ index 7ff4316..7883cbd 100644
      runtime_menu_config.callbacks.context = &runtime_menu_state;
      runtime_menu_config.callbacks.get_value = runtime_menu_get_value;
      runtime_menu_config.callbacks.set_value = runtime_menu_set_value;
-@@ -2731,6 +4563,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2731,6 +4564,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      runtime_menu_config.back_label = "B / Backspace";
      RecompRuntimeUi* runtime_ui =
          recomp_runtime_ui_create(&runtime_menu_config);
@@ -17878,7 +19780,7 @@ index 7ff4316..7883cbd 100644
      if (!runtime_ui) {
          std::fprintf(stderr, "[sdl] runtime menu unavailable\n");
      }
-@@ -2991,8 +4824,10 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2991,8 +4825,10 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              nds_set_touch(0, 0, false);
              std::fprintf(stderr, "[sdl] relative mouse released\n");
          }
@@ -17890,7 +19792,7 @@ index 7ff4316..7883cbd 100644
              publish_keys();
          }
          clear_mph_prime_controls();
-@@ -3037,13 +4872,85 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3037,13 +4873,117 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          std::getenv("NDS_FRONTEND_SELFTEST_RELATIVE_MOUSE") != nullptr;
      const uint64_t relative_mouse_selftest_start_vblank =
          environment_u64("NDS_FRONTEND_SELFTEST_RELATIVE_MOUSE_VBLANK");
@@ -17973,11 +19875,43 @@ index 7ff4316..7883cbd 100644
 +    int imgui_load_slot_requested = 0;
 +    bool imgui_settings_dirty = false;
 +    bool imgui_presentation_dirty = false;
++    bool imgui_cheats_dirty = false;
 +    uint64_t imgui_settings_dirty_at = 0;
++    DosCheatManager dos_cheats{};
++    const std::filesystem::path dos_cheats_path =
++        !options.runtime_settings_path.empty()
++            ? (std::filesystem::path(options.runtime_settings_path).parent_path() / "dos-cheats.json")
++            : (std::filesystem::current_path() / "saves" / "dos-cheats.json");
++    {
++        std::string cheat_err;
++        if (!dos_cheats.load_from_file(dos_cheats_path.string(), &cheat_err)) {
++            std::fprintf(stderr, "[cheats] ignoring %s: %s\n",
++                         dos_cheats_path.string().c_str(), cheat_err.c_str());
++        }
++    }
++    const DosCheatMemoryOps dos_cheat_mem_ops{
++        [](void*, uint32_t addr, uint8_t width) -> uint32_t {
++            if (addr < 0x02000000u || addr >= 0x02400000u) return 0u;
++            BusRegion reg{};
++            if (!bus_get_region("mainram", &reg) || !reg.ptr) return 0u;
++            const uint32_t off = addr - 0x02000000u;
++            if (off > reg.len || reg.len - off < width) return 0u;
++            uint32_t val = 0u;
++            std::memcpy(&val, reg.ptr + off, width);
++            return val;
++        },
++        [](void*, uint32_t addr, uint8_t width, uint32_t value) {
++            if (addr < 0x02000000u || addr >= 0x02400000u) return;
++            if (width == 1u) bus_write_u8_slow(addr, static_cast<uint8_t>(value));
++            else if (width == 2u) bus_write_u16_slow(addr, static_cast<uint16_t>(value));
++            else if (width == 4u) bus_write_u32_slow(addr, value);
++        },
++        nullptr,
++    };
      bool presentation_window_focused[2] = {
          (SDL_GetWindowFlags(presentation.windows[0]) &
           SDL_WINDOW_INPUT_FOCUS) != 0,
-@@ -3059,14 +4966,74 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3059,14 +4999,76 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          if (options.tab_turbo) turbo_pressed = false;
      };
      auto runtime_menu_open = [&]() {
@@ -18033,6 +19967,8 @@ index 7ff4316..7883cbd 100644
 +    imgui_ctx.hud_metrics = &hud_metrics;
 +    imgui_ctx.gamepad_connected = (controller != nullptr);
 +    imgui_ctx.gamepad_name = controller ? SDL_GameControllerName(controller) : nullptr;
++    imgui_ctx.cheats = &dos_cheats;
++    imgui_ctx.cheats_dirty = &imgui_cheats_dirty;
 +    imgui_ctx.savestate_dir = options.savestate_directory;
 +#if defined(NDS_HAVE_SDL3)
 +    imgui_ctx.display_names = enumerate_display_names();
@@ -18052,7 +19988,7 @@ index 7ff4316..7883cbd 100644
          mph_prime_pressed = 0;
          mph_prime_pad_engaged = false;
          mph_pad_trigger_left_held = false;
-@@ -3079,15 +5046,58 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3079,15 +5081,58 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          nds_set_touch(0, 0, false);
          publish_keys();
      };
@@ -18111,7 +20047,7 @@ index 7ff4316..7883cbd 100644
      uint32_t audio_min_queue = std::numeric_limits<uint32_t>::max();
      uint32_t audio_max_queue = 0;
      uint64_t host_key_presses = 0;
-@@ -3183,6 +5193,35 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3183,6 +5228,36 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          NdsSavestateSlotResult completed{};
          if (nds_savestate_slot_poll_save(&completed)) show_savestate_result(completed);
      };
@@ -18131,6 +20067,7 @@ index 7ff4316..7883cbd 100644
 +        show_savestate_result(result);
 +        if (result.success &&
 +            state_command.action == NdsSavestateSlotAction::Load) {
++            dos_cheats.on_session_reset();
 +            blend_cache.valid = false;
 +            ++g_frame_digest_epoch;
 +            publish_keys();
@@ -18147,7 +20084,7 @@ index 7ff4316..7883cbd 100644
  
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
      // Captured producer data must outlive the handoff's exception-path drain.
-@@ -3216,6 +5255,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3216,6 +5291,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      }
  #endif
      g_frontend_paused = options.start_paused;
@@ -18164,7 +20101,7 @@ index 7ff4316..7883cbd 100644
 +            int tab = 0;
 +            if (const char* env_tab = std::getenv("NDS_FRONTEND_OPEN_MENU_TAB");
 +                env_tab && env_tab[0] != '\0') {
-+                tab = std::clamp(std::atoi(env_tab), 0, 5);
++                tab = std::clamp(std::atoi(env_tab), 0, 7);
 +            }
 +            presentation.imgui_menu->set_open(true, tab);
 +            clear_gameplay_input_for_runtime_menu();
@@ -18173,7 +20110,7 @@ index 7ff4316..7883cbd 100644
      bool audio_review_paused = false;
      while (running) {
          finish_pending_save(false);
-@@ -3237,7 +5295,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3237,7 +5331,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // client is connected). See debug_server.h.
          publish_input_debug();
          debug_pump();
@@ -18184,7 +20121,7 @@ index 7ff4316..7883cbd 100644
              // Every previous producer was joined before this safe point.
              // Drop wall-clock audio backlog, then resume through the ordinary
              // short prebuffer rather than playing catch-up after a long pause.
-@@ -3247,7 +5307,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3247,7 +5343,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
              audio_pace_floor = kAudioQueueFrames;
@@ -18194,7 +20131,7 @@ index 7ff4316..7883cbd 100644
              fps_frames = 0;
              fps_start = SDL_GetPerformanceCounter();
              g_pacing_previous_counter = 0;
-@@ -3259,6 +5320,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3259,6 +5356,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // short steady-state prebuffer to restart from restored guest time.
              pause_audio(audio, true);
              clear_audio_queue(audio, audio_queue);
@@ -18202,7 +20139,7 @@ index 7ff4316..7883cbd 100644
              audio_queue.started.store(false, std::memory_order_relaxed);
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
-@@ -3461,6 +5523,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3461,6 +5559,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  compute_failed=true;running=false;break;
              }
  #endif
@@ -18210,7 +20147,7 @@ index 7ff4316..7883cbd 100644
              convert_mouse_event_to_logical_coordinates(event, presentation);
              if (event.type == SDL_QUIT) {
                  release_relative_mouse();
-@@ -3491,6 +5554,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3491,6 +5590,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      presentation_window_focused[index] = true;
                  focus_release_pending = false;
              }
@@ -18284,7 +20221,7 @@ index 7ff4316..7883cbd 100644
              // NDS_DEBUG_KEYEV=1: trace every polled keyboard event to stderr.
              // Exists because an injected key that vanishes between
              // SDL_PushEvent (debug pump, counted) and this loop is otherwise
-@@ -3507,10 +5637,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3507,10 +5673,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                               (int)sdl_event_scancode(event),
                               (int)event.key.repeat);
              }
@@ -18323,7 +20260,7 @@ index 7ff4316..7883cbd 100644
                  const bool known = runtime_menu_key_input(
                      scancode, &menu_input);
                  if (known && runtime_ui &&
-@@ -3524,118 +5681,143 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3524,118 +5717,143 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      finish_runtime_menu_input(was_open);
                      continue;
                  }
@@ -18559,7 +20496,7 @@ index 7ff4316..7883cbd 100644
                  if (runtime_menu_controller_input(button, &menu_input) &&
                      runtime_ui &&
                      recomp_runtime_ui_handle_input(
-@@ -3685,6 +5867,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3685,6 +5903,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (event.type == SDL_MOUSEBUTTONDOWN ||
                   event.type == SDL_MOUSEBUTTONUP ||
                   event.type == SDL_MOUSEMOTION)) {
@@ -18585,7 +20522,7 @@ index 7ff4316..7883cbd 100644
                  continue;
              }
              const bool primary_left_down =
-@@ -3701,7 +5902,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3701,7 +5938,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (bottom_left_down && mph_prime_unified_window_focus);
              const NdsStackedRelativeMouseRoute stacked_left_route =
                  primary_left_down && !presentation.separate
@@ -18594,7 +20531,7 @@ index 7ff4316..7883cbd 100644
                         nds_screen_touch_position(touch_placement,presentation.screen_widths[1],event.button.x,event.button.y,nullptr,nullptr)
                          ? NdsStackedRelativeMouseRoute::Touchscreen : nds_route_stacked_relative_mouse_button(
                          options.relative_mouse_touch,
-@@ -3816,6 +6017,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3816,6 +6053,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      set_touch_from_mouse(event.button.x, event.button.y, false,
                                           touch_placement, presentation.screen_widths[1]);
              }
@@ -18616,7 +20553,7 @@ index 7ff4316..7883cbd 100644
              if (event.type == SDL_MOUSEMOTION && mouse_down &&
                  event.motion.windowID == presentation.window_ids[1])
                  set_touch_from_mouse(event.motion.x, event.motion.y, true,
-@@ -3878,6 +6094,659 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3878,6 +6130,670 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              }
              focus_release_pending = false;
          }
@@ -18679,6 +20616,14 @@ index 7ff4316..7883cbd 100644
 +            save_all_runtime_settings(runtime_menu_state);
 +            imgui_settings_dirty = false;
 +            imgui_settings_dirty_at = 0;
++        }
++        if (imgui_cheats_dirty) {
++            imgui_cheats_dirty = false;
++            std::string cerr;
++            if (!dos_cheats.save_to_file(dos_cheats_path.string(), &cerr)) {
++                show_dos_toast(dos_tr(options.dos.ui_language, DosStrId::ToastCheatError),
++                               cerr.c_str());
++            }
 +        }
 +        if (imgui_save_slot_requested >= 1 && imgui_save_slot_requested <= 5) {
 +            const unsigned slot = static_cast<unsigned>(imgui_save_slot_requested);
@@ -18906,6 +20851,7 @@ index 7ff4316..7883cbd 100644
 +                        continue;
 +                    }
 +                    if (g_soft_reset_fn) {
++                        dos_cheats.on_session_reset();
 +                        g_soft_reset_fn();
 +                        g_frontend_paused = false;
 +                        audio_presentation_epoch = nds_spu_presentation_epoch();
@@ -19184,6 +21130,7 @@ index 7ff4316..7883cbd 100644
 +                swapped = g_language_reset_fn(options.dos.game_language);
 +            }
 +            if (swapped) {
++                dos_cheats.on_session_reset();
 +                sync_live_display();
 +                save_all_runtime_settings(runtime_menu_state);
 +                audio_presentation_epoch = nds_spu_presentation_epoch();
@@ -19218,6 +21165,7 @@ index 7ff4316..7883cbd 100644
 +        if (imgui_soft_reset_requested) {
 +            imgui_soft_reset_requested = false;
 +            if (g_soft_reset_fn) {
++                dos_cheats.on_session_reset();
 +                g_soft_reset_fn();
 +                g_frontend_paused = false;
 +                audio_presentation_epoch = nds_spu_presentation_epoch();
@@ -19276,7 +21224,7 @@ index 7ff4316..7883cbd 100644
  
          // ── Gamepad dual-stick poll (once per shown frame) ───────────────
          mph_pad_frame_x = 0;
-@@ -3889,45 +6758,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3889,45 +6805,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  controller, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
              const float ly = SDL_GameControllerGetAxis(
                  controller, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
@@ -19358,7 +21306,7 @@ index 7ff4316..7883cbd 100644
                  }
              } else {
                  runtime_stick_held = false;
-@@ -3935,7 +6809,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3935,7 +6856,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  auto stick_dir = [&](float value, uint16_t bit, bool positive) {
                      const float v = positive ? value : -value;
                      const bool held = (stick_pressed & bit) != 0;
@@ -19367,7 +21315,7 @@ index 7ff4316..7883cbd 100644
                      if (next != held) {
                          if (next) stick_pressed |= bit;
                          else stick_pressed &= static_cast<uint16_t>(~bit);
-@@ -4171,6 +7045,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4171,6 +7092,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // Button events handle digital bindings; poll signed axes here.
              // Each row has one source, so clearing an axis row cannot release
              // a different row's button. Keep host pointer/menu ownership.
@@ -19377,7 +21325,7 @@ index 7ff4316..7883cbd 100644
              uint16_t axis_rows = 0, axis_pressed = 0;
              for (size_t row = 0; row < options.gamepad_bindings.size(); ++row) {
                  const int binding = options.gamepad_bindings[row];
-@@ -4180,7 +7057,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4180,7 +7104,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      mph_prime_controls_available) continue;
                  const int value = SDL_GameControllerGetAxis(controller,
                      static_cast<decltype(SDL_CONTROLLER_AXIS_LEFTX)>((binding - 100) / 2));
@@ -19386,7 +21334,7 @@ index 7ff4316..7883cbd 100644
                      axis_pressed |= kNdsButtonMasks[row];
              }
              const uint16_t next = (controller_pressed & ~axis_rows) | axis_pressed;
-@@ -4194,7 +7071,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4194,7 +7118,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // Quit/control requests are resolved while the producer is joined.
          // Never start another guest transaction after SDL_QUIT/window close.
          if (!running) break;
@@ -19397,7 +21345,7 @@ index 7ff4316..7883cbd 100644
              // SDL events (including F-slot load/save) and the TCP pump remain
              // active. Re-present the joined current image so resize/expose and
              // state loads work while both guest CPUs/device clocks are frozen.
-@@ -4213,16 +7092,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4213,16 +7139,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              {
                  for (unsigned screen = 0; screen < 2; ++screen) {
                      pixels[screen] = nds_gpu2d_framebuffer(screen);
@@ -19429,7 +21377,17 @@ index 7ff4316..7883cbd 100644
              if (!ticks.ok) { compute_failed = true; break; }
              SDL_Delay(16);
              continue;
-@@ -4393,7 +7284,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4233,6 +7171,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+                 presentation.screen_widths[0],presentation.screen_widths[1]);
+         }
+ #endif
++        if (dos_cheats.has_pending_work()) {
++            dos_cheats.apply_frame(dos_cheat_mem_ops);
++        }
+         const uint64_t phase0 = SDL_GetPerformanceCounter();
+         uint64_t latency_cycles_emu = latency_trace ? nds_frontend_latency::cycles() : 0;
+         uint64_t worker_emu_begin=phase0, worker_emu_end=phase0;
+@@ -4393,7 +7334,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              if (((options.adaptive_screens & NDS_ADAPTIVE_TOP) || native_hd) && !direct_present)
                  top_pixels=nds_gpu2d_adaptive_framebuffer(0,&top_width);
              else if (direct_present) top_width=nds_gpu3d_output_width();
@@ -19440,7 +21398,7 @@ index 7ff4316..7883cbd 100644
                  bottom_pixels=nds_gpu2d_adaptive_framebuffer(1,&bottom_width);
              phase_adaptive_ticks+=SDL_GetPerformanceCounter()-adaptive_start;
              observe_top_black_bands(native_top,shown_frames);
-@@ -4417,12 +7310,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4417,12 +7360,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                         blend_cache.blended[1].data(),
                         blend_cache.previous[1].size());
              const PresentationTicks synthetic_ticks = present_screens(
@@ -19461,7 +21419,7 @@ index 7ff4316..7883cbd 100644
              if (!synthetic_ticks.ok) {
                  compute_failed = true;
                  running = false;
-@@ -4440,18 +7339,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4440,18 +7389,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // extra present.
              SDL_PumpEvents();
          }
@@ -19496,7 +21454,7 @@ index 7ff4316..7883cbd 100644
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
          if (cpu_handoff) {
              if (producer_pending) {
-@@ -4532,23 +7445,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4532,23 +7495,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // fixed step per frame from the prebuffer level down to the steady
          // 63 ms target, shedding the extra startup latency over a couple of
          // seconds without ever forcing the queue down during a slow stretch.
@@ -19583,7 +21541,7 @@ index 7ff4316..7883cbd 100644
          }
          const uint64_t frame_drain_ticks =
              SDL_GetPerformanceCounter() - phase2;
-@@ -4620,17 +7592,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4620,17 +7642,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          g_live_stats.now_ticks = counter;
          g_live_stats.freq = frequency;
          nds_diagnostics_maybe_write_performance_sample(g_live_stats);
@@ -19641,13 +21599,18 @@ index 7ff4316..7883cbd 100644
              SDL_SetWindowTitle(presentation.windows[0],
                                 top_title.c_str());
              if (presentation.separate) {
-@@ -4690,12 +7699,29 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4690,12 +7749,34 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      nds_gpu2d_set_direct_present(false);
      nds_compute_host_stop();
  #endif
 +    if (imgui_settings_dirty) {
 +        save_all_runtime_settings(runtime_menu_state);
 +        imgui_settings_dirty = false;
++    }
++    if (imgui_cheats_dirty) {
++        std::string cerr;
++        dos_cheats.save_to_file(dos_cheats_path.string(), &cerr);
++        imgui_cheats_dirty = false;
 +    }
      if (controller) SDL_GameControllerClose(controller);
      if (runtime_ui) {
@@ -19671,7 +21634,7 @@ index 7ff4316..7883cbd 100644
      destroy_presentation(presentation);
      SDL_Quit();
      std::fprintf(stderr, "[sdl] closed after %llu presented frames\n",
-@@ -5053,3 +8079,38 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
+@@ -5053,3 +8134,38 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
      if (after - from > kFrameDigestRing) return 0;
      return copied;
  }
@@ -21949,12 +23912,259 @@ index 470562b..258dc58 100644
 +    fs::remove_all(root);
      return 0;
  }
+diff --git a/runner/tests/dos_cheats_test.cpp b/runner/tests/dos_cheats_test.cpp
+new file mode 100644
+index 0000000..c8ad1dd
+--- /dev/null
++++ b/runner/tests/dos_cheats_test.cpp
+@@ -0,0 +1,241 @@
++#include "dos_cheats.h"
++
++#include <chrono>
++#include <cstring>
++#include <filesystem>
++#include <string>
++#include <vector>
++
++namespace {
++
++struct FakeRam {
++    std::vector<uint8_t> mem;
++    FakeRam() : mem(0x400000u, 0u) {}
++
++    void write_raw(uint32_t addr, uint8_t width, uint32_t value) {
++        if (addr < 0x02000000u || addr >= 0x02400000u) return;
++        const uint32_t off = addr - 0x02000000u;
++        if (off + width > mem.size()) return;
++        for (uint8_t i = 0; i < width; ++i) {
++            mem[off + i] = static_cast<uint8_t>((value >> (i * 8u)) & 0xFFu);
++        }
++    }
++
++    uint32_t read_raw(uint32_t addr, uint8_t width) const {
++        if (addr < 0x02000000u || addr >= 0x02400000u) return 0u;
++        const uint32_t off = addr - 0x02000000u;
++        if (off + width > mem.size()) return 0u;
++        uint32_t val = 0u;
++        for (uint8_t i = 0; i < width; ++i) {
++            val |= static_cast<uint32_t>(mem[off + i]) << (i * 8u);
++        }
++        return val;
++    }
++
++    DosCheatMemoryOps ops() {
++        return {
++            [](void* ctx, uint32_t addr, uint8_t width) -> uint32_t {
++                return static_cast<FakeRam*>(ctx)->read_raw(addr, width);
++            },
++            [](void* ctx, uint32_t addr, uint8_t width, uint32_t value) {
++                static_cast<FakeRam*>(ctx)->write_raw(addr, width, value);
++            },
++            this,
++        };
++    }
++
++    void setup_gameplay_guard(uint8_t mode = 0x02u) {
++        write_raw(0x0208AC20u, 4u, 0x020C07E0u);
++        write_raw(0x020C07E8u, 1u, mode);
++    }
++};
++
++}  // namespace
++
++int main() {
++    FakeRam ram;
++    const DosCheatMemoryOps mem = ram.ops();
++
++    // Seed verified USA ACVE player state
++    ram.write_raw(0x020F7410u, 2u, 110u);  // HP cur
++    ram.write_raw(0x020F7412u, 2u, 144u);  // HP max
++    ram.write_raw(0x020F7414u, 2u, 61u);   // MP cur
++    ram.write_raw(0x020F7416u, 2u, 96u);   // MP max
++    ram.write_raw(0x020F7360u, 2u, 8u);    // base STR
++    ram.write_raw(0x020F7362u, 2u, 7u);    // base CON
++    ram.write_raw(0x020F7364u, 2u, 8u);    // base INT
++    ram.write_raw(0x020F7366u, 2u, 4u);    // base LCK
++    ram.write_raw(0x020F7370u, 2u, 8u);    // eff STR
++    ram.write_raw(0x020F7372u, 2u, 7u);    // eff CON
++    ram.write_raw(0x020F7374u, 2u, 8u);    // eff INT
++    ram.write_raw(0x020F7376u, 2u, 4u);    // eff LCK
++    ram.write_raw(0x020F7448u, 4u, 143u);  // EXP
++    ram.write_raw(0x020F744Cu, 4u, 62u);   // Gold
++
++    DosCheatManager mgr;
++    mgr.master_enabled = true;
++    mgr.set_builtin_enabled("infinite_hp", true);
++
++    // 1. State guard blocks writes on title screen / uninitialized state
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 110u) return 1;
++
++    ram.setup_gameplay_guard(0x00u);  // title mode
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 110u) return 2;
++
++    // 2. Gameplay mode enables Infinite HP
++    ram.setup_gameplay_guard(0x02u);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 144u) return 3;
++
++    // 3. Max HP/MP/Luck/Power apply and cleanly restore original values on disable
++    mgr.set_builtin_enabled("max_hp_999", true);
++    mgr.set_builtin_enabled("max_mp_999", true);
++    mgr.set_builtin_enabled("max_luck_99", true);
++    mgr.set_builtin_enabled("power_boost", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 999u ||
++        ram.read_raw(0x020F7416u, 2u) != 999u ||
++        ram.read_raw(0x020F7366u, 2u) != 99u ||
++        ram.read_raw(0x020F7370u, 2u) != 99u) {
++        return 4;
++    }
++    mgr.disable_all();
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 144u ||
++        ram.read_raw(0x020F7410u, 2u) != 144u ||
++        ram.read_raw(0x020F7416u, 2u) != 96u ||
++        ram.read_raw(0x020F7414u, 2u) != 96u ||
++        ram.read_raw(0x020F7366u, 2u) != 4u ||
++        ram.read_raw(0x020F7370u, 2u) != 8u) {
++        return 5;
++    }
++
++    // 4. One-shot Gold & 2x EXP delta without runaway loop
++    mgr.trigger_one_shot("add_gold_10k");
++    mgr.set_builtin_enabled("exp_boost_2x", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F744Cu, 4u) != 10062u ||
++        mgr.is_builtin_enabled("add_gold_10k")) {
++        return 6;
++    }
++    ram.write_raw(0x020F7448u, 4u, 163u);  // +20 EXP earned in gameplay
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7448u, 4u) != 183u) return 7;
++    mgr.apply_frame(mem);  // second tick with no new EXP should NOT loop
++    if (ram.read_raw(0x020F7448u, 4u) != 183u) return 8;
++
++    // 5. Validation & custom cheats
++    std::string err;
++    DosCustomCheat bad{};
++    bad.name = "Out of range";
++    bad.address = 0x02400000u;
++    if (mgr.add_custom_cheat(bad, &err)) return 9;
++    bad.address = 0x020F7441u;  // unaligned u16
++    bad.width = DosCheatWidth::U16;
++    if (mgr.add_custom_cheat(bad, &err)) return 10;
++
++    DosCustomCheat c_min{};
++    c_min.name = "Min Gold Floor";
++    c_min.description = "Keep >= 25000 gold";
++    c_min.address = 0x020F744Cu;
++    c_min.width = DosCheatWidth::U32;
++    c_min.mode = DosCheatMode::MinClamp;
++    c_min.value = 25000u;
++    c_min.enabled = true;
++    if (!mgr.add_custom_cheat(c_min, &err)) return 11;
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F744Cu, 4u) != 25000u) return 12;
++
++    // 6. Presets & JSON round-trip
++    mgr.apply_preset(DosCheatPreset::SoulFarming);
++    if (!mgr.master_enabled || !mgr.is_builtin_enabled("max_luck_99") ||
++        !mgr.is_builtin_enabled("infinite_mp") || mgr.is_builtin_enabled("infinite_hp")) {
++        return 13;
++    }
++
++    namespace fs = std::filesystem;
++    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
++    const fs::path json_path = fs::temp_directory_path() / ("dos-cheats-test-" + std::to_string(stamp) + ".json");
++    if (!mgr.save_to_file(json_path.string(), &err)) return 14;
++
++    DosCheatManager loaded;
++    if (!loaded.load_from_file(json_path.string(), &err) ||
++        !loaded.master_enabled ||
++        !loaded.is_builtin_enabled("max_luck_99") ||
++        loaded.custom_cheats().size() != 1u ||
++        loaded.custom_cheats()[0].name != "Min Gold Floor") {
++        fs::remove(json_path);
++        return 15;
++    }
++    fs::remove(json_path);
++
++    if (loaded.deserialize_json("not json", &err)) return 16;
++
++    // 7. set_master_enabled(false) restores boosted stats and preserves clean state
++    mgr.apply_preset(DosCheatPreset::GodMode);
++    mgr.set_builtin_enabled("max_hp_999", true);
++    mgr.set_builtin_enabled("max_mp_999", true);
++    mgr.set_builtin_enabled("max_luck_99", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 999u ||
++        ram.read_raw(0x020F7416u, 2u) != 999u ||
++        ram.read_raw(0x020F7366u, 2u) != 99u ||
++        ram.read_raw(0x020F7370u, 2u) != 99u) {
++        return 17;
++    }
++    mgr.set_master_enabled(false);
++    if (!mgr.has_pending_work()) return 18;
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 144u ||
++        ram.read_raw(0x020F7416u, 2u) != 96u ||
++        ram.read_raw(0x020F7366u, 2u) != 4u ||
++        ram.read_raw(0x020F7370u, 2u) != 8u) {
++        return 19;
++    }
++
++    // 8. Title-screen save swap clears exp tracking (no spurious 2x bonus)
++    mgr.disable_all();
++    mgr.set_master_enabled(true);
++    mgr.set_builtin_enabled("exp_boost_2x", true);
++    ram.write_raw(0x020F7448u, 4u, 200u);
++    mgr.apply_frame(mem);
++    ram.setup_gameplay_guard(0x00u);  // return to title screen
++    mgr.apply_frame(mem);
++    ram.write_raw(0x020F7448u, 4u, 900u);  // load higher-EXP slot
++    ram.setup_gameplay_guard(0x02u);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7448u, 4u) != 900u) return 20;
++
++    // 9. Strict 32-bit hex parser, truncated JSON rejection, and ID deduplication
++    uint32_t parsed_addr = 0u;
++    if (dos_cheat_parse_hex_address("0x1020F744C", &parsed_addr, &err)) return 21;
++    if (dos_cheat_parse_hex_address("-4261412864", &parsed_addr, &err)) return 22;
++    if (!dos_cheat_parse_hex_address("020F744C", &parsed_addr, &err) || parsed_addr != 0x020F744Cu) {
++        return 23;
++    }
++
++    if (loaded.deserialize_json("{\"master_enabled\": true", &err)) return 24;
++    if (!loaded.master_enabled || loaded.custom_cheats().empty()) return 25;  // unchanged on failure
++
++    const std::string dup_json =
++        "{\"master_enabled\":true,\"builtin\":{},\"custom\":["
++        "{\"id\":\"custom_1\",\"name\":\"A\",\"address\":\"0x020F744C\",\"width\":\"u32\",\"mode\":\"freeze\",\"value\":10,\"enabled\":true},"
++        "{\"id\":\"custom_1\",\"name\":\"B\",\"address\":\"0x020F7448\",\"width\":\"u32\",\"mode\":\"freeze\",\"value\":20,\"enabled\":true}"
++        "]}";
++    if (!loaded.deserialize_json(dup_json, &err) || loaded.custom_cheats().size() != 2u) return 26;
++    if (loaded.custom_cheats()[0].id == loaded.custom_cheats()[1].id) return 27;
++
++    DosCustomCheat c_next{};
++    c_next.name = "C";
++    c_next.address = 0x020F7410u;
++    c_next.width = DosCheatWidth::U16;
++    c_next.value = 50u;
++    if (!loaded.add_custom_cheat(c_next, &err) || loaded.custom_cheats().size() != 3u) return 28;
++    if (loaded.custom_cheats()[2].id == loaded.custom_cheats()[0].id ||
++        loaded.custom_cheats()[2].id == loaded.custom_cheats()[1].id) {
++        return 29;
++    }
++    return 0;
++}
 diff --git a/runner/tests/dos_enhancements_test.cpp b/runner/tests/dos_enhancements_test.cpp
 new file mode 100644
-index 0000000..69f5db0
+index 0000000..5eaa0b0
 --- /dev/null
 +++ b/runner/tests/dos_enhancements_test.cpp
-@@ -0,0 +1,1493 @@
+@@ -0,0 +1,1524 @@
 +#undef NDEBUG
 +#include "dos_custom_music.h"
 +#include "dos_enhancements.h"
@@ -21965,6 +24175,7 @@ index 0000000..69f5db0
 +#include "dos_mod_registry.h"
 +#include "dos_rom_patch.h"
 +#include "dos_seed_mutator.h"
++#include "dos_ui_widgets.h"
 +#include "sha1.h"
 +
 +#include <cassert>
@@ -23430,6 +25641,35 @@ index 0000000..69f5db0
 +    std::filesystem::remove_all(tmp_dir, ec);
 +}
 +
++void test_ui_widgets_helpers() {
++    // 480x320 / 640x480 single-column vs desktop two-column breakpoints (#65)
++    assert(dos_ui_responsive_columns(440.0f) == 1);
++    assert(dos_ui_responsive_columns(590.0f) == 1);
++    assert(dos_ui_responsive_columns(720.0f) == 2);
++
++    // Controller family resolution + glyph code mapping
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, false, nullptr) ==
++           DosButtonPrompts::Keyboard);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "DualSense Wireless Controller") ==
++           DosButtonPrompts::PlayStation);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "Nintendo Switch Pro Controller") ==
++           DosButtonPrompts::Nintendo);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "Xbox Wireless Controller") ==
++           DosButtonPrompts::Xbox);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::PlayStation, true, "Xbox Wireless Controller") ==
++           DosButtonPrompts::PlayStation);
++
++    DosGlyphButton g{};
++    assert(dos_ui_sdl_pad_code_to_glyph(1, &g) && g == DosGlyphButton::South);
++    assert(dos_ui_sdl_pad_code_to_glyph(4, &g) && g == DosGlyphButton::North);
++    assert(dos_ui_sdl_pad_code_to_glyph(10, &g) && g == DosGlyphButton::L1);
++    assert(!dos_ui_sdl_pad_code_to_glyph(100, &g));
++
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::PlayStation, DosGlyphButton::L1)) == "L1");
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::Xbox, DosGlyphButton::L1)) == "LB");
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::Nintendo, DosGlyphButton::South)) == "B");
++}
++
 +}  // namespace
 +
 +int main() {
@@ -23445,6 +25685,7 @@ index 0000000..69f5db0
 +    test_content_profiles_and_intro_validation();
 +    test_mod_registry_and_conflict_engine();
 +    test_custom_music_and_widescreen_settings();
++    test_ui_widgets_helpers();
 +    std::puts("dos_enhancements_test: ok");
 +    return 0;
 +}
