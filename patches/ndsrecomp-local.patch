@@ -21301,7 +21301,7 @@ index afa9e18..41c314d 100644
          // After the frontend has closed the performance log (and with it
          // written the hostprof bundle), so the dump covers the whole session
 diff --git a/runner/src/native_3d_raster.cpp b/runner/src/native_3d_raster.cpp
-index 23d1d5f..c795b57 100644
+index 23d1d5f..3a9d57a 100644
 --- a/runner/src/native_3d_raster.cpp
 +++ b/runner/src/native_3d_raster.cpp
 @@ -50,6 +50,9 @@ void nds_native_3d_raster(const nds_native_3d::Frame& frame,
@@ -21335,7 +21335,7 @@ index 23d1d5f..c795b57 100644
 +                qmax_y = std::max(qmax_y, static_cast<int>(v.FinalPosition[1]));
 +            }
 +            if (qmin_x == 0 && qmax_x >= 255 && qmax_x <= 276 &&
-+                qmax_x < width && (qmax_y - qmin_y) >= 64) {
++                qmax_x < width && (qmax_y - qmin_y) >= 4) {
 +                bool axis_aligned = true;
 +                for (unsigned i = 0; i < 4; ++i) {
 +                    const auto& v = vertices[p.indices[i]];
@@ -21535,7 +21535,7 @@ index ada4dd1..af2214c 100644
  
  struct BusRegion {
 diff --git a/runner/src/title_patches.cpp b/runner/src/title_patches.cpp
-index fa8d947..ae8e5e7 100644
+index fa8d947..eeb16fc 100644
 --- a/runner/src/title_patches.cpp
 +++ b/runner/src/title_patches.cpp
 @@ -4,8 +4,10 @@
@@ -21549,7 +21549,7 @@ index fa8d947..ae8e5e7 100644
  #include "gpu3d.h"
  #include "runtime_arm.h"
  #include "state.h"
-@@ -93,6 +95,72 @@ uint64_t g_mph_wide_applied[kMphWideSiteCount] = {};
+@@ -93,6 +95,74 @@ uint64_t g_mph_wide_applied[kMphWideSiteCount] = {};
  uint64_t g_mph_wide_frames_active = 0;
  uint64_t g_mph_wide_frames_inactive = 0;
  
@@ -21582,6 +21582,8 @@ index fa8d947..ae8e5e7 100644
 +    {0x021A7C9Cu, 0xE3530F42u, 0xE3530E16u},  // ov000 entity cull 1: #0x108 -> #0x160
 +    {0x021A94A0u, 0xE3520F42u, 0xE3520E16u},  // ov000 entity cull 2: #0x108 -> #0x160
 +    {0x021AA604u, 0xE3520E11u, 0xE3520F5Au},  // ov000 entity cull 3: #0x110 -> #0x168
++    {0x021BECA8u, 0xE3A03C01u, 0xE3A03F56u},  // ov000 water fill width: #0x100 -> #0x158
++    {0x021BEDACu, 0xE354000Au, 0xE354000Du},  // ov000 water surface wave tiles: 10 -> 13
 +};
 +constexpr uint32_t kDosStatePtrAddr = 0x0208AC20u;
 +constexpr uint32_t kDosExpectedStatePtr = 0x020C07E0u;
@@ -21622,7 +21624,7 @@ index fa8d947..ae8e5e7 100644
  bool read_main_ram32(uint32_t addr, int32_t* out) {
      if (!out || addr < kMainRamBase) return false;
      BusRegion main_ram{};
-@@ -121,6 +189,17 @@ bool read_main_ram8(uint32_t addr, uint8_t* out) {
+@@ -121,6 +191,17 @@ bool read_main_ram8(uint32_t addr, uint8_t* out) {
      return true;
  }
  
@@ -21640,7 +21642,7 @@ index fa8d947..ae8e5e7 100644
  bool mph_local_player_position(uint8_t* out) {
      uint8_t player_position = 0;
      if (!read_main_ram8(kMphUs10PlayerPosition, &player_position) ||
-@@ -179,6 +258,187 @@ bool materialize_mph_width(uint32_t width, uint32_t* words, uint32_t* shift) {
+@@ -179,6 +260,187 @@ bool materialize_mph_width(uint32_t width, uint32_t* words, uint32_t* shift) {
      return true;
  }
  
@@ -21828,7 +21830,7 @@ index fa8d947..ae8e5e7 100644
  void patch_mph_adventure_wide() {
      // The wide words bake the adaptive width into guest constants, so they
      // are only correct when the 3D engine actually renders at that width.
-@@ -571,6 +831,108 @@ bool nds_title_patches_mph_adaptive_centered_native() {
+@@ -571,6 +833,108 @@ bool nds_title_patches_mph_adaptive_centered_native() {
      return g_mph_adaptive_centered_native;
  }
  
@@ -21937,7 +21939,7 @@ index fa8d947..ae8e5e7 100644
  static_assert(kMphWideSiteCount ==
                sizeof(NdsTitlePatchDebugState::mph_adventure_wide_site_applied) /
                    sizeof(uint64_t));
-@@ -622,4 +984,5 @@ void nds_title_patches_start_frame() {
+@@ -622,4 +986,5 @@ void nds_title_patches_start_frame() {
      }
      if (g_sm64ds_adaptive) patch_sm64ds_clipper();
      if (g_mph_adventure_title) patch_mph_adventure_wide();
@@ -23687,7 +23689,7 @@ index 9b27be2..79eeb2b 100644
 +    assert(c4_br.x == 192 && c4_br.y == 144 && c4_br.w == 64 && c4_br.h == 48);
  }
 diff --git a/runner/tests/title_patches_test.cpp b/runner/tests/title_patches_test.cpp
-index bf18ccb..3eb3d7a 100644
+index bf18ccb..c88a45f 100644
 --- a/runner/tests/title_patches_test.cpp
 +++ b/runner/tests/title_patches_test.cpp
 @@ -66,11 +66,21 @@ bool unchanged(uint32_t addr) {
@@ -23729,7 +23731,7 @@ index bf18ccb..3eb3d7a 100644
  bool test_mkds_object_clipping() {
      constexpr uint32_t camera = 0x02300000u;
      constexpr uint32_t planes = 0x0217B550u;
-@@ -619,5 +635,91 @@ int main() {
+@@ -619,5 +635,97 @@ int main() {
          }
      }
  
@@ -23795,6 +23797,8 @@ index bf18ccb..3eb3d7a 100644
 +    write32(0x021A7C9Cu, 0xE3530F42u);
 +    write32(0x021A94A0u, 0xE3520F42u);
 +    write32(0x021AA604u, 0xE3520E11u);
++    write32(0x021BECA8u, 0xE3A03C01u);
++    write32(0x021BEDACu, 0xE354000Au);
 +    write32(0x020F75A8u, 0x02100000u);  // room_ptr
 +    write8(0x02100000u, 3u);            // 3 screens wide
 +    write16(0x020F7094u, 0u);           // cam_min_x
@@ -23804,7 +23808,9 @@ index bf18ccb..3eb3d7a 100644
 +    nds_title_patches_start_frame();
 +    if (!require(nds_title_patches_dos_true_widescreen_active())) return 56;
 +    if (!require(read32(0x021A7C9Cu) == 0xE3530E16u &&
-+                 read32(0x021AA604u) == 0xE3520F5Au))
++                 read32(0x021AA604u) == 0xE3520F5Au &&
++                 read32(0x021BECA8u) == 0xE3A03F56u &&
++                 read32(0x021BEDACu) == 0xE354000Du))
 +        return 57;
 +
 +    // Camera-locked boss arena (cam_min_x == cam_max_x) falls back to native and restores ov000
@@ -23815,7 +23821,9 @@ index bf18ccb..3eb3d7a 100644
 +        !require(nds_title_patches_dos_adaptive_centered_native()))
 +        return 58;
 +    if (!require(read32(0x021A7C9Cu) == 0xE3530F42u &&
-+                 read32(0x021AA604u) == 0xE3520E11u))
++                 read32(0x021AA604u) == 0xE3520E11u &&
++                 read32(0x021BECA8u) == 0xE3A03C01u &&
++                 read32(0x021BEDACu) == 0xE354000Au))
 +        return 59;
 +    nds_title_patches_set_dos_true_widescreen(false, 256u, false);
 +
@@ -34807,7 +34815,7 @@ index 0000000..ca371fc
 +*/
 +
 diff --git a/runner/vendor/melonds/GPU3D.cpp b/runner/vendor/melonds/GPU3D.cpp
-index c97e275..3a53a60 100644
+index c97e275..dc5d788 100644
 --- a/runner/vendor/melonds/GPU3D.cpp
 +++ b/runner/vendor/melonds/GPU3D.cpp
 @@ -1281,6 +1281,60 @@ void GPU3D::SubmitPolygon() noexcept
@@ -34833,7 +34841,7 @@ index c97e275..3a53a60 100644
 +        }
 +        bool axis_aligned = (qmin_x == 0 && qmax_x >= 255 && qmax_x <= 276 &&
 +                             qmax_x < static_cast<s32>(RenderWidth) &&
-+                             (qmax_y - qmin_y) >= 64);
++                             (qmax_y - qmin_y) >= 4);
 +        if (axis_aligned)
 +        {
 +            for (int i = 0; i < 4; i++)
