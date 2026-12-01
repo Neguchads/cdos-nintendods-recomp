@@ -16,7 +16,7 @@ Baseline: `v1.3.1` / `8e212b8eecd390edfaf6c954c7758106bf1346fd`. Documentary inv
   <img alt="Subsystem progress" src="../assets/dashboard/subsystems.svg" width="880">
 </picture>
 
-**Implementation coverage: 59% · Documented verification: 47% · Newly registered evidence: 3% · 125 requirements.**
+**Implementation coverage: 63% · Documented verification: 50% · Newly registered evidence: 7% · 126 requirements.**
 
 Implementation = (documented verified + implemented + beta) / total; partial is not counted as complete. Documented verification is a historical documentation claim, not an independent re-test. New evidence coverage counts requirements with a recorded evidence reference; it does not measure pass rate. Percentages are rounded, depend on the catalog scope and do not represent effort or release readiness.
 
@@ -34,7 +34,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | HD Texture Manager | 3 | 0% | 0% | 3 | 0 |
 | Input System | 4 | 100% | 100% | 0 | 0 |
 | Cheat Manager | 3 | 0% | 0% | 3 | 0 |
-| Save System | 5 | 80% | 80% | 0 | 1 |
+| Save System | 6 | 100% | 100% | 0 | 0 |
 | Localization | 4 | 75% | 75% | 1 | 0 |
 | Performance | 3 | 67% | 67% | 0 | 1 |
 | Windows Platform | 3 | 100% | 100% | 0 | 0 |
@@ -42,8 +42,8 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | Android Platform | 4 | 25% | 0% | 3 | 0 |
 | RecompLauncher | 3 | 100% | 100% | 0 | 0 |
 | Build System | 4 | 75% | 0% | 0 | 1 |
-| Security | 4 | 50% | 0% | 0 | 2 |
-| Quality Assurance | 4 | 50% | 0% | 0 | 2 |
+| Security | 4 | 100% | 25% | 0 | 0 |
+| Quality Assurance | 4 | 75% | 25% | 0 | 1 |
 | Documentation | 4 | 100% | 0% | 0 | 0 |
 
 ## Recompilation Core
@@ -188,7 +188,8 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | SAVE-002 | Savestate slots | Documented verified | [source](../README.md) | — | Demonstrate Savestate slots with a reproducible test or review appropriate to the subsystem. | 0 |
 | SAVE-003 | Save backups | Documented verified | [source](../README.md) | — | Demonstrate Save backups with a reproducible test or review appropriate to the subsystem. | 0 |
 | SAVE-004 | Mod-stack isolation | Documented verified | [source](../README.md) | — | Demonstrate Mod-stack isolation with a reproducible test or review appropriate to the subsystem. | 0 |
-| SAVE-005 | Save migration regression coverage | Unverified | [source](../README.md) | — | Demonstrate Save migration regression coverage with a reproducible test or review appropriate to the subsystem. | 0 |
+| SAVE-005 | Save migration regression coverage | Documented verified | [source](../README.md) | — | Verify exact 8,192-byte EEPROM save serialization, atomic write, corruption rejection, and mod-stack isolation via automated C++/Python regression tests. | 1 |
+| SAVE-006 | Emulator save import/export (.sav / .dsv) | Documented verified | [source](../README.md) | [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72) | Import and export exact 8,192-byte raw .sav and DeSmuME .dsv (8,192 + 122-byte '\|-DESMUME SAVE-\|' footer) files with automatic pre-import backup and invalid-file rejection. | 1 |
 
 ## Localization
 
@@ -255,8 +256,8 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 |---|---|---|---|---|---|---|
 | SEC-001 | Clean-room and package allowlist | Implemented | [source](../README.md) | — | Demonstrate Clean-room and package allowlist with a reproducible test or review appropriate to the subsystem. | 0 |
 | SEC-002 | Dependency update configuration | Implemented | [source](../README.md) | — | Demonstrate Dependency update configuration with a reproducible test or review appropriate to the subsystem. | 0 |
-| SEC-003 | Current vulnerability remediation audit | Unverified | [source](../README.md) | — | Demonstrate Current vulnerability remediation audit with a reproducible test or review appropriate to the subsystem. | 0 |
-| SEC-004 | Release supply-chain verification | Unverified | [source](../README.md) | — | Demonstrate Release supply-chain verification with a reproducible test or review appropriate to the subsystem. | 0 |
+| SEC-003 | Current vulnerability remediation audit | Implemented | [source](../README.md) | — | Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open Dependabot alerts. | 1 |
+| SEC-004 | Release supply-chain verification | Documented verified | [source](../README.md) | [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73) | Verify v1.3.1 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards. | 1 |
 
 ## Quality Assurance
 
@@ -264,7 +265,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 |---|---|---|---|---|---|---|
 | QA-001 | Automated Python test suite | Implemented | [source](../ROADMAP.md) | — | Demonstrate Automated Python test suite with a reproducible test or review appropriate to the subsystem. | 0 |
 | QA-002 | Manifest validation | Implemented | [source](../ROADMAP.md) | — | Demonstrate Manifest validation with a reproducible test or review appropriate to the subsystem. | 0 |
-| QA-003 | Current CI result audit | Unverified | [source](../ROADMAP.md) | — | Demonstrate Current CI result audit with a reproducible test or review appropriate to the subsystem. | 0 |
+| QA-003 | Current CI result audit | Documented verified | [source](../ROADMAP.md) | — | Audit all GitHub Actions workflows on main alongside local CTest and Python unittest execution. | 1 |
 | QA-004 | Full runtime acceptance across platforms | Unverified | [source](../ROADMAP.md) | — | Demonstrate Full runtime acceptance across platforms with a reproducible test or review appropriate to the subsystem. | 0 |
 
 ## Documentation

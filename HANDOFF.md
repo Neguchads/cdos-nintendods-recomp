@@ -8,7 +8,11 @@
 
 ## English
 
-### Current Technical State (`v1.3.1` — Widescreen Stabilization & Minimap UX: Issues `#62`, `#64`, `#68`, `#69`, `#72`)
+### Current Technical State (`Post-v1.3.1` — Save Interop `#72` + QA/Sec Audit `#73`)
+- **Latest Slice (P0 Save Interop + Workflow Security Remediation + Release Audit):**
+  - **`.sav` / `.dsv` Save Interop (`#72`):** Added `nds_battery_save_parse_import`, `nds_battery_save_load_import_file`, and `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), SDL3 `Import Save (.sav/.dsv)...` / `Export Save (.sav/.dsv)...` buttons & dialogs (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` with mandatory `{data}/backups/` snapshot before overwrite + live soft reset), plus offline Python CLI `tools/save_interop.py`. Verified by `battery_save_test` (CTest) and `tests/test_save_interop.py`.
+  - **QA & Security Remediation (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Remediated all 5 open `zizmor` CodeQL alerts (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), verified `v1.3.1` archive SHA-256 (`tools/rbs_artifact.py`), `recomplauncher.json` (`50` settings / `36` INI keys), media kit, and updated `quality/features.json` + dashboard SVGs (`node tools/quality/generate-dashboard.mjs`).
+- **Previous Release (`v1.3.1` — Widescreen Stabilization & Minimap UX: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**
 - **Latest Feature (P0 Widescreen Fixes + P1 Menu Auto-Hide & Zoomed Minimap):**
   - **True 2D Widescreen `342×192` (`#64`, `#69`, `#72`):** Implemented `nds_gpu2d_set_adaptive_dos_mode` in `gpu2d.{h,cpp}` + `title_patches.cpp` (top-left HUD `OAM[0..29]` anchored/centered, dialogue/UI `OAM[30..63]` contiguous centered without the 86px split, world combat/damage `OAM[64..127]` placed natively in `0..341` camera space with `>=384` wrap handling, and `BG1`/`BG3` kept contiguous), `342×192` aspect-ratio lock (`Letterbox` on wide frames + auto-switch on toggle), camera-locked 1-screen arena fallback (`0x020F7094` vs `0x020F7098`), and `ov000` culling + water fill/surface wave patches (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`, `0x021BECA8`, `0x021BEDAC`, plus `GPU3D.cpp`/`native_3d_raster.cpp` `>=4 px` quad height threshold).
   - **Menu Auto-Hide Top Screen (`#62`):** Persisted `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), suppressing the PiP/Minimap inset during pause/equip menus without touching settings or touchscreen geometry.
@@ -83,7 +87,11 @@ python tools/prepare_media_assets.py --check-only
 
 ## Português (BR)
 
-### Estado Técnico Atual (`v1.3.1` — Estabilização Widescreen & UX do Minimapa: Issues `#62`, `#64`, `#68`, `#69`, `#72`)
+### Estado Técnico Atual (`Pós-v1.3.1` — Interop de Saves `#72` + Auditoria QA/Sec `#73`)
+- **Última fatia (P0 Interop `.sav`/`.dsv` + Remediação de Segurança CI + Auditoria de Release):**
+  - **Importar/Exportar Saves (`.sav` / `.dsv`, `#72`):** Implementados `nds_battery_save_parse_import`, `nds_battery_save_load_import_file` e `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), botões/diálogos SDL3 no `F1 -> Início` (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` com backup obrigatório em `{data}/backups/` antes de substituir + soft reset ao vivo) e CLI offline `tools/save_interop.py`. Verificado via `battery_save_test` (CTest) e `tests/test_save_interop.py`.
+  - **Segurança & Auditoria (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Corrigidos todos os 5 alertas `zizmor` do CodeQL (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), validado ZIP `v1.3.1` via `tools/rbs_artifact.py`, `recomplauncher.json` (`50` opções / `36` chaves INI) e kit de mídia, atualizando `quality/features.json` e o painel SVG (`node tools/quality/generate-dashboard.mjs`).
+- **Release Anterior (`v1.3.1` — Estabilização Widescreen & UX do Minimapa: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**
 - **Última fatia (Correções P0 Widescreen + Auto-Ocultar Menus & Minimapa com Zoom P1):**
   - **Widescreen 2D Nativo `342×192` (`#64`, `#69`, `#72`):** `nds_gpu2d_set_adaptive_dos_mode` em `gpu2d.{h,cpp}` + `title_patches.cpp` (HUD `OAM[0..29]` ancorado/centralizado, diálogos/UI `OAM[30..63]` contíguos sem rasgo de `+86`, combate/dano `OAM[64..127]` no espaço `0..341` com tratamento `>=384`, e `BG1`/`BG3` contíguos), trava de proporção para `342×192`, fallback para arenas travadas em 1 tela (`0x020F7094` vs `0x020F7098`) e patches de culling + água/ondas em `ov000` (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`, `0x021BECA8`, `0x021BEDAC`, e limiar `>=4 px` em `GPU3D.cpp`/`native_3d_raster.cpp`).
   - **Auto-Ocultar Tela Superior nos Menus (`#62`):** Chave `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), escondendo apenas o inset superior durante menus sem alterar configurações ou área de toque.
