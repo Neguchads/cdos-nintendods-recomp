@@ -120,6 +120,8 @@
         "dos_pip_corner": "top-right",
         "dos_pip_size": "37",
         "dos_pip_opacity": "90",
+        "dos_auto_hide_top_in_menus": "false",
+        "dos_minimap_zoom": "1",
         "dos_aspect_mode": "stretch",
         "dos_widescreen_crop_y": "0",
         "dos_true_widescreen": "false",
@@ -469,6 +471,64 @@
       },
       "defaults": {
         "dos_pip_opacity": "90"
+      }
+    },
+    {
+      "id": "auto_hide_top_in_menus",
+      "label": "Auto-Hide Top Screen in Menus",
+      "group": "Display",
+      "help": "Hides the top-screen minimap inset while Pause, Equip, Soul, or Menu screens are open.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "dos_auto_hide_top_in_menus": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "dos_auto_hide_top_in_menus": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_auto_hide_top_in_menus": "false"
+      }
+    },
+    {
+      "id": "minimap_zoom",
+      "label": "Minimap Zoom (Follow Player)",
+      "group": "Display",
+      "help": "Crops and zooms the Castle Map inset around Soma's position during exploration (reverts to full view on Status screen).",
+      "choices": [
+        {
+          "label": "1x (Full Top Screen)",
+          "set": {
+            "dos_minimap_zoom": "1"
+          }
+        },
+        {
+          "label": "2x (Centered Zoom)",
+          "set": {
+            "dos_minimap_zoom": "2"
+          }
+        },
+        {
+          "label": "3x (Close Follow)",
+          "set": {
+            "dos_minimap_zoom": "3"
+          }
+        },
+        {
+          "label": "4x (Tight Minimap)",
+          "set": {
+            "dos_minimap_zoom": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_minimap_zoom": "1"
       }
     },
     {

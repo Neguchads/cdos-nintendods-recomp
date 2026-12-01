@@ -18,7 +18,7 @@ This project follows the **RecompLauncher SDK, format 1** ([guide](https://githu
 | `inputs[game]` | one file, `.nds` only; `check.ids = ["ACVE"]`; `dumps`: USA (ACVE), 67,108,864 bytes, CRC32 `135737f6` (verified badge) |
 | `start` | `runtime/nds_runner.exe`; ROM via `--rom {input:game}`, config `{install}/game.toml`, clean mod registry `{install}/mods/registry.json`, optional user-supplied local patches and intro under `{data}/mods/...`; BIOS identity, settings, saves and savestates under `{data}` |
 | `config` | INI at `{data}/saves/dos-settings.ini`; `new` writes all defaults on first start (`en` for menu & game language, `original` clean USA baseline) |
-| `settings` | 47 options in groups Language, Content & Mods, General, Display, Graphics, Performance, Audio, Controls (choices and sliders) |
+| `settings` | 50 options in groups Language, Content & Mods, General, Display, Graphics, Performance, Audio, Controls (choices and sliders, including `dos_auto_hide_top_in_menus` and `dos_minimap_zoom`) |
 | `saves`, `folders`, `actions` | EEPROM `.sav`, INI and savestates; buttons to open Saves, Screenshots and Logs |
 | `looks` | `graphics_key = dos_render_driver`, `lines = 192` (DS screen height) for the launcher's ReShade looks |
 | `system` | Windows 10+, Direct3D 12 / Vulkan 1.1 / Direct3D 11 / OpenGL 4.3 |
@@ -91,7 +91,7 @@ Este projeto segue o **SDK do RecompLauncher, formato 1** ([guia](https://github
 | `inputs[game]` | um arquivo, só `.nds`; `check.ids = ["ACVE"]`; `dumps`: USA (ACVE), 67.108.864 bytes, CRC32 `135737f6` (selo de verificado) |
 | `start` | `runtime/nds_runner.exe`; ROM via `--rom {input:game}`, config `{install}/game.toml`, registro limpo `{install}/mods/registry.json`, patches locais e abertura opcionais fornecidos pelo usuário em `{data}/mods/...`; identidade de BIOS, configurações, saves e savestates em `{data}` |
 | `config` | INI em `{data}/saves/dos-settings.ini`; `new` grava todos os padrões na primeira vez (`en` para menu e jogo, base limpa `original`) |
-| `settings` | 47 opções nos grupos Language, Content & Mods, General, Display, Graphics, Performance, Audio, Controls (escolhas e sliders) |
+| `settings` | 50 opções nos grupos Language, Content & Mods, General, Display, Graphics, Performance, Audio, Controls (escolhas e sliders, incluindo `dos_auto_hide_top_in_menus` e `dos_minimap_zoom`) |
 | `saves`, `folders`, `actions` | `.sav` EEPROM, INI e savestates; botões para abrir Saves, Screenshots e Logs |
 | `looks` | `graphics_key = dos_render_driver`, `lines = 192` (altura da tela do DS) para os looks (ReShade) do launcher |
 | `system` | Windows 10+, Direct3D 12 / Vulkan 1.1 / Direct3D 11 / OpenGL 4.3 |
