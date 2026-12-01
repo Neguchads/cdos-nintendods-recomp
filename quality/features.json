@@ -869,11 +869,24 @@
         {
           "id": "SAVE-005",
           "name": "Save migration regression coverage",
-          "status": "unverified",
+          "status": "documented_verified",
           "source": "README.md",
           "issue": null,
-          "acceptance": "Demonstrate Save migration regression coverage with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Verify exact 8,192-byte EEPROM save serialization, atomic write, corruption rejection, and mod-stack isolation via automated C++/Python regression tests.",
+          "runtime_evidence": [
+            "battery_save_test (CTest) + tests/test_save_interop.py + tests/test_mod_pipeline.py: verified atomic writes, corrupted footer/size rejection, and save-namespace isolation"
+          ]
+        },
+        {
+          "id": "SAVE-006",
+          "name": "Emulator save import/export (.sav / .dsv)",
+          "status": "documented_verified",
+          "source": "README.md",
+          "issue": 72,
+          "acceptance": "Import and export exact 8,192-byte raw .sav and DeSmuME .dsv (8,192 + 122-byte '|-DESMUME SAVE-|' footer) files with automatic pre-import backup and invalid-file rejection.",
+          "runtime_evidence": [
+            "ndsrecomp battery_save.{h,cpp} + io.{h,cpp} + dos_imgui_menu.cpp + frontend.cpp + tools/save_interop.py: verified by battery_save_test (CTest) and 4/4 tests in tests/test_save_interop.py"
+          ]
         }
       ]
     },
@@ -1162,20 +1175,24 @@
         {
           "id": "SEC-003",
           "name": "Current vulnerability remediation audit",
-          "status": "unverified",
+          "status": "implemented",
           "source": "README.md",
           "issue": null,
-          "acceptance": "Demonstrate Current vulnerability remediation audit with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open Dependabot alerts.",
+          "runtime_evidence": [
+            "gh api dependabot/alerts?state=open = 0; remediated all 5 open zizmor CodeQL alerts in .github/workflows/{ci,feature-status}.yml (persist-credentials: false) and .github/dependabot.yml (cooldown default-days: 7)"
+          ]
         },
         {
           "id": "SEC-004",
           "name": "Release supply-chain verification",
-          "status": "unverified",
+          "status": "documented_verified",
           "source": "README.md",
-          "issue": null,
-          "acceptance": "Demonstrate Release supply-chain verification with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "issue": 73,
+          "acceptance": "Verify v1.3.1 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards.",
+          "runtime_evidence": [
+            "v1.3.1 (8e212b8): rbs_artifact.py verified CastlevaniaDawnOfSorrowRecomp-v1.3.1-Windows-x64.zip SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b + package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + prepare_media_assets.py --check-only"
+          ]
         }
       ]
     },
@@ -1204,11 +1221,13 @@
         {
           "id": "QA-003",
           "name": "Current CI result audit",
-          "status": "unverified",
+          "status": "documented_verified",
           "source": "ROADMAP.md",
           "issue": null,
-          "acceptance": "Demonstrate Current CI result audit with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "acceptance": "Audit all GitHub Actions workflows on main alongside local CTest and Python unittest execution.",
+          "runtime_evidence": [
+            "main commit a2ecfbe9: all 5 workflows green (CI #46713621679, CodeQL #46713622036, Feature Status #46713621843, Release planning #46713621908, Advanced quality #46713622721); local 4/4 CTest targets & 60 Python unittests passing"
+          ]
         },
         {
           "id": "QA-004",

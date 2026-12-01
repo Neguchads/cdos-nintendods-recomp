@@ -12,5 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # same pin as CI
+        with:
+          persist-credentials: false
       - name: Validate generated feature inventory
         run: node tools/quality/generate-dashboard.mjs --check
