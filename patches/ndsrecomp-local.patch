@@ -3588,13 +3588,14 @@ index 0000000..2e01280
 +                           uint8_t texture_upscale,
 +                           const DosEnhancementSettings& dos);
 diff --git a/runner/src/dos_gpu_shader.cpp b/runner/src/dos_gpu_shader.cpp
-index 2f6a7b6..51ec09d 100644
+index 2f6a7b6..e9f5363 100644
 --- a/runner/src/dos_gpu_shader.cpp
 +++ b/runner/src/dos_gpu_shader.cpp
-@@ -1,10 +1,17 @@
+@@ -1,10 +1,18 @@
  #include "dos_gpu_shader.h"
  #include "dos_gpu_shader_dxil.h"
 +#include "dos_gpu_shader_spirv.h"
++#include "screen_layout.h"
  
 -#if defined(_WIN32) && defined(NDS_HAVE_SDL3)
 +#include <algorithm>
@@ -3610,7 +3611,7 @@ index 2f6a7b6..51ec09d 100644
  namespace {
  
  struct alignas(16) DosShaderParams {
-@@ -14,22 +21,159 @@ struct alignas(16) DosShaderParams {
+@@ -14,22 +22,159 @@ struct alignas(16) DosShaderParams {
      uint32_t color_mode;
      uint32_t sharpen_mode;
      uint32_t post_fx;
@@ -3773,7 +3774,7 @@ index 2f6a7b6..51ec09d 100644
      if (!renderer) {
          if (error_out) *error_out = "null renderer";
          return false;
-@@ -39,25 +183,31 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
+@@ -39,25 +184,31 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
          if (error_out) *error_out = "renderer is not an SDL_GPURenderer";
          return false;
      }
@@ -3817,7 +3818,7 @@ index 2f6a7b6..51ec09d 100644
      shader_info.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
      shader_info.num_samplers = 1;
      shader_info.num_storage_textures = 0;
-@@ -72,24 +222,22 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
+@@ -72,24 +223,22 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
  
      SDL_GPURenderStateCreateInfo state_info{};
      state_info.fragment_shader = shader;
@@ -3854,7 +3855,7 @@ index 2f6a7b6..51ec09d 100644
      return true;
  #else
      (void)renderer;
-@@ -100,65 +248,237 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
+@@ -100,65 +249,239 @@ bool DosGpuShaderState::init(SDL_Renderer* renderer, std::string* error_out) {
  
  void DosGpuShaderState::bind(SDL_Renderer* renderer, int slot, int src_w, int src_h,
                               DosHdFilter filter, DosColorMode color,
@@ -4066,12 +4067,13 @@ index 2f6a7b6..51ec09d 100644
 +    SDL_SetGPURenderStateFragmentUniforms(main_state, 0, &main_params, sizeof(main_params));
 +    SDL_SetGPURenderState(renderer, main_state);
 +
-+    const SDL_FRect src_frect{
-+        req.src_crop_x * static_cast<float>(cur_w),
-+        req.src_crop_y * static_cast<float>(cur_h),
-+        req.src_crop_w * static_cast<float>(cur_w),
-+        req.src_crop_h * static_cast<float>(cur_h),
-+    };
++    // Consulta a dimensao real da textura (sample_scale > 1 ou scale_rt) antes de aplicar crop normalizado.
++    float cur_tex_w = static_cast<float>(cur_w);
++    float cur_tex_h = static_cast<float>(cur_h);
++    SDL_GetTextureSize(cur_tex, &cur_tex_w, &cur_tex_h);
++    const NdsFloatRect scaled_crop = nds_normalized_crop_to_tex_rect(
++        cur_tex_w, cur_tex_h, req.src_crop_x, req.src_crop_y, req.src_crop_w, req.src_crop_h);
++    const SDL_FRect src_frect{scaled_crop.x, scaled_crop.y, scaled_crop.w, scaled_crop.h};
 +    const SDL_FRect* src_ptr = req.has_src_crop ? &src_frect : nullptr;
 +
 +    SDL_BlendMode saved_blend{};
@@ -4098,12 +4100,13 @@ index 2f6a7b6..51ec09d 100644
 +            DosHdFilter::Bilinear, DosColorMode::Native, DosSharpenMode::Off,
 +            req.post_fx, 100, 100, 100, req.vignette_pct, 100, 0, 0,
 +            req.bloom_pct, req.crt_curvature_pct, 9u, 0.0f, 1.0f);
++        float bloom_tex_w = static_cast<float>(bloom_rt[screen_idx][0].w);
++        float bloom_tex_h = static_cast<float>(bloom_rt[screen_idx][0].h);
++        SDL_GetTextureSize(btex, &bloom_tex_w, &bloom_tex_h);
++        const NdsFloatRect scaled_bloom_crop = nds_normalized_crop_to_tex_rect(
++            bloom_tex_w, bloom_tex_h, req.src_crop_x, req.src_crop_y, req.src_crop_w, req.src_crop_h);
 +        const SDL_FRect bloom_src_frect{
-+            req.src_crop_x * static_cast<float>(bloom_rt[screen_idx][0].w),
-+            req.src_crop_y * static_cast<float>(bloom_rt[screen_idx][0].h),
-+            req.src_crop_w * static_cast<float>(bloom_rt[screen_idx][0].w),
-+            req.src_crop_h * static_cast<float>(bloom_rt[screen_idx][0].h),
-+        };
++            scaled_bloom_crop.x, scaled_bloom_crop.y, scaled_bloom_crop.w, scaled_bloom_crop.h};
 +        SDL_SetTextureBlendMode(btex, SDL_BLENDMODE_ADD);
 +        SDL_SetTextureAlphaMod(btex, opacity);
 +        SDL_SetGPURenderStateFragmentUniforms(comp_state, 0, &comp_params, sizeof(comp_params));
@@ -4137,7 +4140,7 @@ index 2f6a7b6..51ec09d 100644
          SDL_SetGPURenderState(renderer, nullptr);
      }
  #else
-@@ -167,14 +487,21 @@ void DosGpuShaderState::unbind(SDL_Renderer* renderer) {
+@@ -167,14 +490,21 @@ void DosGpuShaderState::unbind(SDL_Renderer* renderer) {
  }
  
  void DosGpuShaderState::shutdown() {
@@ -4165,7 +4168,7 @@ index 2f6a7b6..51ec09d 100644
          SDL_ReleaseGPUShader(device, fragment_shader);
      }
      fragment_shader = nullptr;
-@@ -182,4 +509,5 @@ void DosGpuShaderState::shutdown() {
+@@ -182,4 +512,5 @@ void DosGpuShaderState::shutdown() {
  #endif
      tex_w = 0;
      tex_h = 0;
@@ -9512,10 +9515,10 @@ index 0000000..9fe8e93
 +bool dos_i18n_self_check();
 diff --git a/runner/src/dos_imgui_menu.cpp b/runner/src/dos_imgui_menu.cpp
 new file mode 100644
-index 0000000..4f73542
+index 0000000..cfb78c0
 --- /dev/null
 +++ b/runner/src/dos_imgui_menu.cpp
-@@ -0,0 +1,2033 @@
+@@ -0,0 +1,2039 @@
 +#include "dos_imgui_menu.h"
 +
 +#if defined(NDS_HAVE_SDL3)
@@ -9830,9 +9833,13 @@ index 0000000..4f73542
 +    };
 +    if (combo_enum(dos_tr(lang, DosStrId::LblScreenLayout), &opt->screen_layout,
 +                   kLayouts, kLayoutNames, lang)) {
-+        if (opt->screen_layout == NdsScreenLayout::MinimapHud &&
-+            (opt->dos.pip_size_pct == 37 || opt->dos.pip_size_pct > 40)) {
-+            opt->dos.pip_size_pct = 24;
++        if (opt->screen_layout == NdsScreenLayout::MinimapHud) {
++            if (opt->dos.pip_size_pct == 37 || opt->dos.pip_size_pct > 40) {
++                opt->dos.pip_size_pct = 24;
++            }
++            if (opt->dos.minimap_zoom <= 1u) {
++                opt->dos.minimap_zoom = 3u;
++            }
 +        }
 +        mark_dirty(ctx, true);
 +    }
@@ -9845,6 +9852,8 @@ index 0000000..4f73542
 +        opt->dos.true_widescreen = true;
 +        opt->dos.wide_hud_mode = DosWideHudMode::EdgeAnchored;
 +        opt->dos.aspect_mode = DosAspectMode::Letterbox;
++        if (opt->dos.minimap_zoom <= 1u) opt->dos.minimap_zoom = 3u;
++        opt->dos.auto_hide_top_in_menus = true;
 +        mark_dirty(ctx, true);
 +    }
 +
@@ -15661,7 +15670,7 @@ index 0000000..3525bd0
 +                            DosSeedMutatorResult* result_out = nullptr,
 +                            std::string* error_out = nullptr);
 diff --git a/runner/src/frontend.cpp b/runner/src/frontend.cpp
-index 7ff4316..392177a 100644
+index 7ff4316..eb69590 100644
 --- a/runner/src/frontend.cpp
 +++ b/runner/src/frontend.cpp
 @@ -14,18 +14,27 @@
@@ -16858,16 +16867,14 @@ index 7ff4316..392177a 100644
 +    if (!renderer || w <= 0 || h <= 0) return false;
 +    int tw = 0, th = 0;
 +    if (presentation.menu_texture) {
- #if defined(NDS_HAVE_SDL3)
--    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
++#if defined(NDS_HAVE_SDL3)
 +        float fw = 0.0f, fh = 0.0f;
 +        SDL_GetTextureSize(presentation.menu_texture, &fw, &fh);
 +        tw = static_cast<int>(fw);
 +        th = static_cast<int>(fh);
- #else
--    return SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest) == 0;
++#else
 +        SDL_QueryTexture(presentation.menu_texture, nullptr, nullptr, &tw, &th);
- #endif
++#endif
 +        if (tw != w || th != h) {
 +            SDL_DestroyTexture(presentation.menu_texture);
 +            presentation.menu_texture = nullptr;
@@ -17016,7 +17023,8 @@ index 7ff4316..392177a 100644
 +                                ? options.pip_main_screen
 +                                : NdsPipMainScreen::Top;
 +    presentation.pip_size_pct = std::clamp<uint8_t>(options.dos.pip_size_pct, 16u, 50u);
-+#if defined(NDS_HAVE_SDL3)
+ #if defined(NDS_HAVE_SDL3)
+-    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 +    const DosVsyncMode eff_vsync =
 +        (options.dos.vsync_mode != DosVsyncMode::Off)
 +            ? options.dos.vsync_mode
@@ -17070,7 +17078,8 @@ index 7ff4316..392177a 100644
 +                    presentation.canvas_height * win_scale,
 +                    disp_changed, apply_size);
 +            }
-+#else
+ #else
+-    return SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest) == 0;
 +            if (fs_changed) {
 +                set_window_fullscreen(presentation.windows[0], options.fullscreen);
 +            }
@@ -17079,7 +17088,7 @@ index 7ff4316..392177a 100644
 +                                  presentation.canvas_width * win_scale,
 +                                  presentation.canvas_height * win_scale);
 +            }
-+#endif
+ #endif
 +        }
 +    } else if (presentation.separate && !presentation.gl_top) {
 +        for (int s = 0; s < 2; ++s) {
@@ -17486,7 +17495,7 @@ index 7ff4316..392177a 100644
      SDL_BlendMode blend{};
      uint8_t alpha = 255;
      if (opacity != 255) {
-@@ -1998,7 +3241,15 @@ void render_screen(FrontendPresentation& presentation, int screen,
+@@ -1998,7 +3241,33 @@ void render_screen(FrontendPresentation& presentation, int screen,
          SDL_SetTextureBlendMode(source, SDL_BLENDMODE_BLEND);
          SDL_SetTextureAlphaMod(source, opacity);
      }
@@ -17495,15 +17504,33 @@ index 7ff4316..392177a 100644
 +    SDL_Rect src_rect{};
 +    const SDL_Rect* src_ptr = nullptr;
 +    if (src_crop && src_crop->w > 0 && src_crop->h > 0) {
++#if defined(NDS_HAVE_SDL3)
++        float src_tex_w = static_cast<float>(256 * tex_scale);
++        float src_tex_h = static_cast<float>(192 * tex_scale);
++        SDL_GetTextureSize(source, &src_tex_w, &src_tex_h);
++        const NdsFloatRect scaled = nds_normalized_crop_to_tex_rect(
++            src_tex_w, src_tex_h,
++            static_cast<float>(src_crop->x) / 256.0f,
++            static_cast<float>(src_crop->y) / 192.0f,
++            static_cast<float>(src_crop->w) / 256.0f,
++            static_cast<float>(src_crop->h) / 192.0f);
++        src_rect = {
++            static_cast<int>(std::lround(scaled.x)),
++            static_cast<int>(std::lround(scaled.y)),
++            std::max(1, static_cast<int>(std::lround(scaled.w))),
++            std::max(1, static_cast<int>(std::lround(scaled.h))),
++        };
++#else
 +        src_rect = {src_crop->x * tex_scale, src_crop->y * tex_scale,
 +                    src_crop->w * tex_scale, src_crop->h * tex_scale};
++#endif
 +        src_ptr = &src_rect;
 +    }
 +    render_texture(renderer, source, &destination, src_ptr);
      if (opacity != 255) {
          SDL_SetTextureAlphaMod(source, alpha);
          SDL_SetTextureBlendMode(source, blend);
-@@ -2067,7 +3318,9 @@ struct OwnedPresentationFrame {
+@@ -2067,7 +3336,9 @@ struct OwnedPresentationFrame {
          if (((options.adaptive_screens & NDS_ADAPTIVE_TOP) || native_hd) && !direct)
              top=nds_gpu2d_adaptive_framebuffer(0,&widths[0]);
          else if (direct) widths[0]=nds_gpu3d_output_width();
@@ -17514,7 +17541,7 @@ index 7ff4316..392177a 100644
              bottom=nds_gpu2d_adaptive_framebuffer(1,&widths[1]);
          adaptive_ticks=SDL_GetPerformanceCounter()-start;
          pixels[0].assign(top,top+(direct ? 256u : widths[0])*192u);
-@@ -2107,6 +3360,7 @@ struct OwnedPresentationFrame {
+@@ -2107,6 +3378,7 @@ struct OwnedPresentationFrame {
  #endif
  
  PresentationTicks present_screens(FrontendPresentation& presentation,
@@ -17522,7 +17549,7 @@ index 7ff4316..392177a 100644
                                    const uint32_t* top_pixels,
                                    int top_width,
                                    const uint32_t* bottom_pixels,
-@@ -2115,10 +3369,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2115,10 +3387,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
                                    bool virtual_stylus_visible,
                                    float virtual_stylus_x,
                                    float virtual_stylus_y,
@@ -17537,7 +17564,7 @@ index 7ff4316..392177a 100644
                                    ) {
      PresentationTicks ticks{};
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
-@@ -2127,8 +3384,8 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2127,8 +3402,8 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
      if(presentation.pip && presentation.gl_top && !survivors) {
          // Before the first GPU publication, and immediately after a paused
          // state load, the canonical saved CPU images are the current frame.
@@ -17548,7 +17575,7 @@ index 7ff4316..392177a 100644
          std::vector<uint32_t> pixels(size_t(p.width)*p.height,0xFF000000u);
          const uint32_t* sources[2]{top_pixels,bottom_pixels};const int widths[2]{top_width,bottom_width};
          for(unsigned layer=0;layer<2;++layer) {
-@@ -2150,8 +3407,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2150,8 +3425,13 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
          return ticks;
      }
      if(presentation.pip && presentation.gl_top && survivors) {
@@ -17564,7 +17591,7 @@ index 7ff4316..392177a 100644
          std::vector<uint32_t> black[2],white[2];
          const bool menu=runtime_ui&&(recomp_runtime_ui_is_open(runtime_ui)||recomp_runtime_ui_toast_visible(runtime_ui));
          for(unsigned screen=0;screen<2;++screen) {
-@@ -2306,37 +3568,284 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2306,37 +3586,284 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
  #endif
          return ticks;
      }
@@ -17872,7 +17899,7 @@ index 7ff4316..392177a 100644
          start = SDL_GetPerformanceCounter();
          SDL_RenderPresent(renderer);
          ticks.swap += SDL_GetPerformanceCounter() - start;
-@@ -2348,15 +3857,47 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2348,15 +3875,47 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
              0, 0, presentation.screen_widths[screen], kScreenHeight};
          SDL_Renderer* renderer = presentation.renderers[screen];
          start = SDL_GetPerformanceCounter();
@@ -17922,7 +17949,7 @@ index 7ff4316..392177a 100644
          start = SDL_GetPerformanceCounter();
          SDL_RenderPresent(renderer);
          ticks.swap += SDL_GetPerformanceCounter() - start;
-@@ -2369,6 +3910,32 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
+@@ -2369,6 +3928,32 @@ PresentationTicks present_screens(FrontendPresentation& presentation,
  int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      g_frontend_thread = std::this_thread::get_id();
      NdsFrontendOptions options = initial_options;
@@ -17955,7 +17982,7 @@ index 7ff4316..392177a 100644
      SDL_SetMainReady();
      // SDL_INIT_TIMER matters on Windows: it raises the OS timer resolution
      // to 1 ms (SDL_HINT_TIMER_RESOLUTION default). Without it SDL_Delay(1)
-@@ -2395,30 +3962,56 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2395,30 +3980,56 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          SDL_Quit();
          return 1;
      }
@@ -18030,7 +18057,7 @@ index 7ff4316..392177a 100644
      const uint16_t output_width = static_cast<uint16_t>(std::max(
          presentation.screen_widths[0],
          presentation.screen_widths[1]));
-@@ -2447,12 +4040,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2447,12 +4058,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          SDL_Quit();
          return 1;
      }
@@ -18048,7 +18075,7 @@ index 7ff4316..392177a 100644
      }
      // The adaptive compositor only pays for the extra per-pixel stores when
      // something can consume them.
-@@ -2461,6 +4054,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2461,6 +4072,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      nds_texture_upscale_set_factor(options.texture_upscale);
  
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
@@ -18068,7 +18095,7 @@ index 7ff4316..392177a 100644
      // Activate only after every fallible visible-frontend allocation. From
      // here onward teardown always destroys the compute renderer while this
      // context is current.
-@@ -2508,6 +4114,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2508,6 +4132,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          std::strcmp(window_direct, "1") == 0 : qualified_hd_windows;
      nds_gpu2d_set_direct_windows(window_requested &&
          (qualified_hd_windows || options.internal_resolution == 1u));
@@ -18076,7 +18103,7 @@ index 7ff4316..392177a 100644
  #else
      if (nds_gpu3d_renderer_policy() == NdsGpu3dRendererPolicy::Auto) {
          std::fprintf(stderr,
-@@ -2541,10 +4148,11 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2541,10 +4166,11 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              "[sdl] frame interpolation: diagnostic min-refresh override "
              "%d Hz\n", interpolation_min_refresh_hz);
      }
@@ -18091,7 +18118,7 @@ index 7ff4316..392177a 100644
      if (interpolation_requested) {
          if (presentation.gl_top) {
              std::fprintf(stderr,
-@@ -2553,10 +4161,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2553,10 +4179,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  "needs an offscreen output texture before a blended frame "
                  "can be inserted\n");
          } else {
@@ -18102,7 +18129,7 @@ index 7ff4316..392177a 100644
                  std::fprintf(stderr,
                      "[sdl] frame interpolation: display refresh unavailable "
                      "(%s)\n", SDL_GetError());
-@@ -2601,9 +4206,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2601,9 +4224,19 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      std::fputs("[sdl] keyboard:", stderr);
      for (size_t row = 0; row < options.keyboard_bindings.size(); ++row)
          std::fprintf(stderr, " %s=%s", kNdsButtonNames[row],
@@ -18124,7 +18151,7 @@ index 7ff4316..392177a 100644
      if (options.relative_mouse_touch) {
          std::fprintf(stderr,
              "[sdl] relative mouse: click game screen to capture; "
-@@ -2686,8 +4301,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2686,8 +4319,12 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          ? sdl_controller_id(controller)
          : -1;
      uint16_t keyboard_pressed = 0;
@@ -18137,7 +18164,7 @@ index 7ff4316..392177a 100644
      uint16_t mph_prime_pressed = 0;
      // Left analog stick mapped to the D-pad (movement in MPH, menus
      // everywhere), kept separate from button-event state so a wobbling
-@@ -2697,29 +4316,167 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2697,29 +4334,167 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          nds_set_key_mask(static_cast<uint16_t>(
              0x0FFFu &
              ~(keyboard_pressed | controller_pressed | mouse_pressed |
@@ -18321,7 +18348,7 @@ index 7ff4316..392177a 100644
      runtime_menu_config.callbacks.context = &runtime_menu_state;
      runtime_menu_config.callbacks.get_value = runtime_menu_get_value;
      runtime_menu_config.callbacks.set_value = runtime_menu_set_value;
-@@ -2731,6 +4488,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2731,6 +4506,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      runtime_menu_config.back_label = "B / Backspace";
      RecompRuntimeUi* runtime_ui =
          recomp_runtime_ui_create(&runtime_menu_config);
@@ -18329,7 +18356,7 @@ index 7ff4316..392177a 100644
      if (!runtime_ui) {
          std::fprintf(stderr, "[sdl] runtime menu unavailable\n");
      }
-@@ -2991,8 +4749,10 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -2991,8 +4767,10 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              nds_set_touch(0, 0, false);
              std::fprintf(stderr, "[sdl] relative mouse released\n");
          }
@@ -18341,7 +18368,7 @@ index 7ff4316..392177a 100644
              publish_keys();
          }
          clear_mph_prime_controls();
-@@ -3037,13 +4797,77 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3037,13 +4815,77 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          std::getenv("NDS_FRONTEND_SELFTEST_RELATIVE_MOUSE") != nullptr;
      const uint64_t relative_mouse_selftest_start_vblank =
          environment_u64("NDS_FRONTEND_SELFTEST_RELATIVE_MOUSE_VBLANK");
@@ -18420,7 +18447,7 @@ index 7ff4316..392177a 100644
      bool presentation_window_focused[2] = {
          (SDL_GetWindowFlags(presentation.windows[0]) &
           SDL_WINDOW_INPUT_FOCUS) != 0,
-@@ -3059,14 +4883,72 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3059,14 +4901,72 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          if (options.tab_turbo) turbo_pressed = false;
      };
      auto runtime_menu_open = [&]() {
@@ -18493,7 +18520,7 @@ index 7ff4316..392177a 100644
          mph_prime_pressed = 0;
          mph_prime_pad_engaged = false;
          mph_pad_trigger_left_held = false;
-@@ -3079,15 +4961,58 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3079,15 +4979,58 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          nds_set_touch(0, 0, false);
          publish_keys();
      };
@@ -18552,7 +18579,7 @@ index 7ff4316..392177a 100644
      uint32_t audio_min_queue = std::numeric_limits<uint32_t>::max();
      uint32_t audio_max_queue = 0;
      uint64_t host_key_presses = 0;
-@@ -3183,6 +5108,35 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3183,6 +5126,35 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          NdsSavestateSlotResult completed{};
          if (nds_savestate_slot_poll_save(&completed)) show_savestate_result(completed);
      };
@@ -18588,7 +18615,7 @@ index 7ff4316..392177a 100644
  
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
      // Captured producer data must outlive the handoff's exception-path drain.
-@@ -3216,6 +5170,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3216,6 +5188,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      }
  #endif
      g_frontend_paused = options.start_paused;
@@ -18614,7 +18641,7 @@ index 7ff4316..392177a 100644
      bool audio_review_paused = false;
      while (running) {
          finish_pending_save(false);
-@@ -3237,7 +5210,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3237,7 +5228,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // client is connected). See debug_server.h.
          publish_input_debug();
          debug_pump();
@@ -18625,7 +18652,7 @@ index 7ff4316..392177a 100644
              // Every previous producer was joined before this safe point.
              // Drop wall-clock audio backlog, then resume through the ordinary
              // short prebuffer rather than playing catch-up after a long pause.
-@@ -3247,7 +5222,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3247,7 +5240,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
              audio_pace_floor = kAudioQueueFrames;
@@ -18635,7 +18662,7 @@ index 7ff4316..392177a 100644
              fps_frames = 0;
              fps_start = SDL_GetPerformanceCounter();
              g_pacing_previous_counter = 0;
-@@ -3259,6 +5235,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3259,6 +5253,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // short steady-state prebuffer to restart from restored guest time.
              pause_audio(audio, true);
              clear_audio_queue(audio, audio_queue);
@@ -18643,7 +18670,7 @@ index 7ff4316..392177a 100644
              audio_queue.started.store(false, std::memory_order_relaxed);
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
-@@ -3461,6 +5438,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3461,6 +5456,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  compute_failed=true;running=false;break;
              }
  #endif
@@ -18651,7 +18678,7 @@ index 7ff4316..392177a 100644
              convert_mouse_event_to_logical_coordinates(event, presentation);
              if (event.type == SDL_QUIT) {
                  release_relative_mouse();
-@@ -3491,6 +5469,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3491,6 +5487,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      presentation_window_focused[index] = true;
                  focus_release_pending = false;
              }
@@ -18725,7 +18752,7 @@ index 7ff4316..392177a 100644
              // NDS_DEBUG_KEYEV=1: trace every polled keyboard event to stderr.
              // Exists because an injected key that vanishes between
              // SDL_PushEvent (debug pump, counted) and this loop is otherwise
-@@ -3507,10 +5552,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3507,10 +5570,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                               (int)sdl_event_scancode(event),
                               (int)event.key.repeat);
              }
@@ -18764,7 +18791,7 @@ index 7ff4316..392177a 100644
                  const bool known = runtime_menu_key_input(
                      scancode, &menu_input);
                  if (known && runtime_ui &&
-@@ -3524,118 +5596,143 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3524,118 +5614,143 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      finish_runtime_menu_input(was_open);
                      continue;
                  }
@@ -19000,7 +19027,7 @@ index 7ff4316..392177a 100644
                  if (runtime_menu_controller_input(button, &menu_input) &&
                      runtime_ui &&
                      recomp_runtime_ui_handle_input(
-@@ -3685,6 +5782,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3685,6 +5800,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (event.type == SDL_MOUSEBUTTONDOWN ||
                   event.type == SDL_MOUSEBUTTONUP ||
                   event.type == SDL_MOUSEMOTION)) {
@@ -19026,7 +19053,7 @@ index 7ff4316..392177a 100644
                  continue;
              }
              const bool primary_left_down =
-@@ -3701,7 +5817,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3701,7 +5835,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (bottom_left_down && mph_prime_unified_window_focus);
              const NdsStackedRelativeMouseRoute stacked_left_route =
                  primary_left_down && !presentation.separate
@@ -19035,7 +19062,7 @@ index 7ff4316..392177a 100644
                         nds_screen_touch_position(touch_placement,presentation.screen_widths[1],event.button.x,event.button.y,nullptr,nullptr)
                          ? NdsStackedRelativeMouseRoute::Touchscreen : nds_route_stacked_relative_mouse_button(
                          options.relative_mouse_touch,
-@@ -3816,6 +5932,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3816,6 +5950,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      set_touch_from_mouse(event.button.x, event.button.y, false,
                                           touch_placement, presentation.screen_widths[1]);
              }
@@ -19057,7 +19084,7 @@ index 7ff4316..392177a 100644
              if (event.type == SDL_MOUSEMOTION && mouse_down &&
                  event.motion.windowID == presentation.window_ids[1])
                  set_touch_from_mouse(event.motion.x, event.motion.y, true,
-@@ -3878,6 +6009,418 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3878,6 +6027,418 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              }
              focus_release_pending = false;
          }
@@ -19476,7 +19503,7 @@ index 7ff4316..392177a 100644
  
          // ── Gamepad dual-stick poll (once per shown frame) ───────────────
          mph_pad_frame_x = 0;
-@@ -3889,45 +6432,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3889,45 +6450,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  controller, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
              const float ly = SDL_GameControllerGetAxis(
                  controller, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
@@ -19558,7 +19585,7 @@ index 7ff4316..392177a 100644
                  }
              } else {
                  runtime_stick_held = false;
-@@ -3935,7 +6483,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3935,7 +6501,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  auto stick_dir = [&](float value, uint16_t bit, bool positive) {
                      const float v = positive ? value : -value;
                      const bool held = (stick_pressed & bit) != 0;
@@ -19567,7 +19594,7 @@ index 7ff4316..392177a 100644
                      if (next != held) {
                          if (next) stick_pressed |= bit;
                          else stick_pressed &= static_cast<uint16_t>(~bit);
-@@ -4171,6 +6719,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4171,6 +6737,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // Button events handle digital bindings; poll signed axes here.
              // Each row has one source, so clearing an axis row cannot release
              // a different row's button. Keep host pointer/menu ownership.
@@ -19577,7 +19604,7 @@ index 7ff4316..392177a 100644
              uint16_t axis_rows = 0, axis_pressed = 0;
              for (size_t row = 0; row < options.gamepad_bindings.size(); ++row) {
                  const int binding = options.gamepad_bindings[row];
-@@ -4180,7 +6731,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4180,7 +6749,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      mph_prime_controls_available) continue;
                  const int value = SDL_GameControllerGetAxis(controller,
                      static_cast<decltype(SDL_CONTROLLER_AXIS_LEFTX)>((binding - 100) / 2));
@@ -19586,7 +19613,7 @@ index 7ff4316..392177a 100644
                      axis_pressed |= kNdsButtonMasks[row];
              }
              const uint16_t next = (controller_pressed & ~axis_rows) | axis_pressed;
-@@ -4194,7 +6745,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4194,7 +6763,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // Quit/control requests are resolved while the producer is joined.
          // Never start another guest transaction after SDL_QUIT/window close.
          if (!running) break;
@@ -19597,7 +19624,7 @@ index 7ff4316..392177a 100644
              // SDL events (including F-slot load/save) and the TCP pump remain
              // active. Re-present the joined current image so resize/expose and
              // state loads work while both guest CPUs/device clocks are frozen.
-@@ -4213,16 +6766,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4213,16 +6784,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              {
                  for (unsigned screen = 0; screen < 2; ++screen) {
                      pixels[screen] = nds_gpu2d_framebuffer(screen);
@@ -19629,7 +19656,7 @@ index 7ff4316..392177a 100644
              if (!ticks.ok) { compute_failed = true; break; }
              SDL_Delay(16);
              continue;
-@@ -4393,7 +6958,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4393,7 +6976,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              if (((options.adaptive_screens & NDS_ADAPTIVE_TOP) || native_hd) && !direct_present)
                  top_pixels=nds_gpu2d_adaptive_framebuffer(0,&top_width);
              else if (direct_present) top_width=nds_gpu3d_output_width();
@@ -19640,7 +19667,7 @@ index 7ff4316..392177a 100644
                  bottom_pixels=nds_gpu2d_adaptive_framebuffer(1,&bottom_width);
              phase_adaptive_ticks+=SDL_GetPerformanceCounter()-adaptive_start;
              observe_top_black_bands(native_top,shown_frames);
-@@ -4417,12 +6984,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4417,12 +7002,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                         blend_cache.blended[1].data(),
                         blend_cache.previous[1].size());
              const PresentationTicks synthetic_ticks = present_screens(
@@ -19661,7 +19688,7 @@ index 7ff4316..392177a 100644
              if (!synthetic_ticks.ok) {
                  compute_failed = true;
                  running = false;
-@@ -4440,18 +7013,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4440,18 +7031,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // extra present.
              SDL_PumpEvents();
          }
@@ -19696,7 +19723,7 @@ index 7ff4316..392177a 100644
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
          if (cpu_handoff) {
              if (producer_pending) {
-@@ -4532,23 +7119,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4532,23 +7137,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // fixed step per frame from the prebuffer level down to the steady
          // 63 ms target, shedding the extra startup latency over a couple of
          // seconds without ever forcing the queue down during a slow stretch.
@@ -19783,7 +19810,7 @@ index 7ff4316..392177a 100644
          }
          const uint64_t frame_drain_ticks =
              SDL_GetPerformanceCounter() - phase2;
-@@ -4620,17 +7266,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4620,17 +7284,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          g_live_stats.now_ticks = counter;
          g_live_stats.freq = frequency;
          nds_diagnostics_maybe_write_performance_sample(g_live_stats);
@@ -19841,7 +19868,7 @@ index 7ff4316..392177a 100644
              SDL_SetWindowTitle(presentation.windows[0],
                                 top_title.c_str());
              if (presentation.separate) {
-@@ -4690,12 +7373,23 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4690,12 +7391,23 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      nds_gpu2d_set_direct_present(false);
      nds_compute_host_stop();
  #endif
@@ -19865,7 +19892,7 @@ index 7ff4316..392177a 100644
      destroy_presentation(presentation);
      SDL_Quit();
      std::fprintf(stderr, "[sdl] closed after %llu presented frames\n",
-@@ -5053,3 +7747,38 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
+@@ -5053,3 +7765,38 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
      if (after - from > kFrameDigestRing) return 0;
      return copied;
  }
@@ -21371,7 +21398,7 @@ index 23d1d5f..3a9d57a 100644
              const int64_t z = w > 0 ? (int64_t(v.Position[2]) * 0x4000) / w + 0x3FFF : 0;
              const int64_t positive_w = std::max<int64_t>(0, w);
 diff --git a/runner/src/screen_layout.h b/runner/src/screen_layout.h
-index e411b57..9c05395 100644
+index e411b57..496e0ad 100644
 --- a/runner/src/screen_layout.h
 +++ b/runner/src/screen_layout.h
 @@ -2,7 +2,17 @@
@@ -21495,7 +21522,7 @@ index e411b57..9c05395 100644
      } else {
          p.width = std::max(top_width, bottom_width);
          p.height = layout == NdsScreenLayout::Separate ? 192 : 384;
-@@ -68,6 +138,25 @@ inline bool nds_screen_rect_contains(const NdsScreenRect& r, float x, float y) {
+@@ -68,6 +138,39 @@ inline bool nds_screen_rect_contains(const NdsScreenRect& r, float x, float y) {
      return x >= r.x && y >= r.y && x < r.x+r.w && y < r.y+r.h;
  }
  
@@ -21507,15 +21534,29 @@ index e411b57..9c05395 100644
 +};
 +
 +// Calcula a janela de recorte (256/zoom x 192/zoom) centrada no ponto do
-+// jogador na tela superior e limitada às bordas da tela nativa 256x192.
++// jogador na tela superior e limitada ao interior util (fora da borda 8px).
 +inline NdsSrcCropRect nds_minimap_crop_rect(int focus_x, int focus_y, int zoom) {
 +    const int z = std::clamp(zoom, 1, 4);
 +    if (z <= 1) return {0, 0, 256, 192};
++    constexpr int kBorder = 8;
 +    const int cw = 256 / z;
 +    const int ch = 192 / z;
-+    const int x = std::clamp(focus_x - cw / 2, 0, 256 - cw);
-+    const int y = std::clamp(focus_y - ch / 2, 0, 192 - ch);
++    const int x = std::clamp(focus_x - cw / 2, kBorder, 256 - kBorder - cw);
++    const int y = std::clamp(focus_y - ch / 2, kBorder, 192 - kBorder - ch);
 +    return {x, y, cw, ch};
++}
++
++struct NdsFloatRect {
++    float x = 0.0f;
++    float y = 0.0f;
++    float w = 0.0f;
++    float h = 0.0f;
++};
++
++inline NdsFloatRect nds_normalized_crop_to_tex_rect(float tex_w, float tex_h,
++                                                    float crop_x, float crop_y,
++                                                    float crop_w, float crop_h) {
++    return {crop_x * tex_w, crop_y * tex_h, crop_w * tex_w, crop_h * tex_h};
 +}
 +
  inline NdsScreenRect nds_bottom_touch_rect(const NdsScreenPlacement& p, int bottom_width) {
@@ -21535,7 +21576,7 @@ index ada4dd1..af2214c 100644
  
  struct BusRegion {
 diff --git a/runner/src/title_patches.cpp b/runner/src/title_patches.cpp
-index fa8d947..eeb16fc 100644
+index fa8d947..e719d51 100644
 --- a/runner/src/title_patches.cpp
 +++ b/runner/src/title_patches.cpp
 @@ -4,8 +4,10 @@
@@ -21830,7 +21871,7 @@ index fa8d947..eeb16fc 100644
  void patch_mph_adventure_wide() {
      // The wide words bake the adaptive width into guest constants, so they
      // are only correct when the 3D engine actually renders at that width.
-@@ -571,6 +833,108 @@ bool nds_title_patches_mph_adaptive_centered_native() {
+@@ -571,6 +833,120 @@ bool nds_title_patches_mph_adaptive_centered_native() {
      return g_mph_adaptive_centered_native;
  }
  
@@ -21906,8 +21947,20 @@ index fa8d947..eeb16fc 100644
 +            if (sy >= 192) return false;
 +            const int raw_x = static_cast<int>(a1 & 0x1FFu);
 +            const int sx = (raw_x >= 256) ? (raw_x - 512) : raw_x;
-+            *cx = std::clamp(sx + 4, 0, 255);
-+            *cy = std::clamp(sy + 4, 0, 191);
++            static constexpr int kOamW[3][4] = {
++                {8, 16, 32, 64}, {16, 32, 32, 64}, {8, 8, 16, 32}};
++            static constexpr int kOamH[3][4] = {
++                {8, 16, 32, 64}, {8, 8, 16, 32}, {16, 32, 32, 64}};
++            const unsigned shape = (a0 >> 14) & 3u;
++            const unsigned size = (a1 >> 14) & 3u;
++            int spr_w = (shape < 3u) ? kOamW[shape][size] : 8;
++            int spr_h = (shape < 3u) ? kOamH[shape][size] : 8;
++            if (affine && (a0 & 0x0200u) != 0u) {
++                spr_w *= 2;
++                spr_h *= 2;
++            }
++            *cx = std::clamp(sx + spr_w / 2, 0, 255);
++            *cy = std::clamp(sy + spr_h / 2, 0, 191);
 +            return true;
 +        };
 +        int cx = 0;
@@ -21939,7 +21992,7 @@ index fa8d947..eeb16fc 100644
  static_assert(kMphWideSiteCount ==
                sizeof(NdsTitlePatchDebugState::mph_adventure_wide_site_applied) /
                    sizeof(uint64_t));
-@@ -622,4 +986,5 @@ void nds_title_patches_start_frame() {
+@@ -622,4 +998,5 @@ void nds_title_patches_start_frame() {
      }
      if (g_sm64ds_adaptive) patch_sm64ds_clipper();
      if (g_mph_adventure_title) patch_mph_adventure_wide();
@@ -23623,10 +23676,18 @@ index 5189395..75ad922 100644
  }
  #endif
 diff --git a/runner/tests/screen_layout_test.cpp b/runner/tests/screen_layout_test.cpp
-index 9b27be2..79eeb2b 100644
+index 9b27be2..a998fb7 100644
 --- a/runner/tests/screen_layout_test.cpp
 +++ b/runner/tests/screen_layout_test.cpp
-@@ -44,4 +44,61 @@ int main() {
+@@ -2,6 +2,7 @@
+ #include "screen_layout.h"
+ #include "../../launcher/nds_screen_layout_settings.h"
+ #include <cassert>
++#include <cmath>
+ #include <cstring>
+ 
+ int main() {
+@@ -44,4 +45,69 @@ int main() {
          assert(std::strcmp(nds_launcher_pip_main_arg(index,{false}),"top")==0);
          assert(std::strcmp(nds_launcher_pip_main_arg(index),index>=6?"bottom":"top")==0);
      }
@@ -23678,18 +23739,26 @@ index 9b27be2..79eeb2b 100644
 +    assert(nds_screen_touch_position(ws_l, 256, 86 + 128, 96, &x, &y) && x == 128 && y == 96);
 +    assert(!nds_screen_touch_position(ws_l, 256, 40, 96, &x, &y));
 +
-+    // Minimap zoom crop rects (1x..4x and corner clamping)
++    // Minimap zoom crop rects (1x..4x, 8px border clamping, and normalized texture scaling)
 +    const auto c1 = nds_minimap_crop_rect(50, 80, 1);
 +    assert(c1.x == 0 && c1.y == 0 && c1.w == 256 && c1.h == 192);
 +    const auto c2 = nds_minimap_crop_rect(128, 96, 2);
 +    assert(c2.x == 64 && c2.y == 48 && c2.w == 128 && c2.h == 96);
 +    const auto c4_tl = nds_minimap_crop_rect(4, 4, 4);
-+    assert(c4_tl.x == 0 && c4_tl.y == 0 && c4_tl.w == 64 && c4_tl.h == 48);
++    assert(c4_tl.x == 8 && c4_tl.y == 8 && c4_tl.w == 64 && c4_tl.h == 48);
 +    const auto c4_br = nds_minimap_crop_rect(250, 190, 4);
-+    assert(c4_br.x == 192 && c4_br.y == 144 && c4_br.w == 64 && c4_br.h == 48);
++    assert(c4_br.x == 184 && c4_br.y == 136 && c4_br.w == 64 && c4_br.h == 48);
++    const auto c3 = nds_minimap_crop_rect(69, 99, 3);
++    assert(c3.x == 27 && c3.y == 67 && c3.w == 85 && c3.h == 64);
++    const auto scaled_c3 = nds_normalized_crop_to_tex_rect(
++        1024.0f, 768.0f, 27.0f / 256.0f, 67.0f / 192.0f, 85.0f / 256.0f, 64.0f / 192.0f);
++    assert(std::fabs(scaled_c3.x - 108.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.y - 268.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.w - 340.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.h - 256.0f) < 0.01f);
  }
 diff --git a/runner/tests/title_patches_test.cpp b/runner/tests/title_patches_test.cpp
-index bf18ccb..c88a45f 100644
+index bf18ccb..407c08b 100644
 --- a/runner/tests/title_patches_test.cpp
 +++ b/runner/tests/title_patches_test.cpp
 @@ -66,11 +66,21 @@ bool unchanged(uint32_t addr) {
@@ -23731,7 +23800,7 @@ index bf18ccb..c88a45f 100644
  bool test_mkds_object_clipping() {
      constexpr uint32_t camera = 0x02300000u;
      constexpr uint32_t planes = 0x0217B550u;
-@@ -619,5 +635,97 @@ int main() {
+@@ -619,5 +635,103 @@ int main() {
          }
      }
  
@@ -23773,15 +23842,21 @@ index bf18ccb..c88a45f 100644
 +    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
 +        !require(fx == 53 && fy == 87))
 +        return 53;
++    // Real Dawn of Sorrow B_OAM[40]: affine + double-size 16x16 (= 32x32 bbox -> +16 center)
++    set_b_oam(40, 0x0753u, 0x4035u, 0x0002u);
++    fx = 0; fy = 0;
++    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
++        !require(fx == 69 && fy == 99))
++        return 54;
 +    // Blink-off frame retains last valid focus
 +    set_b_oam(40, 0x0200u | 83u, 49u, 0x002u);
 +    fx = 0; fy = 0;
 +    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
-+        !require(fx == 53 && fy == 87))
-+        return 54;
++        !require(fx == 69 && fy == 99))
++        return 55;
 +    // Status mode disables minimap focus
 +    write8(0x020C5991u, 2u);
-+    if (!require(!nds_title_patches_dos_minimap_focus(&fx, &fy))) return 55;
++    if (!require(!nds_title_patches_dos_minimap_focus(&fx, &fy))) return 56;
 +
 +    // ARM9 + ov000 widescreen preflight and camera-locked 1-screen room fallback
 +    static constexpr std::pair<uint32_t, uint32_t> kArm9Native[] = {
