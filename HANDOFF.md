@@ -8,7 +8,12 @@
 
 ## English
 
-### Current Technical State (`v1.3.0` Release — Modular Stackable Patch Composition & Homepage Refresh)
+### Current Technical State (Post-`v1.3.0` — Widescreen Stabilization & Minimap UX: Issues `#62`, `#64`, `#68`, `#69`, `#72`)
+- **Latest Feature (P0 Widescreen Fixes + P1 Menu Auto-Hide & Zoomed Minimap):**
+  - **True 2D Widescreen `342×192` (`#64`, `#69`, `#72`):** Implemented `nds_gpu2d_set_adaptive_dos_mode` in `gpu2d.{h,cpp}` + `title_patches.cpp` (top-left HUD `OAM[0..29]` anchored/centered, dialogue/UI `OAM[30..63]` contiguous centered without the 86px split, world combat/damage `OAM[64..127]` placed natively in `0..341` camera space with `>=384` wrap handling, and `BG1`/`BG3` kept contiguous), `342×192` aspect-ratio lock (`Letterbox` on wide frames + auto-switch on toggle), camera-locked 1-screen arena fallback (`0x020F7094` vs `0x020F7098`), and `ov000` culling patches (`0x021A7C9C`, `0x021A94A0`, `0x021AA604` with independent preflight/restore).
+  - **Menu Auto-Hide Top Screen (`#62`):** Persisted `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), suppressing the PiP/Minimap inset during pause/equip menus without touching settings or touchscreen geometry.
+  - **Zoomed Follow-Player Minimap (`#68`):** Persisted `dos_minimap_zoom` (`1..4`, `display.minimap_zoom`), `nds_minimap_crop_rect()`, `nds_title_patches_dos_minimap_focus()` (`0x020C5991 == 3` & Engine B `B_OAM[40]` white dot with blink cache), and GPU/CPU source crop support in `DosGpuShaderState::render_multipass()` + `render_screen()`.
+- **Previous Release (`v1.3.0` Release — Modular Stackable Patch Composition & Homepage Refresh):**
 - **Latest Feature (Fatia 2 — Modular Stackable Add-Ons & README Refresh):**
   - Split `mods/registry.json` into stackable `"addons"` (**Tradução PT-BR v1.1**, **Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**) and exclusive `"campaigns"`.
   - Implemented 3-way byte-diff overlay merger in memory against clean USA `base_rom` + NDS header CRC-16/MODBUS recomputation (`0x15E..0x15F`) in `dos_mod_registry.cpp`, checkboxes in `F1 -> Mods & Campaigns`, `dos_active_addons` INI persistence, isolated saves per stack (`modular-stack`), and full parity in `tools/mod_resolver.py` + C++/Python tests.
@@ -61,7 +66,7 @@
 
 ### Verification Commands
 ```powershell
-ctest --test-dir generated/build-runner -R "^(dos_enhancements_test|frontend_config_test|screen_layout_test)$" --output-on-failure
+ctest --test-dir generated/build-runner -R "cpu_render_handoff_test|frontend_config_test|dos_enhancements_test|screen_layout_test|title_patches_test|frontend_bindings_test|video_savestate_test|native_3d_raster_test|gpu2d_window_test" --output-on-failure
 python -m unittest discover -s tests -v
 python tools/package_recomplauncher.py --validate-only
 python tools/prepare_media_assets.py --check-only
@@ -78,7 +83,12 @@ python tools/prepare_media_assets.py --check-only
 
 ## Português (BR)
 
-### Estado Técnico Atual (`v1.3.0` Release — Composição Modular Empilhável de Patches & Refresh da Homepage)
+### Estado Técnico Atual (Pós-`v1.3.0` — Estabilização Widescreen & UX do Minimapa: Issues `#62`, `#64`, `#68`, `#69`, `#72`)
+- **Última fatia (Correções P0 Widescreen + Auto-Ocultar Menus & Minimapa com Zoom P1):**
+  - **Widescreen 2D Nativo `342×192` (`#64`, `#69`, `#72`):** `nds_gpu2d_set_adaptive_dos_mode` em `gpu2d.{h,cpp}` + `title_patches.cpp` (HUD `OAM[0..29]` ancorado/centralizado, diálogos/UI `OAM[30..63]` contíguos sem rasgo de `+86`, combate/dano `OAM[64..127]` no espaço `0..341` com tratamento `>=384`, e `BG1`/`BG3` contíguos), trava de proporção para `342×192`, fallback para arenas travadas em 1 tela (`0x020F7094` vs `0x020F7098`) e patches de culling em `ov000` (`0x021A7C9C`, `0x021A94A0`, `0x021AA604` com preflight independente).
+  - **Auto-Ocultar Tela Superior nos Menus (`#62`):** Chave `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), escondendo apenas o inset superior durante menus sem alterar configurações ou área de toque.
+  - **Minimapa com Zoom Seguindo o Jogador (`#68`):** Chave `dos_minimap_zoom` (`1..4`, `display.minimap_zoom`), `nds_minimap_crop_rect()`, `nds_title_patches_dos_minimap_focus()` (`0x020C5991 == 3` & `B_OAM[40]` com cache anti-pisca) e suporte a crop na GPU e CPU em `DosGpuShaderState::render_multipass()` + `render_screen()`.
+- **Release anterior (`v1.3.0` Release — Composição Modular Empilhável de Patches & Refresh da Homepage):**
 - **Última fatia (Fatia 2 — Add-Ons Modulares Combináveis & Refresh do README):**
   - `mods/registry.json` separado em `"addons"` empilháveis (**Tradução PT-BR v1.1**, **Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**) e `"campaigns"` exclusivas.
   - Implementado merger 3-way byte-diff em memória sobre a `base_rom` USA limpa + recálculo do CRC-16/MODBUS do cabeçalho NDS (`0x15E..0x15F`) em `dos_mod_registry.cpp`, checkboxes em `F1 -> Mods & Campanhas`, persistência `dos_active_addons` em INI, saves isolados por combinação (`modular-stack`) e paridade completa em `tools/mod_resolver.py` + testes C++/Python.
