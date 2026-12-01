@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "baseline_commit": "98cc5b1f4cffb44850701c01e2e4942394b878fb",
-  "baseline_release": "v1.3.0",
+  "baseline_commit": "8e212b8eecd390edfaf6c954c7758106bf1346fd",
+  "baseline_release": "v1.3.1",
   "method": "Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.",
   "groups": [
     {
@@ -184,18 +184,42 @@
           "name": "True 2D widescreen 342x192",
           "status": "beta",
           "source": "README.md",
-          "issue": null,
+          "issue": 72,
           "acceptance": "Demonstrate True 2D widescreen 342x192 with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "runtime_evidence": [
+            "PR #77 (commit 05a9071): CTest gpu2d_window_test + title_patches_test + live RPC/DX12 verification on USA & PT-BR v1.1 Lost Village bridge, combat damage OAM, dialogues, and locked-camera fallback"
+          ]
         },
         {
           "id": "DISPLAY-005",
           "name": "Complete widescreen campaign audit",
           "status": "planned",
           "source": "README.md",
-          "issue": null,
+          "issue": 72,
           "acceptance": "Demonstrate Complete widescreen campaign audit with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
+        },
+        {
+          "id": "DISPLAY-006",
+          "name": "Auto-hide top screen in menus",
+          "status": "documented_verified",
+          "source": "CHANGELOG.md",
+          "issue": 62,
+          "acceptance": "Hide PiP/Minimap top-screen inset when in-game pause/equip menu is open (g_state[0x08] == 0x0A) without altering saved layout or touch geometry.",
+          "runtime_evidence": [
+            "PR #77 (commit 05a9071): CTest title_patches_test + live DX12 capture frame-85 verifying top inset hidden when g_state[0x08] == 0x0A"
+          ]
+        },
+        {
+          "id": "DISPLAY-007",
+          "name": "Zoomed follow-player minimap (1x-4x)",
+          "status": "documented_verified",
+          "source": "CHANGELOG.md",
+          "issue": 68,
+          "acceptance": "Crop Castle Map inside 8px border around Soma's B_OAM[40] dot across 1x-4x zoom (GPU & CPU paths, including sample_scale > 1) and revert to full view on Status screen.",
+          "runtime_evidence": [
+            "PR #77 (commit 05a9071): CTest screen_layout_test + title_patches_test + live DX12 captures frame-40/150 with dos_antialiasing=8 verifying 3x zoom on Castle Map and full Status screen"
+          ]
         }
       ]
     },
@@ -889,7 +913,7 @@
           "name": "European multi-language support",
           "status": "planned",
           "source": "README.md",
-          "issue": null,
+          "issue": 40,
           "acceptance": "Demonstrate European multi-language support with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
         }
@@ -979,7 +1003,7 @@
           "name": "Native Linux runtime validation",
           "status": "unverified",
           "source": "docs/MULTIPLATFORM.md",
-          "issue": null,
+          "issue": 63,
           "acceptance": "Demonstrate Native Linux runtime validation with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
         },
@@ -988,7 +1012,7 @@
           "name": "Steam Deck validation",
           "status": "unverified",
           "source": "docs/MULTIPLATFORM.md",
-          "issue": null,
+          "issue": 63,
           "acceptance": "Demonstrate Steam Deck validation with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
         }
@@ -1047,7 +1071,9 @@
           "source": "README.md",
           "issue": null,
           "acceptance": "Demonstrate Manifest and dump verification with a reproducible test or review appropriate to the subsystem.",
-          "runtime_evidence": []
+          "runtime_evidence": [
+            "v1.3.1 (commit 8e212b8): package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + rbs_artifact.py SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b"
+          ]
         },
         {
           "id": "LAUNCH-002",

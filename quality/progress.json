@@ -1,9 +1,9 @@
 {
-  "baseline": "98cc5b1f4cffb44850701c01e2e4942394b878fb",
+  "baseline": "8e212b8eecd390edfaf6c954c7758106bf1346fd",
   "overall": {
-    "total": 123,
+    "total": 125,
     "counts": [
-      57,
+      59,
       13,
       2,
       3,
@@ -14,8 +14,8 @@
       0
     ],
     "implemented": 59,
-    "documented": 46,
-    "evidenced": 0
+    "documented": 47,
+    "evidenced": 3
   },
   "subsystems": [
     {
@@ -78,9 +78,9 @@
     {
       "id": "DISPLAY",
       "name": "Display & Widescreen",
-      "total": 5,
+      "total": 7,
       "counts": [
-        3,
+        5,
         0,
         1,
         0,
@@ -90,9 +90,9 @@
         0,
         0
       ],
-      "implemented": 80,
-      "documented": 60,
-      "evidenced": 0
+      "implemented": 86,
+      "documented": 71,
+      "evidenced": 43
     },
     {
       "id": "AUDIO",
@@ -339,7 +339,7 @@
       ],
       "implemented": 100,
       "documented": 100,
-      "evidenced": 0
+      "evidenced": 33
     },
     {
       "id": "BUILD",
