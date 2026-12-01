@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 (2026-12-01)
+
+### Fixed & Added (PR #77 — Issues #62, #64, #68, #69, #72)
+- **True 2D Widescreen `342×192` Stabilization (`#64`, `#69`, `#72`):**
+  - Implemented `nds_gpu2d_set_adaptive_dos_mode` (`gpu2d.{h,cpp}` + `title_patches.cpp`) to classify Engine A sprites cleanly: anchored/centered top-left HUD (`OAM[0..29]`), contiguous centered dialogue/soul panels (`OAM[30..63]`, removing the `+86 px` mid-screen split), world-space combat/damage/drop sprites (`OAM[64..127]`) placed natively in `0..341` camera space with signed 9-bit `>= 384` wrap handling, and contiguous `BG1`/`BG3`.
+  - Protected `342×192` aspect ratio against distortion/overscan in `frontend.cpp` (`set_render_logical_size`, `compute_effective_placement`) and automatically switched incompatible aspect modes to `Letterbox` when enabling True 2D Widescreen (`dos_imgui_menu.cpp`), verified on both clean USA and PT-BR v1.1 (`--ptbr-patch`).
+  - Added dynamic `ensure_sample_target` resizing in `frontend.cpp` for `256 <-> 342` runtime transitions when `dos_antialiasing > 0` or `supersampling > 1`.
+  - Added camera-locked 1-screen room/boss arena detection (`0x020F7094` vs `0x020F7098`, cleanly restoring `wrap_x = 0`), independent-preflight `ov000` culling patches (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`), and Lost Village bridge water fill + cyan surface wave expansion (`0x021BECA8`, `0x021BEDAC`, plus `>= 4 px` untextured quad threshold in `GPU3D.cpp` and `native_3d_raster.cpp`).
+- **Auto-Hide Top Screen in Menus (`#62`):** added persisted `dos_auto_hide_top_in_menus` (`F1 -> Screen & Layout` & `recomplauncher.json`) using `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0A`) to hide the PiP/Minimap top-screen inset while Pause/Equip menus are open without changing layout settings or touch geometry.
+- **Bloodstained-Style Zoomed Follow-Player Minimap (`#68`):** added persisted `dos_minimap_zoom` (`1x..4x`), cropping inside the 8 px Castle Map border around Soma's `B_OAM[40]` blinking dot (`0x020C5991 == 3`, `+16` double-size affine 16x16 center, 8-bit vertical negative wrap, blink-off decoy guard), scaled dynamically via `SDL_GetTextureSize` (`dos_antialiasing > 0`), reverting to the full uncropped view on Status (`SELECT`), and enabling `3x` zoom automatically when selecting `MinimapHud` or clicking **1-Click 16:9 Metroidvania HUD**.
+
+### Changed & Tooling (PRs #74, #75, #76)
+- **CI & Dependencies:** updated GitHub Actions dependencies (`codeql-action`, `anchore/sbom-action`, `zizmor-action`, `actions/upload-artifact v7.0.2`, `googleapis/release-please-action v5.0.0`).
+
 ## 1.3.0 (2026-11-26)
 
 ### Added

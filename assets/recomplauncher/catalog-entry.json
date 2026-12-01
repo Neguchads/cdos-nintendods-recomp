@@ -4,7 +4,7 @@
   "game": "Castlevania: Dawn of Sorrow",
   "origin": "ds",
   "repo": "Neguchads/cdos-nintendods-recomp",
-  "blurb": "Play Castlevania: Dawn of Sorrow natively on PC with 60 FPS gameplay, HD-2D graphics, widescreen layouts, modular mods, custom music and modern controls. Your own original USA Nintendo DS ROM is required.",
+  "blurb": "Play Castlevania: Dawn of Sorrow natively on PC with 60 FPS gameplay, HD-2D graphics, widescreen layouts, a zoomed follow-player minimap, auto-hide menus, modular mods, custom music and modern controls. Your own original USA Nintendo DS ROM is required.",
   "author": "Neguchads",
   "icon": "https://raw.githubusercontent.com/Neguchads/cdos-nintendods-recomp/main/assets/recomplauncher/icon.png",
   "cover": "https://raw.githubusercontent.com/Neguchads/cdos-nintendods-recomp/main/assets/recomplauncher/cover.jpg",

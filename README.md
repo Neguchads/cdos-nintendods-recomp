@@ -36,7 +36,7 @@ An independent, unofficial native PC port of **Castlevania: Dawn of Sorrow** (Ni
 | --- | --- |
 | Native execution | Static AOT ARM9/ARM7 recompilation; documented Windows performance around 60 FPS |
 | Graphics | Direct3D 12 and Vulkan, HD-2D shaders, GPU upscalers, anti-dither and bloom |
-| Screen layouts | Widescreen Theatre, 16:9 Smart Crop, ultrawide and minimap HUD; true 2D widescreen is beta |
+| Screen layouts | Widescreen Theatre, 16:9 Smart Crop, ultrawide and zoomed follow-player minimap HUD (`1x–4x`) with menu auto-hide; true 2D widescreen (`342×192`, USA & PT-BR) is beta |
 | Controls | Keyboard, mouse, gamepad remapping and touch input; in-game F1 settings |
 | Mods | Stackable local IPS, XDelta and DOS patches, isolated saves and manual-import community mod slots |
 | Audio | Exact 60 Hz pitch-preserving sync, WAV/MP3/OGG music replacement, BGM mapper and global jukebox |
