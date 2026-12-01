@@ -49,9 +49,9 @@ cmake -S "${FRAMEWORK_DIR}/runner" -B "${BUILD_DIR}" -G Ninja \
   -DNDS_TITLE_BANK_DIRS="${BANKS_DIR};${PROMOTED_DIR}" \
   -DNDS_TITLE_ROM_SHA1S="47530ff87e608f88105a314fdf36dc385f8dec94;47530ff87e608f88105a314fdf36dc385f8dec94"
 
-cmake --build "${BUILD_DIR}" --target nds_runner dos_enhancements_test dos_cheats_test frontend_config_test screen_layout_test --parallel "${JOBS}"
+cmake --build "${BUILD_DIR}" --target nds_runner dos_enhancements_test dos_cheats_test dos_nds_rom_audit_test frontend_config_test screen_layout_test --parallel "${JOBS}"
 
-ctest --test-dir "${BUILD_DIR}" -R "screen_layout_test|frontend_config_test|dos_enhancements_test|dos_cheats_test" --output-on-failure
+ctest --test-dir "${BUILD_DIR}" -R "screen_layout_test|frontend_config_test|dos_enhancements_test|dos_cheats_test|dos_nds_rom_audit_test" --output-on-failure
 
 mkdir -p "${RUNTIME_DIR}" "${ROOT}/run/bios" "${ROOT}/run/savestates" "${ROOT}/saves"
 cp "${BUILD_DIR}/nds_runner" "${RUNTIME_DIR}/nds_runner"

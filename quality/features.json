@@ -715,6 +715,18 @@
           "issue": null,
           "acceptance": "Demonstrate Full campaign compatibility for every mod with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": []
+        },
+        {
+          "id": "MODS-008",
+          "name": "Structural NDS header, overlay, and FAT/FNT conflict diagnostics",
+          "status": "documented_verified",
+          "source": "docs/MOD_COMPATIBILITY_AUDIT.md",
+          "issue": 67,
+          "acceptance": "Parse NDS headers, FAT/FNT and ARM9/ARM7 overlay tables, classify overlapping patches and dual overlay edits before boot, and expose CLI + F1 UI diagnostic indicators.",
+          "runtime_evidence": [
+            "ndsrecomp dos_nds_rom_audit.{h,cpp} + dos_mod_registry.cpp + dos_nds_rom_audit_test (CTest)",
+            "tools/mod_audit.py + tests/test_mod_audit.py (verified clean against real USA ACVE ROM and clean-room conflict fixtures)"
+          ]
         }
       ]
     },

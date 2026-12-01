@@ -180,9 +180,9 @@ def main():
         if not result.wasSuccessful():
             raise SystemExit("Python tests failed")
         run(tc["cmake"], "--build", G/"build-runner", "--target", "dos_enhancements_test",
-            "dos_cheats_test", "frontend_config_test", "screen_layout_test", "--parallel", a.jobs)
+            "dos_cheats_test", "dos_nds_rom_audit_test", "frontend_config_test", "screen_layout_test", "--parallel", a.jobs)
         run(tc["cmake"].parent/"ctest.exe", "--test-dir", G/"build-runner",
-            "-R", "^(dos_enhancements_test|dos_cheats_test|frontend_config_test|screen_layout_test)$",
+            "-R", "^(dos_enhancements_test|dos_cheats_test|dos_nds_rom_audit_test|frontend_config_test|screen_layout_test)$",
             "--output-on-failure", "--no-tests=error")
     if a.profile in {"test", "release", "rebuild"}:
         command("smoke")
