@@ -22,11 +22,11 @@
 
 | Order | Scope | Exit criterion |
 | --- | --- | --- |
-| 0 | #89 published archive evidence | Reconcile with latest development (including design-system contract), verify docs-only diff, current CI and review gates, then merge |
+| 0 | #89 published archive evidence | Merged; preserve archive evidence and keep #73 manual launcher QA open |
 | 1 | Governance bootstrap PR | Review and integrate these policies and the English roadmap/handoff after #89; resolve docs overlap without losing evidence |
-| 2 | #87 / #81 controller screen swap | Reconcile after prior merges; native source tests already passed on earlier head; full Windows runner build and human physical controller acceptance mandatory before merge |
+| 2 | #87 / #81 controller screen swap | Already merged outside this run; Windows build and CTest reported in PR, physical controller acceptance still missing. Record gate deviation; no further gameplay promotion without human evidence |
 | 3 | #73 launcher acceptance | Preserve verified ZIP evidence; clean install, update/rollback, save isolation and persistence require human Windows evidence |
-| 4 | #80 intro | Reproduce on v1.4.0; use existing diagnostics and synthetic regression coverage; no speculative runtime hooks |
+| 4 | #80 intro | Existing fix and headless capture reported in development; require interactive DX12/Vulkan acceptance; no speculative runtime hooks |
 | 5 | #72 campaign | Validate native/wide, DX12/Vulkan, USA and authorized local PT-BR, rooms, bosses, HUD, dialogue, culling and saves; keep Beta until human evidence |
 
 Order is adaptive: skip blocked tasks, work only on eligible independent slices, no bypass. No promotion while a required check is missing, stale, queued, failed, or unreviewed. Re-read base and head immediately before each mutation; use expected head leases. If a base moved, reconcile cleanly and revalidate; do not overwrite concurrent changes. Prefer existing PRs and workflows, no duplicate open tasks.

@@ -2,7 +2,7 @@
 
 Generated from [quality/features.json](../quality/features.json). Do not edit this report directly.
 
-Baseline: `v1.3.1` / `8e212b8eecd390edfaf6c954c7758106bf1346fd`. Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.
+Baseline: `v1.4.0` / `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`. Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/dashboard/project-status-dark.svg">
@@ -82,7 +82,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | DISPLAY-001 | Widescreen Theatre and Smart Crop | Documented verified | [source](../README.md) | — | Demonstrate Widescreen Theatre and Smart Crop with a reproducible test or review appropriate to the subsystem. | 0 |
 | DISPLAY-002 | 16:10 and ultrawide layouts | Documented verified | [source](../README.md) | — | Demonstrate 16:10 and ultrawide layouts with a reproducible test or review appropriate to the subsystem. | 0 |
 | DISPLAY-003 | Minimap HUD | Documented verified | [source](../README.md) | — | Demonstrate Minimap HUD with a reproducible test or review appropriate to the subsystem. | 0 |
-| DISPLAY-004 | True 2D widescreen 342x192 | Beta | [source](../README.md) | [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72) | Demonstrate True 2D widescreen 342x192 with a reproducible test or review appropriate to the subsystem. | 1 |
+| DISPLAY-004 | True 2D widescreen 342x192 | Beta | [source](../README.md) | [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72) | Demonstrate True 2D widescreen 342x192 with a reproducible test or review appropriate to the subsystem. | 2 |
 | DISPLAY-005 | Complete widescreen campaign audit | Planned | [source](../README.md) | [#72](https://github.com/Neguchads/cdos-nintendods-recomp/issues/72) | Demonstrate Complete widescreen campaign audit with a reproducible test or review appropriate to the subsystem. | 0 |
 | DISPLAY-006 | Auto-hide top screen in menus | Documented verified | [source](../CHANGELOG.md) | [#62](https://github.com/Neguchads/cdos-nintendods-recomp/issues/62) | Hide PiP/Minimap top-screen inset when in-game pause/equip menu is open (g_state[0x08] == 0x0A) without altering saved layout or touch geometry. | 1 |
 | DISPLAY-007 | Zoomed follow-player minimap (1x-4x) | Documented verified | [source](../CHANGELOG.md) | [#68](https://github.com/Neguchads/cdos-nintendods-recomp/issues/68) | Crop Castle Map inside 8px border around Soma's B_OAM[40] dot across 1x-4x zoom (GPU & CPU paths, including sample_scale > 1) and revert to full view on Status screen. | 1 |
@@ -239,7 +239,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 
 | ID | Feature | Status | Source | Issue | Acceptance criterion | New evidence |
 |---|---|---|---|---|---|---|
-| LAUNCH-001 | Manifest and dump verification | Documented verified | [source](../README.md) | — | Demonstrate Manifest and dump verification with a reproducible test or review appropriate to the subsystem. | 1 |
+| LAUNCH-001 | Manifest and dump verification | Documented verified | [source](../README.md) | — | Demonstrate Manifest and dump verification with a reproducible test or review appropriate to the subsystem. | 2 |
 | LAUNCH-002 | Portable data directory | Documented verified | [source](../README.md) | — | Demonstrate Portable data directory with a reproducible test or review appropriate to the subsystem. | 0 |
 | LAUNCH-003 | Media and catalog integration | Documented verified | [source](../README.md) | — | Demonstrate Media and catalog integration with a reproducible test or review appropriate to the subsystem. | 0 |
 
@@ -259,7 +259,7 @@ Implementation = (documented verified + implemented + beta) / total; partial is 
 | SEC-001 | Clean-room and package allowlist | Implemented | [source](../README.md) | — | Demonstrate Clean-room and package allowlist with a reproducible test or review appropriate to the subsystem. | 0 |
 | SEC-002 | Dependency update configuration | Implemented | [source](../README.md) | — | Demonstrate Dependency update configuration with a reproducible test or review appropriate to the subsystem. | 0 |
 | SEC-003 | Current vulnerability remediation audit | Documented verified | [source](../README.md) | — | Remediate open CodeQL/zizmor workflow and Dependabot findings with 0 open alerts on main. | 1 |
-| SEC-004 | Release supply-chain verification | Documented verified | [source](../README.md) | [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73) | Verify v1.3.1 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards. | 1 |
+| SEC-004 | Release supply-chain verification | Documented verified | [source](../README.md) | [#73](https://github.com/Neguchads/cdos-nintendods-recomp/issues/73) | Verify v1.4.0 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards. | 2 |
 
 ## Quality Assurance
 

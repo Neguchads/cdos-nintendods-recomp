@@ -33,3 +33,20 @@ The old mod deltas must never return to the active tree or packages. No history 
 ## CI and limitations
 
 Enable existing non-release CI, feature-status and CodeQL on development PR/push, plus Advanced Quality on development pushes; retain action pins, minimal permissions and existing main-only release planning. Extend source clean-room guard to reject known ROM patch formats, case-insensitively. No new dependencies or workflows. Candidate CI and runtime tests are not yet executed in this audit; GitHub clone unavailable in this environment. No gameplay fixes or release publication. Review and record candidate results before merge.
+
+## Reconciliation result
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc` after CI, CodeQL, zizmor, Feature Status and Advanced Quality passed. The merge tree equals the reviewed candidate tree. Post-merge CI [46786983953](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983953), CodeQL [46786983200](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983200), Feature Status [46786983046](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983046) and Advanced Quality [46786983836](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983836) succeeded. No main commits missing. Main unchanged.
+
+## #81 candidate acceptance
+
+Use F1 > Controls > Swap screens (F3). Default Off; Back is unavailable while assigned to guest SELECT. L3/R3 are selectable only when free. Existing guest bindings, menu capture, and touch/Prime input take precedence. Only the connected primary controller's button-down dispatch can trigger the same action as F3. Test Xbox/PlayStation/Nintendo controllers, hold/release, remap conflict, reconnect, native layouts, full map return, and INI persistence. Windows runner compilation and 8/8 DoS CTest targets passed locally; physical gamepad QA stays open on #81.
+
+## Consolidation evidence — 2026-12-02
+
+- [x] PR #88 merged to development at `2213cca1c0932640b3b2b8524911471e9a134482`. Five ROM-free C++ source targets passed on the pinned upstream; all PR workflows and four post-merge workflows passed. [Native test evidence](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687).
+- [x] #73: independently recomputed SHA-256 of the published v1.4.0 ZIP and compared the sidecar, validated package allowlist, CRC, internal payload checksums, Windows binary headers, launcher startup paths, and exact tag manifest equality using the original release validator (`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`, merged in PR #89 at `855334b`).
+- [x] PR #87 (`#81`) merged to development at `03f49c4` after CI workflows, local Windows `nds_runner.exe` build, and 8/8 DoS CTest targets passed; physical Xbox/PlayStation/Nintendo controller QA stays open on #81.
+- [x] #80 & #65 (PR #91, `1fe7d09`): fixed Prologue Story Text Crawl wide eligibility (`nds_gpu2d_adaptive_wide_bg_eligible` in `gpu2d_window.h`/`gpu2d.cpp` + `gpu2d_window_test` + headless 342x192 capture), migrated all 8 F1 tabs onto shared responsive cards (`29` balanced cards, `0` legacy `begin_section`), and synchronized `v1.4.0` dashboard/docs.
+- [ ] #72: investigate Lost Village initial Skeleton/Peeping Eye spawn rules under 342px wide camera and complete start-to-credits campaign QA (`DISPLAY-004` stays `beta`).
+- [ ] #73: perform clean Windows RecompLauncher installation, update/rollback and settings/save persistence checks on an authorized local ROM. No new release authorized.

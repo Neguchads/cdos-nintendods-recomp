@@ -1,6 +1,6 @@
 # Shared native UI design system / Sistema visual nativo compartilhado
 
-Status: **Windows Pilot Integrated (`Home`, `Display`, `Controls`, `Cheats` + graphical controller glyphs; remaining tabs and `480x320` interactive/multi-backend sign-off ongoing).** Tracking: [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65). Android [#52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and Linux [#63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) remain independent deliverables.
+Status: **All 8 Windows `F1` tabs migrated to shared cards (`Home`, `Screen & Layout`, `HD Graphics`, `Audio`, `Controls`, `Mods & Campaigns`, `Performance & Dev`, `Cheats` + graphical controller glyphs + narrow-width responsive wrapping; interactive live-window visual checks at `480x320` / `640x480` and physical controller/multi-backend QA ongoing).** Tracking: [#65](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65). Android [#52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and Linux [#63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) remain independent deliverables.
 
 ## English
 
@@ -33,13 +33,13 @@ This is a proposed architecture, not a claim about current source organization. 
 ### Windows-first implementation plan
 
 - [x] Audit existing F1 panels, localization, navigation and configuration bindings.
-- [x] Define common widgets and theme tokens (`ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`); pilot `Home`, `Screen & Layout`, `Controls`, and `Cheats` with vector controller glyphs (PlayStation/Xbox/Nintendo/Keyboard).
-- [ ] Test mouse, keyboard and controller focus, toggles, settings reload, and EN/PT-BR labels.
-- [ ] Test 480×320, 640×480 and desktop sizes; avoid clipped controls or inaccessible scrolling.
-- [ ] Extend Graphics, Audio, Controls, Mods & Campaigns, Performance & Dev; reuse components for future managers.
+- [x] Define common widgets and theme tokens (`ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}`) and vector controller glyphs (PlayStation/Xbox/Nintendo/Keyboard).
+- [x] Migrate all 8 F1 tabs (`Home`, `Screen & Layout`, `HD Graphics`, `Audio`, `Controls`, `Mods & Campaigns`, `Performance & Dev`, `Cheats`) onto shared `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `responsive_w` wrapping.
+- [ ] Test mouse, keyboard and physical controller focus, toggles, settings reload, and EN/PT-BR labels interactively in a live window.
+- [ ] Test 480×320, 640×480 and desktop sizes visually in live windows; verify zero clipped controls or inaccessible scrolling.
 - [ ] Validate Direct3D 12 and Vulkan, save/config compatibility and UI overhead.
-- [ ] Add shared single-screen map/status navigation while preserving original input actions; coordinate #62 and #64.
-- [ ] Adapt platform-specific input, display and lifecycle behavior in the separate Linux and Android trackers. Test real devices before declaring support.
+- [x] Add opt-in single-screen/PiP swap button (`F1 > Controls > Swap screens (F3)`, #81) while preserving guest `SELECT`; coordinate physical controller validation with #62, #64, and #81.
+- [ ] Adapt platform-specific input, display and lifecycle behavior in the separate Linux (#63) and Android (#52) trackers. Test real devices before declaring support.
 
 ### Documentation and proposals
 
@@ -69,4 +69,4 @@ O Windows será a primeira plataforma de integração e validação dos componen
 
 O catálogo de funcionalidades existente continua sendo a fonte de verdade. Não publicar percentuais duplicados nem marcar funcionalidades como verificadas sem evidências específicas de plataforma.
 
-**Limite atual:** este documento estabelece o padrão proposto. Nenhum componente do runtime foi integrado ou compilado nesta alteração.
+**Status atual no Windows:** todas as 8 abas do `F1` já usam `dos_ui_begin_card`/`dos_ui_end_card`, glifos vetoriais e quebra responsiva em larguras estreitas; permanecem abertos os testes visuais interativos ao vivo em `480×320` / `640×480`, multi-backend (`Direct3D 12`/`Vulkan`) e controles físicos.

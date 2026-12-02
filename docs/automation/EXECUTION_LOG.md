@@ -14,3 +14,9 @@ Record meaningful operations only; use PR links for immutable evidence. All time
 ## Future entry format
 
 Date/time | task/issue | head/base | operation | actual checks and links | result | blocker/next action.
+
+## 2026-12-02 — Governance reconciliation
+
+- Observed development `88d68c3bd63a0405d25be76003edc6e9f220acac`; #89 and #87 already merged, with no attribution to this run. #87 PR reports Windows build and 8/8 CTest; physical gamepad QA explicitly untested, contrary to the pre-merge gate. #80 headless capture reported in current HANDOFF, live QA pending. No retroactive acceptance or issue closure.
+- Current development check-runs report successful native source, Python/manifest, clean-room, CodeQL and Python quality checks; docs/node jobs skipped. #90 old head checks passed but are stale for the reconciled candidate.
+- Maintainer-assisted documentation review: preserve latest development tree and all current ROADMAP/HANDOFF content, add only seven governance/documentation paths. No new dependencies, third-party content, runtime, workflow or license changes. Rollback: revert only governance documentation if necessary, never reset development. No independent reviewer claimed. Await exact new candidate CI before integration.
