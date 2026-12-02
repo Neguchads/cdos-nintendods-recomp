@@ -4,28 +4,8 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": {
-    "owner": "maintainer-v1.2-preparation-20261202T230808Z",
-    "acquired_at": "2026-12-02T23:08:08Z",
-    "expires_at": "2026-12-03T00:08:08Z"
-  },
-  "run": {
-    "id": "maintainer-v1.2-preparation-20261202T230808Z",
-    "kind": "maintenance",
-    "used": 3,
-    "limit": 3,
-    "started_at": "2026-12-02T23:08:08Z",
-    "in_flight": {
-      "key": "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475",
-      "module": "documentation_sync",
-      "target": "existing scheduled task and compatible state",
-      "head": "835b47691271e4245f7cc8284913066aeb25a475",
-      "base": "835b47691271e4245f7cc8284913066aeb25a475",
-      "started_at": "2026-12-02T23:16:51Z",
-      "expected_outcome": "Initialize compatible v1.2 engine and update existing task only",
-      "rollback": "Stop mutations and restore reviewed v1.1 prompt only after explicit recovery review"
-    }
-  },
+  "lease": null,
+  "run": null,
   "modules": {
     "pr_consolidation": "2026-12-02T23:16:00Z",
     "issue_intelligence": null,
@@ -33,7 +13,7 @@
     "native_regression": null,
     "release_assurance": null,
     "branch_governance": "2026-12-02T23:04:08Z",
-    "documentation_sync": "2026-12-02T23:12:58Z",
+    "documentation_sync": "2026-12-02T23:18:22Z",
     "community_report": null
   },
   "weekly_report": null,
@@ -120,6 +100,21 @@
       "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
       "reason": "Merge and resulting tree verified; post-merge checks pending",
       "retries": 0
+    },
+    "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475": {
+      "key": "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475",
+      "module": "documentation_sync",
+      "target": "existing scheduled task and compatible state",
+      "head": "835b47691271e4245f7cc8284913066aeb25a475",
+      "base": "835b47691271e4245f7cc8284913066aeb25a475",
+      "started_at": "2026-12-02T23:16:51Z",
+      "expected_outcome": "Initialize compatible v1.2 engine and update existing task only",
+      "rollback": "Stop mutations and restore reviewed v1.1 prompt only after explicit recovery review",
+      "outcome": "done",
+      "sha": "835b47691271e4245f7cc8284913066aeb25a475",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
+      "reason": "Post-merge checks green; compatible state initialized; existing scheduled task update verified. Bootstrap performed via v1.1 CAS, not a live scheduled Python engine run.",
+      "retries": 0
     }
   },
   "circuit": {
@@ -148,26 +143,63 @@
         "size": 120
       }
     ],
-    "release_evidence": "github_asset_metadata_only",
-    "observed_at": "2026-12-02T23:04:08Z"
+    "observed_at": "2026-12-02T23:18:22Z",
+    "release_evidence": "github_asset_metadata_only"
   },
   "last_completed_run": {
-    "id": "maintainer-v1.1-validation-20261202T230152Z",
+    "id": "maintainer-v1.2-preparation-20261202T230808Z",
     "kind": "maintenance",
     "used": 3,
-    "outcome": "three_tasks_completed",
-    "completed_at": "2026-12-02T23:05:00Z",
+    "outcome": "v1.2_activated",
+    "completed_at": "2026-12-02T23:18:22Z",
     "pending": [
-      "Verify post-merge checks",
-      "v1.2 candidate",
-      "human QA #73/#81/#80/#72"
+      "First scheduled live engine execution",
+      "Independently verify v1.4.1 archive and launcher",
+      "Human QA #73/#81/#80/#72"
     ]
   },
   "engine": {
     "version": "1.2",
-    "queue": {},
-    "evidence": {},
+    "queue": {
+      "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475": {
+        "status": "done",
+        "attempts": 1
+      }
+    },
+    "evidence": {
+      "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475": {
+        "verified": true,
+        "sha": "835b47691271e4245f7cc8284913066aeb25a475",
+        "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
+        "reason": "Post-merge checks green; compatible state initialized; existing scheduled task update verified. Bootstrap performed via v1.1 CAS, not a live scheduled Python engine run.",
+        "recorded_at": "2026-12-02T23:18:22Z",
+        "head": "835b47691271e4245f7cc8284913066aeb25a475",
+        "base": "835b47691271e4245f7cc8284913066aeb25a475"
+      }
+    },
     "dead_letter": {},
-    "last_observation": null
+    "last_observation": {
+      "development": "835b47691271e4245f7cc8284913066aeb25a475",
+      "main": "d771d43f4dfeab401b91ad5b697795b2cbbe363f",
+      "release": "v1.4.1",
+      "release_assets": [
+        {
+          "name": "CastlevaniaDawnOfSorrowRecomp-v1.4.1-License-Notices.tar.gz",
+          "digest": "sha256:3e514e4627bb0e50bfd1da498bb65ae5cdce5a324e4ddc0c2f2153b7f48509f1",
+          "size": 44546
+        },
+        {
+          "name": "CastlevaniaDawnOfSorrowRecomp-v1.4.1-Windows-x64.zip",
+          "digest": "sha256:91e682e8268df2aefb50eb793f572fd2f6e3c877c39a551e2b699aa1ee88748e",
+          "size": 76173398
+        },
+        {
+          "name": "CastlevaniaDawnOfSorrowRecomp-v1.4.1-Windows-x64.zip.sha256",
+          "digest": "sha256:6bb5cb3bc6e37510095446efe391414f0eba084ddb823d08df09899cfe31483c",
+          "size": 120
+        }
+      ],
+      "observed_at": "2026-12-02T23:18:22Z"
+    }
   }
 }
