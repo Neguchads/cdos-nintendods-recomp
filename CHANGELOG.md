@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.2](https://github.com/Neguchads/cdos-nintendods-recomp/compare/v1.4.1...v1.4.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **release:** ship and validate dependency license notices ([#96](https://github.com/Neguchads/cdos-nintendods-recomp/issues/96)) ([d771d43](https://github.com/Neguchads/cdos-nintendods-recomp/commit/d771d43f4dfeab401b91ad5b697795b2cbbe363f))
+
 ## 1.4.1 (2026-12-02)
 
 ### Fixed & Improved (PRs #87, #88, #89, #91, #92 — Issues #65, #73, #80, #81)
