@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "baseline_commit": "f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2",
-  "baseline_release": "v1.4.0",
+  "baseline_commit": "a31ef196b4e0958b110a3a092cda89c06253bd00",
+  "baseline_release": "v1.4.1",
   "method": "Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.",
   "groups": [
     {
