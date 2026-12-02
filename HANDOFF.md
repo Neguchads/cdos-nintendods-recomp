@@ -8,6 +8,17 @@
 
 ## English
 
+### Post-`v1.4.0` Consolidation State — 2026-12-02
+
+- **Public Release Baseline (`v1.4.0`):** `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`, Windows ZIP (`76,174,571 B`, SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`, archive integrity audited in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)).
+- **Integrated Post-`v1.4.0` Work:**
+  - **PR #88 (`2213cca`) & PR #89 (`855334b`):** ROM-free native C++ CI gate (`tools/test_native_source.sh`) + prologue native fallback assertions + `#73` archive audit.
+  - **PR #87 (`03f49c4`, `#81`):** Opt-in controller screen-swap (`F1 > Controls > Swap screens (F3)`, `dos_map_switch_button`) built and tested on CI + Windows CTest (`dos_enhancements_test`, `title_patches_test`).
+  - **#80 (Prologue Story Crawl 342px Fix):** Added priority gate `nds_gpu2d_adaptive_wide_bg_eligible` in `ndsrecomp/runner/src/gpu2d_window.h` + `gpu2d.cpp` keeping priority-0 `BG2` (`0x4E08 < prio3d=1`) centered inside `WIN0`, covered by `gpu2d_window_test` and verified via headless 342x192 capture.
+  - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
+  - **`v1.4.0` Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.0"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
+- **Patch Headroom:** `patches/ndsrecomp-local.patch` is `1,969,338 B` vs the `2,097,152 B` (2 MiB) CI cap (`127,814 B` remaining) — monitor/modularize before adding large C++ assets or features.
+
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
 - **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
   - **C++ Structural Audit Engine (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Parses NDS header CRC-16 (`0x15E..0x15F`), ARM9/ARM7/FNT/FAT bounds, and 32-byte ARM9/ARM7 overlay tables; detects added/removed/relocated/modified overlays and ARM9/FAT/OVT collisions in streaming fashion inside `dos_mod_build_rom_from_registry` and fails safely before boot on `structurally_incompatible` mixes without modifying base ROM or saves (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
@@ -77,16 +88,26 @@
 
 ### Verification Commands
 ```powershell
-ctest --test-dir generated/build-runner -R "cpu_render_handoff_test|frontend_config_test|dos_enhancements_test|screen_layout_test|title_patches_test|frontend_bindings_test|video_savestate_test|native_3d_raster_test|gpu2d_window_test" --output-on-failure
+python tools/build.py build
+$env:PATH = "$PWD\toolchains\llvm-mingw\x86_64-w64-mingw32\bin;$PWD\toolchains\sdl3\x86_64-w64-mingw32\bin;$PWD\runtime;$env:PATH"
+ctest --test-dir generated/build-runner -R "^(frontend_config_test|dos_enhancements_test|dos_cheats_test|dos_nds_rom_audit_test|screen_layout_test|title_patches_test|battery_save_test|gpu2d_window_test)$" --output-on-failure
 python -m unittest discover -s tests -v
 python tools/package_recomplauncher.py --validate-only
 python tools/prepare_media_assets.py --check-only
+node tools/quality/generate-dashboard.mjs --check
 ```
 
-### Next Steps
-1. Optionally cut a new GitHub Release (`v1.2.3` or `v1.3.0`) packaging Fatia 2's modular stackable add-ons and updated `nds_runner.exe`.
-2. Evaluate community roadmap epics: HD Texture Packs ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Cheat Manager ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Advanced Music Manager ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)), and European multi-language support ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
-3. Full start-to-credits audit for *True 2D Widescreen `342×192`* (Beta -> Verified) and native Linux/Steam Deck / Android builds.
+### Consolidated Pending Work (Next Steps)
+1. **Manual Windows / Hardware / Campaign QA (blocking issue closures):**
+   - **#72 (`DISPLAY-004` Beta -> Verified):** Investigate Lost Village initial Skeleton & Peeping Eye spawn rules under 342px wide camera and complete start-to-credits campaign playthrough (USA + PT-BR, DX12/Vulkan, native `.sav`/`.dsv` file dialogs).
+   - **#73 (`DIST-002`):** Clean ZIP import, launch, save isolation, and update/rollback test in the external Windows **RecompLauncher** GUI app on a legal USA ROM.
+   - **#81:** Physical Xbox / PlayStation / Nintendo controller QA for `Swap screens (F3)` (`Off/Back/L3/R3` preserving guest `SELECT`, hold/release, disconnect/reconnect, remap conflict, INI persistence).
+   - **#80:** Confirm fixed Prologue Story Crawl in an interactive DX12/Vulkan window (`NDS_DOS_WIDE_DIAG=1` optional).
+   - **#65:** Interactive live-window visual inspection of all 8 `F1` tabs at `480x320` and `640x480` across Direct3D 12 and Vulkan.
+   - **#67:** Real-world stacked multi-mod end-to-end gameplay verification.
+2. **Medium-Term Backlog:** `#38` (Advanced Music), `#36` (HD Textures), `#40` (European Languages), `#70` (Quality/CI), `#43` (await `@OerstedLAL` reply), and patch-size headroom planning (`1,969,338 B / 2,097,152 B`).
+3. **Ports (Long-Term):** `#63` (Linux / Steam Deck) and `#52` (Android ARM64).
+4. **Optional Local Cleanup (requires explicit user confirmation):** stray coverage JSONs in `..\Roms\` (`195825` / `195827`), `logs/`, `performance-20261201-*.jsonl`, 14+ old merged local branches, and extra worktree `D:/IA/Projects/cdos-playtest-docs` (preserve user `mods/music/cvgba3rmx_*.wma`).
 
 ---
 
@@ -160,7 +181,16 @@ python tools/prepare_media_assets.py --check-only
   - Mutador Nativo por Seed C++ (`unverified`, apenas stats/drops fora da progressão; randomizer completo via `tools/import_dsvrandom.py`).
   - Widescreen 2D Nativo `16:9` (`342×192`, opt-in Beta: wrap de `BG2` e expansão de névoa validados na Ponte/Praça da Lost Village; auditoria completa de salas em andamento).
 
-### Próximos Passos
-1. Avaliar publicação de nova GitHub Release (`v1.2.3` ou `v1.3.0`) com a Fatia 2 (add-ons modulares empilháveis) e `nds_runner.exe` atualizado.
-2. Avaliar épicos de roadmap da comunidade: Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador de Cheats ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
-3. Auditoria de campanha completa para *Widescreen 2D Nativo `342×192`* (Beta -> Verificado) e builds Linux/Steam Deck e Android.
+### Próximos Passos & Pendências Consolidadas (Pós-`v1.4.0`)
+1. **QA Manual em Windows / Hardware / Campanha (bloqueiam fechamento das issues):**
+   - **#72 (`DISPLAY-004` Beta -> Verificado):** Investigar regras de spawn dos *Skeletons* e *Peeping Eyes* iniciais na Lost Village sob câmera wide de 342 px e concluir playtest completo da campanha (USA + PT-BR, DX12/Vulkan, diálogos nativos `.sav`/`.dsv`).
+   - **#73 (`DIST-002`):** Testar importação limpa do ZIP, boot, isolamento de saves e update/rollback no app externo **RecompLauncher** com uma ROM USA legal.
+   - **#81:** QA em controle físico Xbox / PlayStation / Nintendo para `Trocar telas (F3)` (`Off/Back/L3/R3` sem interferir no `SELECT` do jogo, hold/release, reconexão, conflito de remap, persistência em INI).
+   - **#80:** Confirmar visualmente o *Prologue Story Crawl* corrigido em janela interativa DX12/Vulkan (`NDS_DOS_WIDE_DIAG=1` opcional).
+   - **#65:** Inspeção visual interativa das 8 abas do `F1` em `480x320` e `640x480` via Direct3D 12 e Vulkan.
+   - **#67:** Validação ponta a ponta com pilhas reais de mods empilhados.
+2. **Backlog de Médio Prazo:** `#38` (Música Avançada), `#36` (Texturas HD), `#40` (Idiomas Europeus), `#70` (Qualidade/CI), `#43` (aguardando resposta de `@OerstedLAL`), além de planejar folga/modularização do patch (`patches/ndsrecomp-local.patch` em `1.969.338 B / 2.097.152 B`).
+3. **Ports (Longo Prazo):** `#63` (Linux / Steam Deck) e `#52` (Android ARM64).
+4. **Limpeza Local Opcional & Decisões Externas (dependem de confirmação explícita):**
+   - Limpar artefatos locais soltos (`..\Roms\*coverage-20261201-*.json`, `logs/`, `performance-20261201-*.jsonl`, 14+ branches locais antigas mergeadas e worktree `D:/IA/Projects/cdos-playtest-docs`), **sempre preservando** `mods/music/cvgba3rmx_*.wma`.
+   - PR `#90` (`docs: authorize CDOS Autonomous Maintainer v1.0`) mantida intacta; só comentar em issues públicas (`#80`, `#65`, `#81`, `#73`) ou publicar nova release (`v1.4.1`) após confirmação explícita e QA manual.

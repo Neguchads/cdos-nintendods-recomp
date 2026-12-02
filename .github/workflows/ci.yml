@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, development ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, development ]
   workflow_dispatch:
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           fail=0
           while IFS= read -r -d '' f; do
-            if [[ "$f" =~ \.(nds|rom|gba|cia|3ds|sav|state|exe|dll|zip|7z|apk|aab)$ ]]; then
+            if [[ "${f,,}" =~ \.(nds|rom|gba|cia|3ds|sav|state|exe|dll|zip|7z|apk|aab|dospatch|xdelta|xdelta3|vcdiff|ips|bps)$ ]]; then
               echo "::error file=$f::Forbidden binary or ROM asset tracked in git"
               fail=1
             fi
@@ -83,3 +83,27 @@ jobs:
             android/app/src/main/java/com/castlevaniados/recomp/DosRecompActivity.java; do
             test -s "$f" || { echo "Missing or empty: $f" >&2; exit 1; }
           done
+
+  native-source-tests:
+    name: Native source unit tests (ROM-free)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RetroPortingToolKit/ndsrecomp
+          ref: e4a7f419eef6610e7e29df5aed96aa7a700cd493
+          path: _native_upstream
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: mstan/arm-recomp-core
+          ref: 90b6c510a7471c9c7146c0e8c8f5d9e6d7b13e57
+          path: _native_upstream/external/arm-recomp-core
+          persist-credentials: false
+      - name: Apply pinned source patch and run ROM-free native tests
+        shell: bash
+        run: bash tools/test_native_source.sh _native_upstream
