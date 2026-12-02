@@ -210,3 +210,7 @@
 
 - [ ] [#65 — Windows-first native cards, settings controls and adaptive navigation](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65): see [design proposal](docs/UI_DESIGN_SYSTEM.md). Planned; runtime integration and verification pending. / Planejado; integração e verificação do runtime pendentes.
 - [ ] Reuse shared UI in separate [Android #52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and [Linux #63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) ports after platform-specific validation. / Reutilizar componentes após validação de cada plataforma.
+
+### Post-v1.4.0 consolidation verification (2026-12-01)
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc`; all five PR workflows and four post-merge workflows passed. The published v1.4.0 remains on main. See [regression acceptance](docs/qa/POST_V1_4_0_PLAYTEST.md) for the #80/#72 test-only candidate; native runtime evidence is pending. Controller candidate #87 is separate and remains draft.

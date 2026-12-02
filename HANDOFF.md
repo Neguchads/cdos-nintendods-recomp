@@ -173,3 +173,7 @@ python tools/prepare_media_assets.py --check-only
 1. Avaliar publicação de nova GitHub Release (`v1.2.3` ou `v1.3.0`) com a Fatia 2 (add-ons modulares empilháveis) e `nds_runner.exe` atualizado.
 2. Avaliar épicos de roadmap da comunidade: Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador de Cheats ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
 3. Auditoria de campanha completa para *Widescreen 2D Nativo `342×192`* (Beta -> Verificado) e builds Linux/Steam Deck e Android.
+
+### Post-v1.4.0 consolidation verification (2026-12-01)
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc`; all five PR workflows and four post-merge workflows passed. The published v1.4.0 remains on main. See [regression acceptance](docs/qa/POST_V1_4_0_PLAYTEST.md) for the #80/#72 test-only candidate; native runtime evidence is pending. Controller candidate #87 is separate and remains draft.
