@@ -54,7 +54,7 @@ def main():
     if bool(a.autoverify_core) != a.confirm_public_noncommercial:
         p.error("Both AutoVerify opt-in flags are required together")
     archive = a.archive.resolve()
-    validate(archive)
+    validate(archive, require_notices=True)
     receipt = json.loads(archive.with_name(archive.name+".build.json").read_text())
     tag, commit = receipt["version"], receipt["commit"]
     if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-(?:test|beta|rc)\.\d+)?", tag):
