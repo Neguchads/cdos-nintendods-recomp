@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "baseline_commit": "8e212b8eecd390edfaf6c954c7758106bf1346fd",
-  "baseline_release": "v1.3.1",
+  "baseline_commit": "f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2",
+  "baseline_release": "v1.4.0",
   "method": "Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.",
   "groups": [
     {
@@ -187,7 +187,8 @@
           "issue": 72,
           "acceptance": "Demonstrate True 2D widescreen 342x192 with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": [
-            "PR #77 (commit 05a9071): CTest gpu2d_window_test + title_patches_test + live RPC/DX12 verification on USA & PT-BR v1.1 Lost Village bridge, combat damage OAM, dialogues, and locked-camera fallback"
+            "PR #77 (commit 05a9071): CTest gpu2d_window_test + title_patches_test + live RPC/DX12 verification on USA & PT-BR v1.1 Lost Village bridge, combat damage OAM, dialogues, and locked-camera fallback",
+            "Post-v1.4.0 (#80): nds_gpu2d_adaptive_wide_bg_eligible priority gate verified by gpu2d_window_test (CTest) + live 342x192 headless Prologue story crawl and street captures; full campaign & initial Skeleton/Peeping Eye spawn audit remain open"
           ]
         },
         {
@@ -1114,7 +1115,8 @@
           "issue": null,
           "acceptance": "Demonstrate Manifest and dump verification with a reproducible test or review appropriate to the subsystem.",
           "runtime_evidence": [
-            "v1.3.1 (commit 8e212b8): package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + rbs_artifact.py SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b"
+            "v1.3.1 (commit 8e212b8): package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + rbs_artifact.py SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b",
+            "v1.4.0 (commit f2e8f8a): package_recomplauncher.py --validate-only + docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md (ZIP SHA-256 7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d verified in CI)"
           ]
         },
         {
@@ -1218,9 +1220,10 @@
           "status": "documented_verified",
           "source": "README.md",
           "issue": 73,
-          "acceptance": "Verify v1.3.1 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards.",
+          "acceptance": "Verify v1.4.0 release archive allowlist, SHA-256 sidecar, RecompLauncher manifest, and clean-room repository guards.",
           "runtime_evidence": [
-            "v1.3.1 (8e212b8): rbs_artifact.py verified CastlevaniaDawnOfSorrowRecomp-v1.3.1-Windows-x64.zip SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b + package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + prepare_media_assets.py --check-only"
+            "v1.3.1 (8e212b8): rbs_artifact.py verified CastlevaniaDawnOfSorrowRecomp-v1.3.1-Windows-x64.zip SHA-256 5ada6a32f844fbf9c3601cfce68b94f416abe0983c53a084f1c67800e4aac91b + package_recomplauncher.py --validate-only (50 settings / 36 INI keys) + prepare_media_assets.py --check-only",
+            "v1.4.0 (f2e8f8a, docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md): downloaded ZIP (76,174,571 B) SHA-256 7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d, sidecar, allowlist, CRC, and tag manifest verified in Actions; clean RecompLauncher Windows GUI install/update QA still open"
           ]
         }
       ]

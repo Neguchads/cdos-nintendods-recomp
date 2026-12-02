@@ -1,14 +1,28 @@
-# Notas de Sessão (`v1.4.0` — Interop `.sav`/`.dsv`, UI & Glifos, Cheat Manager & Auditoria de Overlays)
+# Notas de Sessão (Consolidação Pós-`v1.4.0`)
 
 ## Feito
-- **Fatia 1 P0 (`#72` `.sav`/`.dsv` + `#73` / `QA-003` / `SEC-003` / `SEC-004`, PR #82 mergeado):** Interop completo de saves, zero alertas `zizmor`/Dependabot abertos e pacote `v1.3.1` auditado.
-- **Fatia 2 P1 (`#65` Piloto UI & Glifos + `#37` Cheat Manager, PR #83 mergeado):** Cards responsivos, glifos vetoriais de controle e motor de cheats USA `ACVE` em 100% (Issue `#37` fechada).
-- **Fatia 3 P1 (`#67` Detector Avançado de Overlays & Conflitos, `MODS-008`):**
-  - `ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `tests/dos_nds_rom_audit_test.cpp`: parser estrutural de cabeçalho NDS, CRC-16, FNT, FAT e tabelas de overlays ARM9/ARM7 integrado em `dos_mod_registry.cpp` com bloqueio seguro pré-boot e cards/indicadores no `F1 -> Mods & Campanhas`.
-  - `tools/mod_audit.py` + `tests/test_mod_audit.py`: auditoria offline CLI (verificada `clean` na ROM USA `ACVE` real e em fixtures clean-room DSVEdit/overlay) + `docs/MOD_COMPATIBILITY_AUDIT.md`.
+- **Sincronização GitHub e PRs abertas (`development`):**
+  - PR `#89` (`audit/v1.4.0-distribution` -> `development`, `#73`): auditada, revisada e mergeada (`855334b`). SHA-256 do ZIP `v1.4.0` confirmado (`7e236f6c...`).
+  - PR `#87` (`fix/81-controller-map-switch` -> `development`, `#81`): `ndsrecomp` sincronizado com `#88` + `#81`, compilado e verificado no Windows (`nds_runner.exe` + `8/8` CTest), conflitos markdown resolvidos, CI verde e mergeado (`03f49c4`).
+- **Correção `#80` (Prólogo Widescreen):**
+  - Causa raiz confirmada ao vivo (`NDS_DOS_WIDE_DIAG=1`): texto do prólogo usa `BG2` (`0x4E08`, prioridade `0 < prio3d=1`) dentro de `WIN0` e não pode ser decodificado em 342px.
+  - Adicionado filtro `nds_gpu2d_adaptive_wide_bg_eligible` em `gpu2d_window.h`/`gpu2d.cpp`, teste unitário em `gpu2d_window_test.cpp` e prova visual pós-correção em `342x192` (`scratch/after_fix_crawl_342.png` e `after_fix_street_342.png`).
+- **Conclusão `#65` (UI em Cards nas 8 abas do `F1`):**
+  - Migradas todas as 20 seções restantes (`Gráficos HD`, `Áudio`, `Controles`, `Mods & Campanhas`, `Desempenho & Dev`) para `dos_ui_begin_card`/`dos_ui_end_card` (`29` cards balanceados, `0` `begin_section` restantes) com quebra responsiva (`same_line_if_fits` / `responsive_w`) para `480x320` e `640x480`.
+- **Dashboard & Documentação `v1.4.0`:**
+  - `quality/features.json` atualizado para `baseline_release: "v1.4.0"` (`f2e8f8a`), SVGs regenerados (`assets/dashboard/`), e textos desatualizados corrigidos em `README.en.md`, `README.pt-BR.md` (`8 tabs/abas`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, `HANDOFF.md` e `NOTAS.md`.
+  - Patch atualizado em `patches/ndsrecomp-local.patch` (`1.968.540` B < `2.097.152` B).
 
-## Falta / Próximos passos
-- **Validações manuais em gameplay (externas / longo prazo):**
-  - Playtest completo mid/late-game do Widescreen 2D (`#72`) usando importador `.sav`/`.dsv`.
-  - Matriz manual de combinações de mods de terceiros no gameplay (PT-BR + Voice Restoration / Dawn of Dignity / No Magic Seals — `#67`).
-  - Migração das abas restantes do `F1` e captura interativa multi-backend em `480x320` (`#65`) + build no app externo RecompLauncher (`#73`).
+## Falta / Pendente
+- **A. QA manual no Windows / Hardware / Campanha:**
+  - `#72` (`DISPLAY-004` Beta): investigar spawn inicial de Skeletons e Peeping Eyes na Lost Village + playtest completo até os créditos (USA + PT-BR, DX12/Vulkan, diálogos `.sav`/`.dsv`).
+  - `#73`: testar instalação limpa, saves e atualização/rollback no app externo **RecompLauncher**.
+  - `#81`: testar controle físico (Xbox/PS/Nintendo) em jogo real e hotplug.
+  - `#80` / `#65` / `#67`: confirmação visual em janela DX12/Vulkan do prólogo, inspeção interativa das 8 abas `F1` em `480x320` e `640x480`, e pilha real de mods de terceiros.
+- **B. Médio prazo:** `#38` (Música), `#36` (Texturas HD), `#40` (Idiomas EU), `#70` (CI/Qualidade), `#43` (aguardando `@OerstedLAL`) e folga do patch (`~128 KB` restantes).
+- **C. Longo prazo:** `#63` (Linux/Steam Deck) e `#52` (Android ARM64).
+- **D. Limpeza local opcional (requer confirmação do usuário):** `logs/`, `performance-20261201-*.jsonl`, 2 JSONs em `..\Roms\`, 14+ branches antigas já mergeadas e worktree `D:/IA/Projects/cdos-playtest-docs` (preservar os `.wma` em `mods/music/`).
+
+## Decisões
+- Não alterar opcodes ARM9/`ov000` sem prova exata para spawn inicial (`#72`) nesta entrega; manter `DISPLAY-004` em `beta` com evidência honesta.
+- Não tocar no PR `#90` (`docs/cdos-autonomous-maintainer-v1`) nem publicar nova tag/release pública nesta consolidação.

@@ -8,26 +8,39 @@
 
 ## English
 
-### Consolidation & Controller validation — 2026-12-02
+### Consolidation & Post-v1.4.0 Fixes — 2026-12-02
 
-- [x] PR #88 merged into `development` at `2213cca1c0932640b3b2b8524911471e9a134482` ([Native test evidence](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687)).
-- [x] PR #89 (`#73` archive audit) merged into `development` at `855334b2e15953b733787451ed5ee643465a3b78`. Clean Windows RecompLauncher installation/update QA remains open on `#73`.
-- [ ] PR #87 (`#81` controller screen-swap) passed GitHub CI + local Windows build + 8/8 DoS CTest targets (`dos_enhancements_test`, `title_patches_test`, etc.); physical Xbox/PlayStation/Nintendo controller QA stays open on `#81`.
-- [ ] `#80`/`#72`: real `v1.4.0` intro reproduction and start-to-credits campaign QA remain open; synthetic fallback tests pass, no Beta promotion claimed yet.
+- [x] PR #88 merged into `development` (`2213cca`): ROM-free C++ source gate in GitHub CI + prologue native fallback unit test.
+- [x] PR #89 merged into `development` (`855334b`, `#73`): verified `v1.4.0` ZIP SHA-256 (`7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`), sidecar, allowlist, and manifest (`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`).
+- [x] PR #87 merged into `development` (`03f49c4`, `#81`): opt-in controller screen-swap (`F1 > Controls > Swap screens (F3)`) verified in CI and Windows runner build + CTest.
+- [x] **#80 (Widescreen Intro Story Crawl)**: isolated priority-0 `BG2` (`0x4E08` < `prio3d=1`, `WIN0` clip) vs world `BG2` (`0x4E0A`); added `nds_gpu2d_adaptive_wide_bg_eligible` in `gpu2d_window.h`/`gpu2d.cpp`, unit test in `gpu2d_window_test.cpp`, and verified visually at `342x192` headless capture.
+- [x] **#65 (All 8 F1 Tabs on Shared Cards)**: migrated all 20 remaining sections across Graphics, Audio, Controls, Mods, and Performance onto `dos_ui_begin_card`/`dos_ui_end_card` with `same_line_if_fits` / `responsive_w` narrow-viewport wrapping.
+- [x] **v1.4.0 Dashboard & Docs Sync**: updated `quality/features.json` (`baseline_release: "v1.4.0"`), regenerated `assets/dashboard/*.svg`, and fixed stale `README` tab count (`8 tabs`).
 
-### ROM-free native verification — 2026-12-02
+### Consolidated Pending Backlog (Post-v1.4.0)
 
-PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-recomp-core revisions. It checks and applies the full local patch, builds five existing C++ test targets with assertions enabled, and executes them using synthetic fixtures. No ROM, BIOS, generated banks, credentials, artifact publication, or extra package installation is needed. This is a source-unit gate, not a Windows runner build or controller/gameplay verification. Actual CI evidence must be recorded before integration. PR #87 remains separate and must run against the same gate before any merge.
+#### A. Manual Windows / Hardware / Campaign QA (cannot be closed by synthetic tests alone)
+- [ ] **#72 (`DISPLAY-004` Beta -> Verified):** Investigate initial Skeletons & Peeping Eyes spawn at Lost Village entrance and complete full start-to-credits campaign playtest (USA + PT-BR, DX12/Vulkan, bosses, ice blocks, dialogues, native `.sav`/`.dsv` file dialogs).
+- [ ] **#73 (`DIST-002`):** Clean installation, update/rollback, and save-migration smoke test in the external Windows **RecompLauncher** GUI app on a legal USA ROM.
+- [ ] **#81:** Physical Xbox / PlayStation / Nintendo gamepad test (`Back`/`L3`/`R3` swap preserving guest `SELECT`, hold/release, reconnect, remap conflict, INI persistence).
+- [ ] **#80:** Interactive DX12/Vulkan live-window confirmation of the fixed Prologue Story Crawl.
+- [ ] **#65:** Interactive visual check of all 8 `F1` tabs at `480x320` and `640x480` in a live Windows window + multi-backend (`Direct3D 12` / `Vulkan`) check.
+- [ ] **#67:** Real-world stacked multi-mod end-to-end playtest matrix with user-supplied ROM patches.
 
-### Post-v1.4.0 consolidation — 2026-12-01 (proposed integration)
+#### B. Medium-Term Product & Quality Backlog
+- [ ] **#38:** Advanced Custom Music Manager features.
+- [ ] **#36:** HD Texture Dumping / Replacement pipeline.
+- [ ] **#40:** European multi-language support.
+- [ ] **#70:** Ongoing CI / quality / security hardening.
+- [ ] **#43:** Creator outreach wait state (no bundling or code action on `@OerstedLAL` mods without explicit author authorization).
+- [ ] **Patch headroom watch:** `patches/ndsrecomp-local.patch` is at ~`1.97 MB` (`1,968,540 B`) vs `2,097,152 B` (2 MiB) CI cap (~`128 KB` remaining) — plan upstream sync or modularization before large C++ additions.
 
-- [x] Confirm the public v1.4.0 release, tag/main identity, published ZIP and GitHub asset SHA-256 metadata. Independent archive hashing and clean-install smoke testing remain open (#73).
-- [ ] Review the history-preserving reconciliation PR, validate its clean tree and CI, then merge into development only after approval. See [reconciliation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No direct main updates or force pushes.
-- [ ] #80: reproduce the intro presentation defect on v1.4.0; retain native framing for scripted scenes and trace remaining enemy activation separately (#72).
-- [ ] #81: reuse the existing screen-focus action for an opt-in configurable controller binding; preserve guest SELECT and existing bindings, menu capture, persistence and F3 behavior. Test one action per press, conflict handling, reconnect and layout transitions.
-- [ ] #72: validate the campaign regression matrix (original aspect vs true widescreen, DX12/Vulkan, USA and authorized local PT-BR), including entities, HUD, dialogues, bosses, backgrounds and save interoperability. Keep widescreen Beta until evidence supports promotion.
-- [ ] #73: independently hash the ZIP, verify package manifest and complete RecompLauncher clean-install/update/save checks. Do not publish another release until the relevant gates pass.
-- Freeze #65/#67 expansion and all platform, texture, music and localization expansions until this slice is stable. No new dependencies or release commitments.
+#### C. Cross-Platform Ports (Long-Term)
+- [ ] **#63:** Native Linux / Steam Deck build and validation.
+- [ ] **#52:** Native Android ARM64 build, touch/lifecycle, and validation.
+
+#### D. Local Environment Cleanup (Optional — Pending User Confirmation Only)
+- Untracked `logs/`, `performance-20261201-*.jsonl`, two temporary coverage JSONs in `..\Roms\` (`195825` / `195827`), 14+ old merged local branches, and extra worktree `D:/IA/Projects/cdos-playtest-docs`. User personal files (`mods/music/cvgba3rmx_*.wma`) remain untouched.
 
 [Live feature inventory and progress dashboard](docs/FEATURE_STATUS.md) · [Quality methodology](docs/FEATURE_ASSURANCE.md). The catalog does not replace the roadmap or close pending issues.
 
@@ -114,9 +127,9 @@ PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-
 - Verify release hashes, provenance, SBOMs, binary integrity, licensing and false-positive handling; add security evidence and regression tests to CHAD Feature Assurance.
 - Extract reusable practices into Chad Recomp when validated. Existing security workflows remain in place; no settings changed in this deferred phase.
 
-- Full start-to-credits playthrough validation for *True 2D Widescreen `342×192`* (promote from Beta to Verified).
-- Community feature requests: HD Texture Dumping/Replacement ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Cheat Manager ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Advanced Custom Music Manager ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)), and European multi-language support ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
-- Native compilation on a Linux/Steam Deck runner and Android NDK environment with prebuilt SDL3 libraries.
+- Full start-to-credits playthrough validation for *True 2D Widescreen `342×192`* (promote from Beta to Verified — `#72`).
+- Community feature requests: HD Texture Dumping/Replacement ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Advanced Custom Music Manager ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)), and European multi-language support ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)). (*Cheat Manager `#37` shipped in `v1.4.0`.*)
+- Native compilation on a Linux/Steam Deck runner (`#63`) and Android NDK environment (`#52`) with prebuilt SDL3 libraries.
 
 [Back to top / Voltar ao topo](#roadmap--castlevania-dawn-of-sorrow-recompiled-acve)
 
@@ -210,18 +223,20 @@ PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-
 - Verificar hashes, proveniência, SBOM, integridade dos binários, licenciamento e falsos positivos; integrar evidências e regressões ao CHAD Feature Assurance.
 - Reutilizar práticas no Chad Recomp após validação. Os workflows existentes permanecem ativos; nenhuma configuração de segurança é alterada nesta fase adiada.
 
-- Validação completa de campanha (do início aos créditos) para promover *Widescreen 2D Nativo `342×192`* de Beta para Verificado.
-- Pedidos da comunidade: Dump/Substituição de Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador de Cheats ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e suporte multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
-- Compilação nativa em runner Linux/Steam Deck e Android NDK em máquina ou workflow com bibliotecas SDL3 pré-compiladas.
+- Validação completa de campanha (do início aos créditos) para promover *Widescreen 2D Nativo `342×192`* de Beta para Verificado (`#72`).
+- Pedidos da comunidade: Dump/Substituição de Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e suporte multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)). (*Gerenciador de Cheats `#37` entregue na `v1.4.0`.*)
+- Compilação nativa em runner Linux/Steam Deck (`#63`) e Android NDK (`#52`) em máquina ou workflow com bibliotecas SDL3 pré-compiladas.
+
+### Pendências Consolidadas (Pós-`v1.4.0`)
+- **A. QA manual Windows / Hardware / Campanha:** `#72` (investigar spawn inicial de Skeletons/Peeping Eyes na Lost Village + campanha completa USA/PT-BR), `#73` (instalação/update/saves no app externo RecompLauncher), `#81` (controle físico Xbox/PS/Nintendo), `#80` (confirmação visual ao vivo em DX12/Vulkan), `#65` (inspeção interativa das 8 abas `F1` em `480x320` e `640x480`) e `#67` (matriz real de mods combinados).
+- **B. Médio prazo & Qualidade:** `#38` (Música), `#36` (Texturas HD), `#40` (Idiomas EU), `#70` (CI/Qualidade), `#43` (aguardando resposta do autor `@OerstedLAL`) e monitoramento do teto de `2 MiB` em `patches/ndsrecomp-local.patch` (`1,97 MB`).
+- **C. Ports:** `#63` (Linux/Steam Deck) e `#52` (Android ARM64).
+- **D. Limpeza local opcional (só com confirmação explícita):** `logs/`, `performance-20261201-*.jsonl`, 2 JSONs temporários em `..\Roms\`, 14+ branches antigas já mergeadas e worktree `D:/IA/Projects/cdos-playtest-docs` (preservando os `.wma` em `mods/music/`).
 
 [Voltar ao topo / Back to top](#roadmap--castlevania-dawn-of-sorrow-recompiled-acve)
 
 
 ## Shared native UI design system / Sistema visual nativo compartilhado
 
-- [ ] [#65 — Windows-first native cards, settings controls and adaptive navigation](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65): see [design proposal](docs/UI_DESIGN_SYSTEM.md). Planned; runtime integration and verification pending. / Planejado; integração e verificação do runtime pendentes.
+- [x] [#65 — Windows-first native cards, settings controls and adaptive navigation (C++/ImGui migration)](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65): all 8 `F1` tabs migrated onto shared cards + vector controller glyphs + responsive wrapping; live `480x320` / `640x480` visual check and multi-backend QA still open (see [design system](docs/UI_DESIGN_SYSTEM.md)).
 - [ ] Reuse shared UI in separate [Android #52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and [Linux #63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) ports after platform-specific validation. / Reutilizar componentes após validação de cada plataforma.
-
-### Post-v1.4.0 consolidation verification (2026-12-01)
-
-PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc`; all five PR workflows and four post-merge workflows passed. The published v1.4.0 remains on main. See [regression acceptance](docs/qa/POST_V1_4_0_PLAYTEST.md) for the #80/#72 test-only candidate; native runtime evidence is pending. Controller candidate #87 is separate and remains draft.

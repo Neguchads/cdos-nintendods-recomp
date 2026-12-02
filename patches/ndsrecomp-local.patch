@@ -9918,10 +9918,10 @@ index 0000000..b928924
 +bool dos_i18n_self_check();
 diff --git a/runner/src/dos_imgui_menu.cpp b/runner/src/dos_imgui_menu.cpp
 new file mode 100644
-index 0000000..8973a9c
+index 0000000..813eee4
 --- /dev/null
 +++ b/runner/src/dos_imgui_menu.cpp
-@@ -0,0 +1,2365 @@
+@@ -0,0 +1,2486 @@
 +#include "dos_imgui_menu.h"
 +
 +#if defined(NDS_HAVE_SDL3)
@@ -10015,13 +10015,20 @@ index 0000000..8973a9c
 +    c[ImGuiCol_TableRowBgAlt] = ImVec4(0.10f, 0.13f, 0.18f, 0.50f);
 +}
 +
-+void begin_section(const char* title, ImFont* heading_font) {
-+    ImGui::Spacing();
-+    if (heading_font) ImGui::PushFont(heading_font);
-+    ImGui::TextColored(ImVec4(0.32f, 0.80f, 0.98f, 1.00f), "%s", title);
-+    if (heading_font) ImGui::PopFont();
-+    ImGui::Separator();
-+    ImGui::Spacing();
++bool same_line_if_fits(float next_item_w) {
++    const float right_edge = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
++    const float next_x = ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x;
++    if (next_x + next_item_w <= right_edge) {
++        ImGui::SameLine();
++        return true;
++    }
++    return false;
++}
++
++float responsive_w(float desired_w, float min_w = 120.0f) {
++    const float avail = ImGui::GetContentRegionAvail().x;
++    if (avail <= 0.0f) return desired_w;
++    return std::min(desired_w, std::max(min_w, avail));
 +}
 +
 +template <typename EnumT, size_t N>
@@ -10527,311 +10534,16 @@ index 0000000..8973a9c
 +    NdsFrontendOptions* opt = ctx.options;
 +    if (!opt) return;
 +
-+    begin_section(dos_tr(lang, DosStrId::SecVisualPresets), heading_font);
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetModernHd))) {
-+        opt->dos.hd_filter = DosHdFilter::Pixellate;
-+        opt->dos.anti_dither = false;
-+        opt->dos.color_mode = DosColorMode::VividHd;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::Off;
-+        opt->dos.post_fx_intensity_pct = 100;
-+        opt->dos.crt_curvature_pct = 0;
-+        opt->dos.brightness_pct = 100;
-+        opt->dos.contrast_pct = 100;
-+        opt->dos.saturation_pct = 100;
-+        opt->dos.gamma_pct = 100;
-+        opt->dos.color_temp = 0;
-+        opt->dos.bloom_pct = 0;
-+        opt->dos.vignette_pct = 0;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetModernHd),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetHd2dRemaster))) {
-+        opt->dos.hd_filter = DosHdFilter::Pixellate;
-+        opt->dos.anti_dither = true;
-+        opt->dos.color_mode = DosColorMode::VividHd;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::Off;
-+        opt->dos.post_fx_intensity_pct = 100;
-+        opt->dos.crt_curvature_pct = 0;
-+        opt->dos.brightness_pct = 102;
-+        opt->dos.contrast_pct = 104;
-+        opt->dos.saturation_pct = 104;
-+        opt->dos.gamma_pct = 100;
-+        opt->dos.color_temp = 4;
-+        opt->dos.bloom_pct = 28;
-+        opt->dos.vignette_pct = 10;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetHd2dRemaster),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetVectorHd))) {
-+        opt->dos.hd_filter = DosHdFilter::ScaleFxHybrid;
-+        opt->dos.anti_dither = true;
-+        opt->dos.color_mode = DosColorMode::VividHd;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::Off;
-+        opt->dos.post_fx_intensity_pct = 100;
-+        opt->dos.crt_curvature_pct = 0;
-+        opt->dos.brightness_pct = 100;
-+        opt->dos.contrast_pct = 102;
-+        opt->dos.saturation_pct = 102;
-+        opt->dos.gamma_pct = 100;
-+        opt->dos.color_temp = 0;
-+        opt->dos.bloom_pct = 16;
-+        opt->dos.vignette_pct = 0;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetVectorHd),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetPixelPurist))) {
-+        opt->dos.hd_filter = DosHdFilter::Pixellate;
-+        opt->dos.anti_dither = false;
-+        opt->dos.color_mode = DosColorMode::Native;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::Off;
-+        opt->dos.post_fx_intensity_pct = 100;
-+        opt->dos.crt_curvature_pct = 0;
-+        opt->dos.brightness_pct = 100;
-+        opt->dos.contrast_pct = 100;
-+        opt->dos.saturation_pct = 100;
-+        opt->dos.gamma_pct = 100;
-+        opt->dos.color_temp = 0;
-+        opt->dos.bloom_pct = 0;
-+        opt->dos.vignette_pct = 0;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetPixelPurist),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetClassicCrt))) {
-+        opt->dos.hd_filter = DosHdFilter::BandlimitedPixel;
-+        opt->dos.anti_dither = true;
-+        opt->dos.color_mode = DosColorMode::DsAuthentic;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::Crt;
-+        opt->dos.post_fx_intensity_pct = 85;
-+        opt->dos.crt_curvature_pct = 12;
-+        opt->dos.brightness_pct = 104;
-+        opt->dos.contrast_pct = 102;
-+        opt->dos.saturation_pct = 100;
-+        opt->dos.gamma_pct = 100;
-+        opt->dos.color_temp = 6;
-+        opt->dos.bloom_pct = 18;
-+        opt->dos.vignette_pct = 12;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetClassicCrt),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::PresetDsHandheld))) {
-+        opt->dos.hd_filter = DosHdFilter::Pixellate;
-+        opt->dos.anti_dither = false;
-+        opt->dos.color_mode = DosColorMode::DsAuthentic;
-+        opt->dos.sharpen = DosSharpenMode::Off;
-+        opt->dos.post_fx = DosPostFx::LcdGrid;
-+        opt->dos.post_fx_intensity_pct = 75;
-+        opt->dos.crt_curvature_pct = 0;
-+        opt->dos.brightness_pct = 100;
-+        opt->dos.contrast_pct = 100;
-+        opt->dos.saturation_pct = 100;
-+        opt->dos.gamma_pct = 106;
-+        opt->dos.color_temp = 0;
-+        opt->dos.bloom_pct = 0;
-+        opt->dos.vignette_pct = 0;
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::PresetDsHandheld),
-+                        dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecGpuBackend), heading_font);
-+    static constexpr std::array<DosRenderDriver, 6> kDrivers = {
-+        DosRenderDriver::Auto, DosRenderDriver::Direct3D12,
-+        DosRenderDriver::Direct3D11, DosRenderDriver::Direct3D9,
-+        DosRenderDriver::OpenGL, DosRenderDriver::Vulkan};
-+    static constexpr std::array<DosStrId, 6> kDriverNames = {
-+        DosStrId::DrvAuto, DosStrId::DrvDx12, DosStrId::DrvDx11,
-+        DosStrId::DrvDx9, DosStrId::DrvOpenGL, DosStrId::DrvVulkan};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblRenderDriver), &opt->dos.render_driver,
-+                   kDrivers, kDriverNames, lang)) {
-+        mark_dirty(ctx, true);
-+        self.push_toast(dos_tr(lang, DosStrId::LblRenderDriver),
-+                        dos_tr(lang, DosStrId::ToastDriverNote), 3.0);
-+    }
-+    ImGui::TextDisabled("%s: %s  (%s)",
-+                        dos_tr(lang, DosStrId::LblActiveBackend),
-+                        ctx.active_driver ? ctx.active_driver : "auto",
-+                        ctx.active_shader_format ? ctx.active_shader_format : "none");
-+    if (opt->dos.render_driver == DosRenderDriver::Direct3D11 ||
-+        opt->dos.render_driver == DosRenderDriver::Direct3D9 ||
-+        opt->dos.render_driver == DosRenderDriver::OpenGL) {
-+        ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintCpuFallbackDriver));
-+    }
-+    static constexpr std::array<DosVsyncMode, 4> kVsyncModes = {
-+        DosVsyncMode::Off, DosVsyncMode::On, DosVsyncMode::Adaptive, DosVsyncMode::Sync60Hz};
-+    static constexpr std::array<DosStrId, 4> kVsyncNames = {
-+        DosStrId::VsyncOff, DosStrId::VsyncOn, DosStrId::VsyncAdaptive, DosStrId::VsyncSync60Hz};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblVsync), &opt->dos.vsync_mode,
-+                   kVsyncModes, kVsyncNames, lang)) {
-+        opt->dos.vsync = (opt->dos.vsync_mode != DosVsyncMode::Off);
-+        mark_dirty(ctx, true);
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecFilters), heading_font);
-+    // Lista curada: 3 nitidos em luz linear + 3 modernos/vetoriais + 2 basicos.
-+    static constexpr std::array<DosHdFilter, 8> kFilters = {
-+        DosHdFilter::Pixellate, DosHdFilter::PixelAa,
-+        DosHdFilter::BandlimitedPixel, DosHdFilter::Mmpx,
-+        DosHdFilter::OmniScale, DosHdFilter::ScaleFxHybrid,
-+        DosHdFilter::Nearest, DosHdFilter::Bilinear};
-+    static constexpr std::array<DosStrId, 8> kFilterNames = {
-+        DosStrId::FilterPixellate, DosStrId::FilterPixelAa,
-+        DosStrId::FilterBandlimitedPixel, DosStrId::FilterMmpx,
-+        DosStrId::FilterOmniScale, DosStrId::FilterScaleFxHybrid,
-+        DosStrId::FilterNearest, DosStrId::FilterBilinear};
-+    const char* filter_preview = dos_tr(lang, DosStrId::FilterPixellate);
-+    int curated_filter_idx = -1;
-+    if (opt->dos.hd_filter == DosHdFilter::SharpBilinear) {
-+        curated_filter_idx = 0;
-+        filter_preview = dos_tr(lang, DosStrId::FilterPixellate);
-+    } else if (opt->dos.hd_filter == DosHdFilter::Xbr2x) {
-+        filter_preview = dos_tr(lang, DosStrId::FilterXbr2x);
-+    } else if (opt->dos.hd_filter == DosHdFilter::Scale2x) {
-+        filter_preview = dos_tr(lang, DosStrId::FilterScale2x);
-+    } else {
-+        for (size_t i = 0; i < kFilters.size(); ++i) {
-+            if (kFilters[i] == opt->dos.hd_filter) {
-+                curated_filter_idx = static_cast<int>(i);
-+                filter_preview = dos_tr(lang, kFilterNames[i]);
-+                break;
-+            }
-+        }
-+    }
-+    if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblHdFilter), filter_preview)) {
-+        for (size_t i = 0; i < kFilters.size(); ++i) {
-+            const bool selected = (curated_filter_idx == static_cast<int>(i));
-+            if (ImGui::Selectable(dos_tr(lang, kFilterNames[i]), selected)) {
-+                opt->dos.hd_filter = kFilters[i];
-+                mark_dirty(ctx, true);
-+            }
-+            if (selected) ImGui::SetItemDefaultFocus();
-+        }
-+        ImGui::EndCombo();
-+    }
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAntiDither), &opt->dos.anti_dither)) {
-+        mark_dirty(ctx, false);
-+    }
-+    ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::HintAntiDither));
-+
-+    static constexpr std::array<DosColorMode, 3> kColors = {
-+        DosColorMode::VividHd, DosColorMode::Native, DosColorMode::DsAuthentic};
-+    static constexpr std::array<DosStrId, 3> kColorNames = {
-+        DosStrId::ColorVivid, DosStrId::ColorNative, DosStrId::ColorDsAuthentic};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblColorMode), &opt->dos.color_mode,
-+                   kColors, kColorNames, lang)) {
-+        mark_dirty(ctx, false);
-+    }
-+
-+    static constexpr std::array<DosPostFx, 4> kPostFx = {
-+        DosPostFx::Off, DosPostFx::ScanlinesLight, DosPostFx::Crt, DosPostFx::LcdGrid};
-+    static constexpr std::array<DosStrId, 4> kPostFxNames = {
-+        DosStrId::FxOff, DosStrId::FxScanlines, DosStrId::FxCrt, DosStrId::FxLcdGrid};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblPostFx), &opt->dos.post_fx,
-+                   kPostFx, kPostFxNames, lang)) {
-+        if (opt->dos.post_fx != DosPostFx::Crt) {
++    if (dos_ui_begin_card("##CardVisualPresets", dos_tr(lang, DosStrId::SecVisualPresets),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetModernHd))) {
++            opt->dos.hd_filter = DosHdFilter::Pixellate;
++            opt->dos.anti_dither = false;
++            opt->dos.color_mode = DosColorMode::VividHd;
++            opt->dos.sharpen = DosSharpenMode::Off;
++            opt->dos.post_fx = DosPostFx::Off;
++            opt->dos.post_fx_intensity_pct = 100;
 +            opt->dos.crt_curvature_pct = 0;
-+        }
-+        mark_dirty(ctx, false);
-+    }
-+    if (opt->dos.post_fx == DosPostFx::Off) ImGui::BeginDisabled();
-+    int fx_int = opt->dos.post_fx_intensity_pct;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPostFxIntensity), &fx_int, 0, 100, "%d%%")) {
-+        opt->dos.post_fx_intensity_pct = static_cast<uint8_t>(fx_int);
-+        mark_dirty(ctx, false);
-+    }
-+    if (opt->dos.post_fx == DosPostFx::Off) ImGui::EndDisabled();
-+    const bool crt_active = (opt->dos.post_fx == DosPostFx::Crt);
-+    if (!crt_active) ImGui::BeginDisabled();
-+    int curv = opt->dos.crt_curvature_pct;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblCrtCurvature), &curv, 0, 30, "%d%%")) {
-+        opt->dos.crt_curvature_pct = static_cast<uint8_t>(curv);
-+        mark_dirty(ctx, false);
-+    }
-+    if (!crt_active) ImGui::EndDisabled();
-+
-+    begin_section(dos_tr(lang, DosStrId::Sec3dEngine), heading_font);
-+    static constexpr const char* kIntResLabels[] = {"1x Native", "2x HD", "3x HD", "4x Ultra HD"};
-+    int int_res_idx = std::clamp(static_cast<int>(opt->internal_resolution) - 1, 0, 3);
-+    if (ImGui::Combo(dos_tr(lang, DosStrId::LblInternalRes), &int_res_idx, kIntResLabels, 4)) {
-+        opt->internal_resolution = static_cast<uint8_t>(int_res_idx + 1);
-+        mark_dirty(ctx, false);
-+    }
-+    static constexpr const char* kTexLabels[] = {"1x Off", "2x", "4x"};
-+    int tex_idx = (opt->texture_upscale >= 4) ? 2 : (opt->texture_upscale >= 2 ? 1 : 0);
-+    if (ImGui::Combo(dos_tr(lang, DosStrId::LblTextureUpscale), &tex_idx, kTexLabels, 3)) {
-+        opt->texture_upscale = (tex_idx == 2) ? 4 : (tex_idx == 1 ? 2 : 1);
-+        mark_dirty(ctx, false);
-+    }
-+    static constexpr const char* kMsaaLabels[] = {"Off (1x)", "2x MSAA", "4x MSAA", "8x MSAA"};
-+    static constexpr uint8_t kMsaaVals[] = {0, 2, 4, 8};
-+    int msaa_idx = (opt->antialiasing >= 8) ? 3 : (opt->antialiasing >= 4 ? 2 : (opt->antialiasing >= 2 ? 1 : 0));
-+    if (ImGui::Combo(dos_tr(lang, DosStrId::LblMsaa), &msaa_idx, kMsaaLabels, 4)) {
-+        opt->antialiasing = kMsaaVals[msaa_idx];
-+        opt->dos.antialiasing = opt->antialiasing;
-+        mark_dirty(ctx, false);
-+        self.push_toast(dos_tr(lang, DosStrId::LblMsaa),
-+                        dos_tr(lang, DosStrId::ToastDriverNote), 2.5);
-+    }
-+
-+    ImGui::Spacing();
-+    if (ImGui::CollapsingHeader(dos_tr(lang, DosStrId::SecColorTuning))) {
-+        int br = opt->dos.brightness_pct;
-+        int co = opt->dos.contrast_pct;
-+        int sa = opt->dos.saturation_pct;
-+        int ga = opt->dos.gamma_pct;
-+        int ct = opt->dos.color_temp;
-+        int bl = opt->dos.bloom_pct;
-+        int vi = opt->dos.vignette_pct;
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblBrightness), &br, 80, 130, "%d%%")) {
-+            opt->dos.brightness_pct = static_cast<uint8_t>(br);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblContrast), &co, 80, 130, "%d%%")) {
-+            opt->dos.contrast_pct = static_cast<uint8_t>(co);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblSaturation), &sa, 70, 140, "%d%%")) {
-+            opt->dos.saturation_pct = static_cast<uint8_t>(sa);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblGamma), &ga, 70, 150, "%d%%")) {
-+            opt->dos.gamma_pct = static_cast<uint8_t>(ga);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblColorTemp), &ct, -30, 30, "%+d")) {
-+            opt->dos.color_temp = static_cast<int8_t>(ct);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblBloom), &bl, 0, 50, "%d%%")) {
-+            opt->dos.bloom_pct = static_cast<uint8_t>(bl);
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblVignette), &vi, 0, 50, "%d%%")) {
-+            opt->dos.vignette_pct = static_cast<uint8_t>(vi);
-+            mark_dirty(ctx, false);
-+        }
-+        static constexpr std::array<DosSharpenMode, 3> kSharpen = {
-+            DosSharpenMode::Off, DosSharpenMode::Subtle, DosSharpenMode::Strong};
-+        static constexpr std::array<DosStrId, 3> kSharpenNames = {
-+            DosStrId::SharpenOff, DosStrId::SharpenSubtle, DosStrId::SharpenStrong};
-+        if (combo_enum(dos_tr(lang, DosStrId::LblSharpen), &opt->dos.sharpen,
-+                       kSharpen, kSharpenNames, lang)) {
-+            mark_dirty(ctx, false);
-+        }
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnResetImageTuning))) {
 +            opt->dos.brightness_pct = 100;
 +            opt->dos.contrast_pct = 100;
 +            opt->dos.saturation_pct = 100;
@@ -10839,246 +10551,581 @@ index 0000000..8973a9c
 +            opt->dos.color_temp = 0;
 +            opt->dos.bloom_pct = 0;
 +            opt->dos.vignette_pct = 0;
-+            opt->dos.crt_curvature_pct = 0;
-+            opt->dos.post_fx_intensity_pct = 100;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetModernHd),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
++        }
++        same_line_if_fits(165.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetHd2dRemaster))) {
++            opt->dos.hd_filter = DosHdFilter::Pixellate;
++            opt->dos.anti_dither = true;
++            opt->dos.color_mode = DosColorMode::VividHd;
 +            opt->dos.sharpen = DosSharpenMode::Off;
-+            mark_dirty(ctx, false);
++            opt->dos.post_fx = DosPostFx::Off;
++            opt->dos.post_fx_intensity_pct = 100;
++            opt->dos.crt_curvature_pct = 0;
++            opt->dos.brightness_pct = 102;
++            opt->dos.contrast_pct = 104;
++            opt->dos.saturation_pct = 104;
++            opt->dos.gamma_pct = 100;
++            opt->dos.color_temp = 4;
++            opt->dos.bloom_pct = 28;
++            opt->dos.vignette_pct = 10;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetHd2dRemaster),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
++        }
++        same_line_if_fits(145.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetVectorHd))) {
++            opt->dos.hd_filter = DosHdFilter::ScaleFxHybrid;
++            opt->dos.anti_dither = true;
++            opt->dos.color_mode = DosColorMode::VividHd;
++            opt->dos.sharpen = DosSharpenMode::Off;
++            opt->dos.post_fx = DosPostFx::Off;
++            opt->dos.post_fx_intensity_pct = 100;
++            opt->dos.crt_curvature_pct = 0;
++            opt->dos.brightness_pct = 100;
++            opt->dos.contrast_pct = 102;
++            opt->dos.saturation_pct = 102;
++            opt->dos.gamma_pct = 100;
++            opt->dos.color_temp = 0;
++            opt->dos.bloom_pct = 16;
++            opt->dos.vignette_pct = 0;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetVectorHd),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
++        }
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetPixelPurist))) {
++            opt->dos.hd_filter = DosHdFilter::Pixellate;
++            opt->dos.anti_dither = false;
++            opt->dos.color_mode = DosColorMode::Native;
++            opt->dos.sharpen = DosSharpenMode::Off;
++            opt->dos.post_fx = DosPostFx::Off;
++            opt->dos.post_fx_intensity_pct = 100;
++            opt->dos.crt_curvature_pct = 0;
++            opt->dos.brightness_pct = 100;
++            opt->dos.contrast_pct = 100;
++            opt->dos.saturation_pct = 100;
++            opt->dos.gamma_pct = 100;
++            opt->dos.color_temp = 0;
++            opt->dos.bloom_pct = 0;
++            opt->dos.vignette_pct = 0;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetPixelPurist),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
++        }
++        same_line_if_fits(140.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetClassicCrt))) {
++            opt->dos.hd_filter = DosHdFilter::BandlimitedPixel;
++            opt->dos.anti_dither = true;
++            opt->dos.color_mode = DosColorMode::DsAuthentic;
++            opt->dos.sharpen = DosSharpenMode::Off;
++            opt->dos.post_fx = DosPostFx::Crt;
++            opt->dos.post_fx_intensity_pct = 85;
++            opt->dos.crt_curvature_pct = 12;
++            opt->dos.brightness_pct = 104;
++            opt->dos.contrast_pct = 102;
++            opt->dos.saturation_pct = 100;
++            opt->dos.gamma_pct = 100;
++            opt->dos.color_temp = 6;
++            opt->dos.bloom_pct = 18;
++            opt->dos.vignette_pct = 12;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetClassicCrt),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
++        }
++        same_line_if_fits(140.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::PresetDsHandheld))) {
++            opt->dos.hd_filter = DosHdFilter::Pixellate;
++            opt->dos.anti_dither = false;
++            opt->dos.color_mode = DosColorMode::DsAuthentic;
++            opt->dos.sharpen = DosSharpenMode::Off;
++            opt->dos.post_fx = DosPostFx::LcdGrid;
++            opt->dos.post_fx_intensity_pct = 75;
++            opt->dos.crt_curvature_pct = 0;
++            opt->dos.brightness_pct = 100;
++            opt->dos.contrast_pct = 100;
++            opt->dos.saturation_pct = 100;
++            opt->dos.gamma_pct = 106;
++            opt->dos.color_temp = 0;
++            opt->dos.bloom_pct = 0;
++            opt->dos.vignette_pct = 0;
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::PresetDsHandheld),
++                            dos_tr(lang, DosStrId::ToastVisualPresetApplied), 2.0);
 +        }
 +    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardGpuBackend", dos_tr(lang, DosStrId::SecGpuBackend),
++                          ctx.active_driver ? ctx.active_driver : "auto",
++                          DosUiBadgeTone::Accent, heading_font)) {
++        static constexpr std::array<DosRenderDriver, 6> kDrivers = {
++            DosRenderDriver::Auto, DosRenderDriver::Direct3D12,
++            DosRenderDriver::Direct3D11, DosRenderDriver::Direct3D9,
++            DosRenderDriver::OpenGL, DosRenderDriver::Vulkan};
++        static constexpr std::array<DosStrId, 6> kDriverNames = {
++            DosStrId::DrvAuto, DosStrId::DrvDx12, DosStrId::DrvDx11,
++            DosStrId::DrvDx9, DosStrId::DrvOpenGL, DosStrId::DrvVulkan};
++        if (combo_enum(dos_tr(lang, DosStrId::LblRenderDriver), &opt->dos.render_driver,
++                       kDrivers, kDriverNames, lang)) {
++            mark_dirty(ctx, true);
++            self.push_toast(dos_tr(lang, DosStrId::LblRenderDriver),
++                            dos_tr(lang, DosStrId::ToastDriverNote), 3.0);
++        }
++        ImGui::TextDisabled("%s: %s  (%s)",
++                            dos_tr(lang, DosStrId::LblActiveBackend),
++                            ctx.active_driver ? ctx.active_driver : "auto",
++                            ctx.active_shader_format ? ctx.active_shader_format : "none");
++        if (opt->dos.render_driver == DosRenderDriver::Direct3D11 ||
++            opt->dos.render_driver == DosRenderDriver::Direct3D9 ||
++            opt->dos.render_driver == DosRenderDriver::OpenGL) {
++            ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::HintCpuFallbackDriver));
++        }
++        static constexpr std::array<DosVsyncMode, 4> kVsyncModes = {
++            DosVsyncMode::Off, DosVsyncMode::On, DosVsyncMode::Adaptive, DosVsyncMode::Sync60Hz};
++        static constexpr std::array<DosStrId, 4> kVsyncNames = {
++            DosStrId::VsyncOff, DosStrId::VsyncOn, DosStrId::VsyncAdaptive, DosStrId::VsyncSync60Hz};
++        if (combo_enum(dos_tr(lang, DosStrId::LblVsync), &opt->dos.vsync_mode,
++                       kVsyncModes, kVsyncNames, lang)) {
++            opt->dos.vsync = (opt->dos.vsync_mode != DosVsyncMode::Off);
++            mark_dirty(ctx, true);
++        }
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardFilters", dos_tr(lang, DosStrId::SecFilters),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        // Lista curada: 3 nitidos em luz linear + 3 modernos/vetoriais + 2 basicos.
++        static constexpr std::array<DosHdFilter, 8> kFilters = {
++            DosHdFilter::Pixellate, DosHdFilter::PixelAa,
++            DosHdFilter::BandlimitedPixel, DosHdFilter::Mmpx,
++            DosHdFilter::OmniScale, DosHdFilter::ScaleFxHybrid,
++            DosHdFilter::Nearest, DosHdFilter::Bilinear};
++        static constexpr std::array<DosStrId, 8> kFilterNames = {
++            DosStrId::FilterPixellate, DosStrId::FilterPixelAa,
++            DosStrId::FilterBandlimitedPixel, DosStrId::FilterMmpx,
++            DosStrId::FilterOmniScale, DosStrId::FilterScaleFxHybrid,
++            DosStrId::FilterNearest, DosStrId::FilterBilinear};
++        const char* filter_preview = dos_tr(lang, DosStrId::FilterPixellate);
++        int curated_filter_idx = -1;
++        if (opt->dos.hd_filter == DosHdFilter::SharpBilinear) {
++            curated_filter_idx = 0;
++            filter_preview = dos_tr(lang, DosStrId::FilterPixellate);
++        } else if (opt->dos.hd_filter == DosHdFilter::Xbr2x) {
++            filter_preview = dos_tr(lang, DosStrId::FilterXbr2x);
++        } else if (opt->dos.hd_filter == DosHdFilter::Scale2x) {
++            filter_preview = dos_tr(lang, DosStrId::FilterScale2x);
++        } else {
++            for (size_t i = 0; i < kFilters.size(); ++i) {
++                if (kFilters[i] == opt->dos.hd_filter) {
++                    curated_filter_idx = static_cast<int>(i);
++                    filter_preview = dos_tr(lang, kFilterNames[i]);
++                    break;
++                }
++            }
++        }
++        if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblHdFilter), filter_preview)) {
++            for (size_t i = 0; i < kFilters.size(); ++i) {
++                const bool selected = (curated_filter_idx == static_cast<int>(i));
++                if (ImGui::Selectable(dos_tr(lang, kFilterNames[i]), selected)) {
++                    opt->dos.hd_filter = kFilters[i];
++                    mark_dirty(ctx, true);
++                }
++                if (selected) ImGui::SetItemDefaultFocus();
++            }
++            ImGui::EndCombo();
++        }
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAntiDither), &opt->dos.anti_dither)) {
++            mark_dirty(ctx, false);
++        }
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::HintAntiDither));
++
++        static constexpr std::array<DosColorMode, 3> kColors = {
++            DosColorMode::VividHd, DosColorMode::Native, DosColorMode::DsAuthentic};
++        static constexpr std::array<DosStrId, 3> kColorNames = {
++            DosStrId::ColorVivid, DosStrId::ColorNative, DosStrId::ColorDsAuthentic};
++        if (combo_enum(dos_tr(lang, DosStrId::LblColorMode), &opt->dos.color_mode,
++                       kColors, kColorNames, lang)) {
++            mark_dirty(ctx, false);
++        }
++
++        static constexpr std::array<DosPostFx, 4> kPostFx = {
++            DosPostFx::Off, DosPostFx::ScanlinesLight, DosPostFx::Crt, DosPostFx::LcdGrid};
++        static constexpr std::array<DosStrId, 4> kPostFxNames = {
++            DosStrId::FxOff, DosStrId::FxScanlines, DosStrId::FxCrt, DosStrId::FxLcdGrid};
++        if (combo_enum(dos_tr(lang, DosStrId::LblPostFx), &opt->dos.post_fx,
++                       kPostFx, kPostFxNames, lang)) {
++            if (opt->dos.post_fx != DosPostFx::Crt) {
++                opt->dos.crt_curvature_pct = 0;
++            }
++            mark_dirty(ctx, false);
++        }
++        if (opt->dos.post_fx == DosPostFx::Off) ImGui::BeginDisabled();
++        int fx_int = opt->dos.post_fx_intensity_pct;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblPostFxIntensity), &fx_int, 0, 100, "%d%%")) {
++            opt->dos.post_fx_intensity_pct = static_cast<uint8_t>(fx_int);
++            mark_dirty(ctx, false);
++        }
++        if (opt->dos.post_fx == DosPostFx::Off) ImGui::EndDisabled();
++        const bool crt_active = (opt->dos.post_fx == DosPostFx::Crt);
++        if (!crt_active) ImGui::BeginDisabled();
++        int curv = opt->dos.crt_curvature_pct;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblCrtCurvature), &curv, 0, 30, "%d%%")) {
++            opt->dos.crt_curvature_pct = static_cast<uint8_t>(curv);
++            mark_dirty(ctx, false);
++        }
++        if (!crt_active) ImGui::EndDisabled();
++    }
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##Card3dEngine", dos_tr(lang, DosStrId::Sec3dEngine),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        static constexpr const char* kIntResLabels[] = {"1x Native", "2x HD", "3x HD", "4x Ultra HD"};
++        int int_res_idx = std::clamp(static_cast<int>(opt->internal_resolution) - 1, 0, 3);
++        if (ImGui::Combo(dos_tr(lang, DosStrId::LblInternalRes), &int_res_idx, kIntResLabels, 4)) {
++            opt->internal_resolution = static_cast<uint8_t>(int_res_idx + 1);
++            mark_dirty(ctx, false);
++        }
++        static constexpr const char* kTexLabels[] = {"1x Off", "2x", "4x"};
++        int tex_idx = (opt->texture_upscale >= 4) ? 2 : (opt->texture_upscale >= 2 ? 1 : 0);
++        if (ImGui::Combo(dos_tr(lang, DosStrId::LblTextureUpscale), &tex_idx, kTexLabels, 3)) {
++            opt->texture_upscale = (tex_idx == 2) ? 4 : (tex_idx == 1 ? 2 : 1);
++            mark_dirty(ctx, false);
++        }
++        static constexpr const char* kMsaaLabels[] = {"Off (1x)", "2x MSAA", "4x MSAA", "8x MSAA"};
++        static constexpr uint8_t kMsaaVals[] = {0, 2, 4, 8};
++        int msaa_idx = (opt->antialiasing >= 8) ? 3 : (opt->antialiasing >= 4 ? 2 : (opt->antialiasing >= 2 ? 1 : 0));
++        if (ImGui::Combo(dos_tr(lang, DosStrId::LblMsaa), &msaa_idx, kMsaaLabels, 4)) {
++            opt->antialiasing = kMsaaVals[msaa_idx];
++            opt->dos.antialiasing = opt->antialiasing;
++            mark_dirty(ctx, false);
++            self.push_toast(dos_tr(lang, DosStrId::LblMsaa),
++                            dos_tr(lang, DosStrId::ToastDriverNote), 2.5);
++        }
++
++        ImGui::Spacing();
++        if (dos_ui_collapsible_section("##SecColorTuning", dos_tr(lang, DosStrId::SecColorTuning))) {
++            int br = opt->dos.brightness_pct;
++            int co = opt->dos.contrast_pct;
++            int sa = opt->dos.saturation_pct;
++            int ga = opt->dos.gamma_pct;
++            int ct = opt->dos.color_temp;
++            int bl = opt->dos.bloom_pct;
++            int vi = opt->dos.vignette_pct;
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblBrightness), &br, 80, 130, "%d%%")) {
++                opt->dos.brightness_pct = static_cast<uint8_t>(br);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblContrast), &co, 80, 130, "%d%%")) {
++                opt->dos.contrast_pct = static_cast<uint8_t>(co);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblSaturation), &sa, 70, 140, "%d%%")) {
++                opt->dos.saturation_pct = static_cast<uint8_t>(sa);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblGamma), &ga, 70, 150, "%d%%")) {
++                opt->dos.gamma_pct = static_cast<uint8_t>(ga);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblColorTemp), &ct, -30, 30, "%+d")) {
++                opt->dos.color_temp = static_cast<int8_t>(ct);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblBloom), &bl, 0, 50, "%d%%")) {
++                opt->dos.bloom_pct = static_cast<uint8_t>(bl);
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblVignette), &vi, 0, 50, "%d%%")) {
++                opt->dos.vignette_pct = static_cast<uint8_t>(vi);
++                mark_dirty(ctx, false);
++            }
++            static constexpr std::array<DosSharpenMode, 3> kSharpen = {
++                DosSharpenMode::Off, DosSharpenMode::Subtle, DosSharpenMode::Strong};
++            static constexpr std::array<DosStrId, 3> kSharpenNames = {
++                DosStrId::SharpenOff, DosStrId::SharpenSubtle, DosStrId::SharpenStrong};
++            if (combo_enum(dos_tr(lang, DosStrId::LblSharpen), &opt->dos.sharpen,
++                           kSharpen, kSharpenNames, lang)) {
++                mark_dirty(ctx, false);
++            }
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnResetImageTuning))) {
++                opt->dos.brightness_pct = 100;
++                opt->dos.contrast_pct = 100;
++                opt->dos.saturation_pct = 100;
++                opt->dos.gamma_pct = 100;
++                opt->dos.color_temp = 0;
++                opt->dos.bloom_pct = 0;
++                opt->dos.vignette_pct = 0;
++                opt->dos.crt_curvature_pct = 0;
++                opt->dos.post_fx_intensity_pct = 100;
++                opt->dos.sharpen = DosSharpenMode::Off;
++                mark_dirty(ctx, false);
++            }
++        }
++    }
++    dos_ui_end_card();
 +}
 +
 +void draw_tab_audio(DosImGuiMenuContext& ctx, DosLanguage lang, ImFont* heading_font) {
 +    NdsFrontendOptions* opt = ctx.options;
 +    if (!opt) return;
 +
-+    begin_section(dos_tr(lang, DosStrId::SecAudioMix), heading_font);
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAudioEnabled), &opt->dos.audio_enabled)) {
-+        mark_dirty(ctx, false);
-+    }
-+    static constexpr std::array<DosAudioMode, 4> kAudioModes = {
-+        DosAudioMode::WarmStereoHd, DosAudioMode::NativeDs,
-+        DosAudioMode::LowPassClean, DosAudioMode::GothicReverb};
-+    static constexpr std::array<DosStrId, 4> kAudioNames = {
-+        DosStrId::AudioWarmStereo, DosStrId::AudioNative,
-+        DosStrId::AudioLowPass, DosStrId::AudioGothicReverb};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblAudioMode), &opt->dos.audio_mode,
-+                   kAudioModes, kAudioNames, lang)) {
-+        mark_dirty(ctx, false);
-+    }
-+    int vol = opt->dos.audio_volume;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblVolume), &vol, 0, 150, "%d%%")) {
-+        opt->dos.audio_volume = static_cast<uint8_t>(vol);
-+        mark_dirty(ctx, false);
-+    }
-+    int fx = opt->dos.audio_fx_pct;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblAudioFx), &fx, 0, 150, "%d%%")) {
-+        opt->dos.audio_fx_pct = static_cast<uint8_t>(fx);
-+        mark_dirty(ctx, false);
-+    }
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMuteUnfocused),
-+                        &opt->dos.mute_unfocused)) {
-+        mark_dirty(ctx, false);
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecCustomMusic), heading_font);
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblCustomMusicEnabled),
-+                        &opt->dos.custom_music_enabled)) {
-+        dos_custom_music_set_enabled(opt->dos.custom_music_enabled);
-+        mark_dirty(ctx, false);
-+    }
-+    int cm_vol = opt->dos.custom_music_volume;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblCustomMusicVolume), &cm_vol, 0, 150, "%d%%")) {
-+        opt->dos.custom_music_volume = static_cast<uint8_t>(cm_vol);
-+        mark_dirty(ctx, false);
-+    }
-+    const DosCustomMusicStatus cm_st = dos_custom_music_status();
-+    ImGui::Text("%s: %s",
-+                dos_tr(lang, DosStrId::LblCustomMusicNowPlaying),
-+                cm_st.active_bgm_label.empty() ? "-" : cm_st.active_bgm_label.c_str());
-+    if (cm_st.playing_custom) {
-+        if (cm_st.jukebox_enabled && !cm_st.jukebox_playlist.empty()) {
-+            ImGui::TextColored(ImVec4(0.32f, 0.90f, 0.48f, 1.0f),
-+                               "[JUKEBOX %zu/%zu] %s",
-+                               cm_st.jukebox_index + 1u,
-+                               cm_st.jukebox_playlist.size(),
-+                               cm_st.custom_file_label.c_str());
-+        } else {
-+            ImGui::TextColored(ImVec4(0.32f, 0.90f, 0.48f, 1.0f),
-+                               "Custom track active: %s (%zu mapped, %zu files)",
-+                               cm_st.custom_file_label.c_str(),
-+                               cm_st.installed_tracks,
-+                               cm_st.available_files.size());
++    if (dos_ui_begin_card("##CardAudioMix", dos_tr(lang, DosStrId::SecAudioMix),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAudioEnabled), &opt->dos.audio_enabled)) {
++            mark_dirty(ctx, false);
 +        }
-+    } else {
-+        ImGui::TextDisabled("Audio files: %zu  |  Mapped stages: %zu  |  Dir: %s",
-+                            cm_st.available_files.size(),
-+                            cm_st.installed_tracks,
-+                            cm_st.music_dir.empty() ? "(not configured)" : cm_st.music_dir.c_str());
++        static constexpr std::array<DosAudioMode, 4> kAudioModes = {
++            DosAudioMode::WarmStereoHd, DosAudioMode::NativeDs,
++            DosAudioMode::LowPassClean, DosAudioMode::GothicReverb};
++        static constexpr std::array<DosStrId, 4> kAudioNames = {
++            DosStrId::AudioWarmStereo, DosStrId::AudioNative,
++            DosStrId::AudioLowPass, DosStrId::AudioGothicReverb};
++        if (combo_enum(dos_tr(lang, DosStrId::LblAudioMode), &opt->dos.audio_mode,
++                       kAudioModes, kAudioNames, lang)) {
++            mark_dirty(ctx, false);
++        }
++        int vol = opt->dos.audio_volume;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblVolume), &vol, 0, 150, "%d%%")) {
++            opt->dos.audio_volume = static_cast<uint8_t>(vol);
++            mark_dirty(ctx, false);
++        }
++        int fx = opt->dos.audio_fx_pct;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblAudioFx), &fx, 0, 150, "%d%%")) {
++            opt->dos.audio_fx_pct = static_cast<uint8_t>(fx);
++            mark_dirty(ctx, false);
++        }
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMuteUnfocused),
++                            &opt->dos.mute_unfocused)) {
++            mark_dirty(ctx, false);
++        }
 +    }
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnRescanMusic), ImVec2(240.0f, 0.0f))) {
-+        dos_custom_music_rescan();
-+    }
-+    ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::LblCustomMusicFolderHint));
++    dos_ui_end_card();
++    ImGui::Spacing();
 +
-+    if (cm_st.available_files.empty()) {
++    const DosCustomMusicStatus cm_st = dos_custom_music_status();
++    if (dos_ui_begin_card("##CardCustomMusic", dos_tr(lang, DosStrId::SecCustomMusic),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblCustomMusicEnabled),
++                            &opt->dos.custom_music_enabled)) {
++            dos_custom_music_set_enabled(opt->dos.custom_music_enabled);
++            mark_dirty(ctx, false);
++        }
++        int cm_vol = opt->dos.custom_music_volume;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblCustomMusicVolume), &cm_vol, 0, 150, "%d%%")) {
++            opt->dos.custom_music_volume = static_cast<uint8_t>(cm_vol);
++            mark_dirty(ctx, false);
++        }
++        ImGui::TextWrapped("%s: %s",
++                           dos_tr(lang, DosStrId::LblCustomMusicNowPlaying),
++                           cm_st.active_bgm_label.empty() ? "-" : cm_st.active_bgm_label.c_str());
++        if (cm_st.playing_custom) {
++            if (cm_st.jukebox_enabled && !cm_st.jukebox_playlist.empty()) {
++                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.32f, 0.90f, 0.48f, 1.0f));
++                ImGui::TextWrapped("[JUKEBOX %zu/%zu] %s",
++                                   cm_st.jukebox_index + 1u,
++                                   cm_st.jukebox_playlist.size(),
++                                   cm_st.custom_file_label.c_str());
++                ImGui::PopStyleColor();
++            } else {
++                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.32f, 0.90f, 0.48f, 1.0f));
++                ImGui::TextWrapped("Custom track active: %s (%zu mapped, %zu files)",
++                                   cm_st.custom_file_label.c_str(),
++                                   cm_st.installed_tracks,
++                                   cm_st.available_files.size());
++                ImGui::PopStyleColor();
++            }
++        } else {
++            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++            ImGui::TextWrapped("Audio files: %zu  |  Mapped stages: %zu  |  Dir: %s",
++                               cm_st.available_files.size(),
++                               cm_st.installed_tracks,
++                               cm_st.music_dir.empty() ? "(not configured)" : cm_st.music_dir.c_str());
++            ImGui::PopStyleColor();
++        }
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnRescanMusic),
++                          ImVec2(responsive_w(240.0f), 0.0f))) {
++            dos_custom_music_rescan();
++        }
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::LblCustomMusicFolderHint));
++        if (cm_st.available_files.empty()) {
++            ImGui::Spacing();
++            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.30f, 1.0f));
++            ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::LblMusicNoFilesHint));
++            ImGui::PopStyleColor();
++        }
++    }
++    dos_ui_end_card();
++
++    if (!cm_st.available_files.empty()) {
 +        ImGui::Spacing();
-+        ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.30f, 1.0f), "%s",
-+                           dos_tr(lang, DosStrId::LblMusicNoFilesHint));
-+    } else {
-+        // --- Global Jukebox / Playlist (mutes ALL DS BGM) ---
-+        begin_section(dos_tr(lang, DosStrId::SecMusicJukebox), heading_font);
 +        bool jb_enabled = cm_st.jukebox_enabled;
 +        bool jb_shuffle = cm_st.jukebox_shuffle;
 +        std::vector<std::string> jb_playlist = cm_st.jukebox_playlist;
 +        bool jb_changed = false;
 +
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMusicJukeboxEnabled), &jb_enabled)) {
-+            if (jb_enabled && jb_playlist.empty()) {
-+                jb_playlist = cm_st.available_files;
++        if (dos_ui_begin_card("##CardMusicJukebox", dos_tr(lang, DosStrId::SecMusicJukebox),
++                              jb_enabled ? "ON" : "OFF",
++                              jb_enabled ? DosUiBadgeTone::Success : DosUiBadgeTone::Neutral,
++                              heading_font)) {
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMusicJukeboxEnabled), &jb_enabled)) {
++                if (jb_enabled && jb_playlist.empty()) {
++                    jb_playlist = cm_st.available_files;
++                }
++                jb_changed = true;
 +            }
-+            jb_changed = true;
-+        }
-+        ImGui::SameLine();
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMusicJukeboxShuffle), &jb_shuffle)) {
-+            jb_changed = true;
-+        }
-+        ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::LblMusicJukeboxHint));
++            same_line_if_fits(120.0f);
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblMusicJukeboxShuffle), &jb_shuffle)) {
++                jb_changed = true;
++            }
++            ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::LblMusicJukeboxHint));
 +
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicPrev), ImVec2(90.0f, 0.0f))) {
-+            dos_custom_music_jukebox_prev();
-+        }
-+        ImGui::SameLine();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicNext), ImVec2(90.0f, 0.0f))) {
-+            dos_custom_music_jukebox_next();
-+        }
-+        ImGui::SameLine();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicSelectAll), ImVec2(110.0f, 0.0f))) {
-+            jb_playlist = cm_st.available_files;
-+            jb_changed = true;
-+        }
-+        ImGui::SameLine();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicClearPlaylist), ImVec2(90.0f, 0.0f))) {
-+            jb_playlist.clear();
-+            jb_enabled = false;
-+            jb_changed = true;
-+        }
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicPrev), ImVec2(90.0f, 0.0f))) {
++                dos_custom_music_jukebox_prev();
++            }
++            same_line_if_fits(90.0f);
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicNext), ImVec2(90.0f, 0.0f))) {
++                dos_custom_music_jukebox_next();
++            }
++            same_line_if_fits(110.0f);
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicSelectAll), ImVec2(110.0f, 0.0f))) {
++                jb_playlist = cm_st.available_files;
++                jb_changed = true;
++            }
++            same_line_if_fits(90.0f);
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicClearPlaylist), ImVec2(90.0f, 0.0f))) {
++                jb_playlist.clear();
++                jb_enabled = false;
++                jb_changed = true;
++            }
 +
-+        if (ImGui::BeginChild("##dos_jukebox_playlist", ImVec2(0.0f, 118.0f), ImGuiChildFlags_Borders)) {
-+            for (const auto& fname : cm_st.available_files) {
-+                auto it = std::find(jb_playlist.begin(), jb_playlist.end(), fname);
-+                bool checked = (it != jb_playlist.end());
-+                if (ImGui::Checkbox(fname.c_str(), &checked)) {
-+                    if (checked) {
-+                        jb_playlist.push_back(fname);
-+                    } else if (it != jb_playlist.end()) {
-+                        jb_playlist.erase(it);
++            if (ImGui::BeginChild("##dos_jukebox_playlist", ImVec2(0.0f, 118.0f), ImGuiChildFlags_Borders)) {
++                for (const auto& fname : cm_st.available_files) {
++                    auto it = std::find(jb_playlist.begin(), jb_playlist.end(), fname);
++                    bool checked = (it != jb_playlist.end());
++                    if (ImGui::Checkbox(fname.c_str(), &checked)) {
++                        if (checked) {
++                            jb_playlist.push_back(fname);
++                        } else if (it != jb_playlist.end()) {
++                            jb_playlist.erase(it);
++                        }
++                        jb_changed = true;
 +                    }
-+                    jb_changed = true;
 +                }
 +            }
++            ImGui::EndChild();
 +        }
-+        ImGui::EndChild();
++        dos_ui_end_card();
 +        if (jb_changed) {
 +            dos_custom_music_set_jukebox(jb_enabled, jb_shuffle, jb_playlist);
 +        }
 +
-+        // --- Per-Stage Visual Track Mapper (30 game tracks, any filename) ---
-+        begin_section(dos_tr(lang, DosStrId::SecMusicTrackMapper), heading_font);
-+        static int s_selected_stage = 11;  // Default: #11 Pitch Black Intrusion
-+        static int s_selected_file_idx = 0;  // 0 = Original DS, 1..N = available_files[idx-1]
-+        static int s_last_synced_stage = -1;
++        ImGui::Spacing();
++        if (dos_ui_begin_card("##CardMusicTrackMapper", dos_tr(lang, DosStrId::SecMusicTrackMapper),
++                              nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++            static int s_selected_stage = 11;  // Default: #11 Pitch Black Intrusion
++            static int s_selected_file_idx = 0;  // 0 = Original DS, 1..N = available_files[idx-1]
++            static int s_last_synced_stage = -1;
 +
-+        const auto& catalog = dos_bgm_track_catalog();
-+        auto sync_file_idx_for_stage = [&](int stage_id) {
-+            s_last_synced_stage = stage_id;
-+            s_selected_file_idx = 0;
-+            if (stage_id >= 0 && stage_id < static_cast<int>(kDosBgmTrackCount)) {
-+                const std::string& cur = cm_st.track_files[static_cast<size_t>(stage_id)];
-+                if (!cur.empty()) {
-+                    for (size_t i = 0; i < cm_st.available_files.size(); ++i) {
-+                        if (cm_st.available_files[i] == cur) {
-+                            s_selected_file_idx = static_cast<int>(i) + 1;
-+                            break;
++            const auto& catalog = dos_bgm_track_catalog();
++            auto sync_file_idx_for_stage = [&](int stage_id) {
++                s_last_synced_stage = stage_id;
++                s_selected_file_idx = 0;
++                if (stage_id >= 0 && stage_id < static_cast<int>(kDosBgmTrackCount)) {
++                    const std::string& cur = cm_st.track_files[static_cast<size_t>(stage_id)];
++                    if (!cur.empty()) {
++                        for (size_t i = 0; i < cm_st.available_files.size(); ++i) {
++                            if (cm_st.available_files[i] == cur) {
++                                s_selected_file_idx = static_cast<int>(i) + 1;
++                                break;
++                            }
 +                        }
 +                    }
 +                }
-+            }
-+        };
-+        if (s_last_synced_stage != s_selected_stage) {
-+            sync_file_idx_for_stage(s_selected_stage);
-+        }
-+        if (s_selected_file_idx > static_cast<int>(cm_st.available_files.size())) {
-+            s_selected_file_idx = 0;
-+        }
-+
-+        char stage_preview[160]{};
-+        const auto& cur_stage_info = catalog[static_cast<size_t>(s_selected_stage)];
-+        const std::string& cur_assigned = cm_st.track_files[static_cast<size_t>(s_selected_stage)];
-+        std::snprintf(stage_preview, sizeof(stage_preview), "#%02u %s%s%s",
-+                      static_cast<unsigned>(cur_stage_info.id),
-+                      cur_stage_info.display_name,
-+                      cur_assigned.empty() ? "" : "  ->  ",
-+                      cur_assigned.c_str());
-+
-+        ImGui::SetNextItemWidth(340.0f);
-+        if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMusicStageSelect), stage_preview)) {
-+            for (size_t i = 0; i < kDosBgmTrackCount; ++i) {
-+                char item_label[192]{};
-+                const auto& info = catalog[i];
-+                const std::string& assigned = cm_st.track_files[i];
-+                std::snprintf(item_label, sizeof(item_label), "#%02u %s%s%s",
-+                              static_cast<unsigned>(info.id),
-+                              info.display_name,
-+                              assigned.empty() ? "" : "  [",
-+                              assigned.empty() ? "" : (assigned + "]").c_str());
-+                const bool is_sel = (static_cast<int>(i) == s_selected_stage);
-+                if (ImGui::Selectable(item_label, is_sel)) {
-+                    s_selected_stage = static_cast<int>(i);
-+                    sync_file_idx_for_stage(s_selected_stage);
-+                }
-+                if (is_sel) ImGui::SetItemDefaultFocus();
-+            }
-+            ImGui::EndCombo();
-+        }
-+        if (cm_st.active_bgm_id >= 0 && cm_st.active_bgm_id < static_cast<int>(kDosBgmTrackCount)) {
-+            ImGui::SameLine();
-+            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicUseCurrent))) {
-+                s_selected_stage = cm_st.active_bgm_id;
++            };
++            if (s_last_synced_stage != s_selected_stage) {
 +                sync_file_idx_for_stage(s_selected_stage);
 +            }
-+        }
-+
-+        const char* file_preview =
-+            (s_selected_file_idx <= 0)
-+                ? dos_tr(lang, DosStrId::LblMusicOriginalDs)
-+                : cm_st.available_files[static_cast<size_t>(s_selected_file_idx - 1)].c_str();
-+        ImGui::SetNextItemWidth(340.0f);
-+        if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMusicFileSelect), file_preview)) {
-+            if (ImGui::Selectable(dos_tr(lang, DosStrId::LblMusicOriginalDs), s_selected_file_idx == 0)) {
++            if (s_selected_file_idx > static_cast<int>(cm_st.available_files.size())) {
 +                s_selected_file_idx = 0;
 +            }
-+            for (size_t i = 0; i < cm_st.available_files.size(); ++i) {
-+                const bool is_sel = (s_selected_file_idx == static_cast<int>(i) + 1);
-+                if (ImGui::Selectable(cm_st.available_files[i].c_str(), is_sel)) {
-+                    s_selected_file_idx = static_cast<int>(i) + 1;
-+                }
-+                if (is_sel) ImGui::SetItemDefaultFocus();
-+            }
-+            ImGui::EndCombo();
-+        }
 +
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicAssign), ImVec2(180.0f, 0.0f))) {
-+            const std::string chosen =
++            char stage_preview[160]{};
++            const auto& cur_stage_info = catalog[static_cast<size_t>(s_selected_stage)];
++            const std::string& cur_assigned = cm_st.track_files[static_cast<size_t>(s_selected_stage)];
++            std::snprintf(stage_preview, sizeof(stage_preview), "#%02u %s%s%s",
++                          static_cast<unsigned>(cur_stage_info.id),
++                          cur_stage_info.display_name,
++                          cur_assigned.empty() ? "" : "  ->  ",
++                          cur_assigned.c_str());
++
++            ImGui::SetNextItemWidth(responsive_w(340.0f));
++            if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMusicStageSelect), stage_preview)) {
++                for (size_t i = 0; i < kDosBgmTrackCount; ++i) {
++                    char item_label[192]{};
++                    const auto& info = catalog[i];
++                    const std::string& assigned = cm_st.track_files[i];
++                    std::snprintf(item_label, sizeof(item_label), "#%02u %s%s%s",
++                                  static_cast<unsigned>(info.id),
++                                  info.display_name,
++                                  assigned.empty() ? "" : "  [",
++                                  assigned.empty() ? "" : (assigned + "]").c_str());
++                    const bool is_sel = (static_cast<int>(i) == s_selected_stage);
++                    if (ImGui::Selectable(item_label, is_sel)) {
++                        s_selected_stage = static_cast<int>(i);
++                        sync_file_idx_for_stage(s_selected_stage);
++                    }
++                    if (is_sel) ImGui::SetItemDefaultFocus();
++                }
++                ImGui::EndCombo();
++            }
++            if (cm_st.active_bgm_id >= 0 && cm_st.active_bgm_id < static_cast<int>(kDosBgmTrackCount)) {
++                same_line_if_fits(120.0f);
++                if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicUseCurrent))) {
++                    s_selected_stage = cm_st.active_bgm_id;
++                    sync_file_idx_for_stage(s_selected_stage);
++                }
++            }
++
++            const char* file_preview =
 +                (s_selected_file_idx <= 0)
-+                    ? ""
-+                    : cm_st.available_files[static_cast<size_t>(s_selected_file_idx - 1)];
-+            dos_custom_music_assign_track(static_cast<uint8_t>(s_selected_stage), chosen);
++                    ? dos_tr(lang, DosStrId::LblMusicOriginalDs)
++                    : cm_st.available_files[static_cast<size_t>(s_selected_file_idx - 1)].c_str();
++            ImGui::SetNextItemWidth(responsive_w(340.0f));
++            if (ImGui::BeginCombo(dos_tr(lang, DosStrId::LblMusicFileSelect), file_preview)) {
++                if (ImGui::Selectable(dos_tr(lang, DosStrId::LblMusicOriginalDs), s_selected_file_idx == 0)) {
++                    s_selected_file_idx = 0;
++                }
++                for (size_t i = 0; i < cm_st.available_files.size(); ++i) {
++                    const bool is_sel = (s_selected_file_idx == static_cast<int>(i) + 1);
++                    if (ImGui::Selectable(cm_st.available_files[i].c_str(), is_sel)) {
++                        s_selected_file_idx = static_cast<int>(i) + 1;
++                    }
++                    if (is_sel) ImGui::SetItemDefaultFocus();
++                }
++                ImGui::EndCombo();
++            }
++
++            const float assign_w = responsive_w(180.0f);
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicAssign), ImVec2(assign_w, 0.0f))) {
++                const std::string chosen =
++                    (s_selected_file_idx <= 0)
++                        ? ""
++                        : cm_st.available_files[static_cast<size_t>(s_selected_file_idx - 1)];
++                dos_custom_music_assign_track(static_cast<uint8_t>(s_selected_stage), chosen);
++            }
++            const float clear_w = responsive_w(160.0f);
++            same_line_if_fits(clear_w);
++            if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicClearStage), ImVec2(clear_w, 0.0f))) {
++                dos_custom_music_assign_track(static_cast<uint8_t>(s_selected_stage), "");
++                s_selected_file_idx = 0;
++            }
 +        }
-+        ImGui::SameLine();
-+        if (ImGui::Button(dos_tr(lang, DosStrId::BtnMusicClearStage), ImVec2(160.0f, 0.0f))) {
-+            dos_custom_music_assign_track(static_cast<uint8_t>(s_selected_stage), "");
-+            s_selected_file_idx = 0;
-+        }
++        dos_ui_end_card();
 +    }
 +}
 +
@@ -11089,95 +11136,106 @@ index 0000000..8973a9c
 +    NdsFrontendOptions* opt = ctx.options;
 +    if (!opt) return;
 +
-+    begin_section(dos_tr(lang, DosStrId::SecInputPresets), heading_font);
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetWasd))) {
-+        dos_apply_control_preset(DosControlPreset::ModernWasd, &opt->keyboard_bindings,
-+                                 &opt->dos.secondary_keyboard_bindings,
-+                                 &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
-+        mark_dirty(ctx, false);
-+        self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetArrows))) {
-+        dos_apply_control_preset(DosControlPreset::ModernArrows, &opt->keyboard_bindings,
-+                                 &opt->dos.secondary_keyboard_bindings,
-+                                 &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
-+        mark_dirty(ctx, false);
-+        self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetClassic))) {
-+        dos_apply_control_preset(DosControlPreset::ClassicNds, &opt->keyboard_bindings,
-+                                 &opt->dos.secondary_keyboard_bindings,
-+                                 &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
-+        mark_dirty(ctx, false);
-+        self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
-+    }
-+
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnRestoreDefaultControls))) {
-+        dos_apply_control_preset(DosControlPreset::ModernWasd, &opt->keyboard_bindings,
-+                                 &opt->dos.secondary_keyboard_bindings,
-+                                 &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
-+        mark_dirty(ctx, false);
-+        opt->dos.map_switch_button = 0;
-+        self.push_toast(dos_tr(lang, DosStrId::ToastDefaultsRestored));
-+    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnClearAllBinds))) {
-+        dos_clear_control_bindings(&opt->keyboard_bindings,
-+                                   &opt->dos.secondary_keyboard_bindings,
-+                                   &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
-+        mark_dirty(ctx, false);
-+        opt->dos.map_switch_button = 0;
-+        self.push_toast(dos_tr(lang, DosStrId::ToastControlsCleared));
-+    }
-+
-+    static constexpr std::array<DosButtonPrompts, 5> kPrompts = {
-+        DosButtonPrompts::Auto, DosButtonPrompts::Keyboard,
-+        DosButtonPrompts::Xbox, DosButtonPrompts::PlayStation,
-+        DosButtonPrompts::Nintendo};
-+    static constexpr std::array<DosStrId, 5> kPromptNames = {
-+        DosStrId::PromptAuto, DosStrId::PromptKeyboard,
-+        DosStrId::PromptXbox, DosStrId::PromptPlayStation,
-+        DosStrId::PromptNintendo};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblButtonPrompts), &opt->dos.button_prompts,
-+                   kPrompts, kPromptNames, lang)) {
-+        mark_dirty(ctx, false);
-+    }
 +    const DosButtonPrompts active_family = resolved_prompts(ctx);
 +    const bool pt_ctrl = (lang == DosLanguage::PtBr);
-+    // Host-only screen focus action. Never steal a guest control binding.
-+    const auto& guest_pad = opt->custom_gamepad_bindings
-+        ? opt->gamepad_bindings : kNdsDefaultPad;
-+    const auto map_label = [&](int code) -> std::string {
-+        if (code == 0) return pt_ctrl ? "Desativado" : "Off";
-+        return dos_gamepad_binding_display_name(code);
-+    };
-+    const std::string selected_map_button = map_label(opt->dos.map_switch_button);
-+    if (ImGui::BeginCombo(pt_ctrl ? "Alternar telas (F3)##mapSwitch"
-+                                  : "Swap screens (F3)##mapSwitch",
-+                          selected_map_button.c_str())) {
-+        for (const int code : std::array<int, 4>{0, 5, 8, 9}) {
-+            const bool allowed = code == 0 || dos_map_switch_button_available(code, guest_pad);
-+            ImGui::BeginDisabled(!allowed);
-+            const std::string name = map_label(code);
-+            if (ImGui::Selectable(name.c_str(), opt->dos.map_switch_button == code)) {
-+                opt->dos.map_switch_button = static_cast<uint8_t>(code);
-+                mark_dirty(ctx, false);
-+            }
-+            ImGui::EndDisabled();
++
++    if (dos_ui_begin_card("##CardInputPresets", dos_tr(lang, DosStrId::SecInputPresets),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetWasd))) {
++            dos_apply_control_preset(DosControlPreset::ModernWasd, &opt->keyboard_bindings,
++                                     &opt->dos.secondary_keyboard_bindings,
++                                     &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
++            mark_dirty(ctx, false);
++            self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
 +        }
-+        ImGui::EndCombo();
-+    }
-+    if (opt->dos.map_switch_button != 0 &&
-+        !dos_map_switch_button_available(opt->dos.map_switch_button, guest_pad)) {
++        same_line_if_fits(145.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetArrows))) {
++            dos_apply_control_preset(DosControlPreset::ModernArrows, &opt->keyboard_bindings,
++                                     &opt->dos.secondary_keyboard_bindings,
++                                     &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
++            mark_dirty(ctx, false);
++            self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
++        }
++        same_line_if_fits(145.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnPresetClassic))) {
++            dos_apply_control_preset(DosControlPreset::ClassicNds, &opt->keyboard_bindings,
++                                     &opt->dos.secondary_keyboard_bindings,
++                                     &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
++            mark_dirty(ctx, false);
++            self.push_toast(dos_tr(lang, DosStrId::ToastPresetApplied));
++        }
++
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnRestoreDefaultControls))) {
++            dos_apply_control_preset(DosControlPreset::ModernWasd, &opt->keyboard_bindings,
++                                     &opt->dos.secondary_keyboard_bindings,
++                                     &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
++            mark_dirty(ctx, false);
++            opt->dos.map_switch_button = 0;
++            self.push_toast(dos_tr(lang, DosStrId::ToastDefaultsRestored));
++        }
++        same_line_if_fits(165.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnClearAllBinds))) {
++            dos_clear_control_bindings(&opt->keyboard_bindings,
++                                       &opt->dos.secondary_keyboard_bindings,
++                                       &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
++            mark_dirty(ctx, false);
++            opt->dos.map_switch_button = 0;
++            self.push_toast(dos_tr(lang, DosStrId::ToastControlsCleared));
++        }
++
++        static constexpr std::array<DosButtonPrompts, 5> kPrompts = {
++            DosButtonPrompts::Auto, DosButtonPrompts::Keyboard,
++            DosButtonPrompts::Xbox, DosButtonPrompts::PlayStation,
++            DosButtonPrompts::Nintendo};
++        static constexpr std::array<DosStrId, 5> kPromptNames = {
++            DosStrId::PromptAuto, DosStrId::PromptKeyboard,
++            DosStrId::PromptXbox, DosStrId::PromptPlayStation,
++            DosStrId::PromptNintendo};
++        if (combo_enum(dos_tr(lang, DosStrId::LblButtonPrompts), &opt->dos.button_prompts,
++                       kPrompts, kPromptNames, lang)) {
++            mark_dirty(ctx, false);
++        }
++        // Host-only screen focus action. Never steal a guest control binding.
++        const auto& guest_pad = opt->custom_gamepad_bindings
++            ? opt->gamepad_bindings : kNdsDefaultPad;
++        const auto map_label = [&](int code) -> std::string {
++            if (code == 0) return pt_ctrl ? "Desativado" : "Off";
++            return dos_gamepad_binding_display_name(code);
++        };
++        const std::string selected_map_button = map_label(opt->dos.map_switch_button);
++        if (ImGui::BeginCombo(pt_ctrl ? "Alternar telas (F3)##mapSwitch"
++                                      : "Swap screens (F3)##mapSwitch",
++                              selected_map_button.c_str())) {
++            for (const int code : std::array<int, 4>{0, 5, 8, 9}) {
++                const bool allowed = code == 0 || dos_map_switch_button_available(code, guest_pad);
++                ImGui::BeginDisabled(!allowed);
++                const std::string name = map_label(code);
++                if (ImGui::Selectable(name.c_str(), opt->dos.map_switch_button == code)) {
++                    opt->dos.map_switch_button = static_cast<uint8_t>(code);
++                    mark_dirty(ctx, false);
++                }
++                ImGui::EndDisabled();
++            }
++            ImGui::EndCombo();
++        }
++        if (opt->dos.map_switch_button != 0 &&
++            !dos_map_switch_button_available(opt->dos.map_switch_button, guest_pad)) {
++            ImGui::TextWrapped("%s", pt_ctrl
++                ? "Atalho suspenso: botao atribuido ao jogo."
++                : "Shortcut suspended: button is bound to the game.");
++        }
 +        ImGui::TextWrapped("%s", pt_ctrl
-+            ? "Atalho suspenso: botao atribuido ao jogo."
-+            : "Shortcut suspended: button is bound to the game.");
++            ? "Use um botao livre. SELECT do jogo e controles de toque tem prioridade."
++            : "Use an unused button. Guest SELECT and touch controls take priority.");
++
++        int dz = opt->dos.stick_deadzone_pct;
++        if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblStickDeadzone), &dz, 5, 45, "%d%%")) {
++            opt->dos.stick_deadzone_pct = static_cast<uint8_t>(dz);
++            mark_dirty(ctx, false);
++        }
 +    }
-+    ImGui::TextWrapped("%s", pt_ctrl
-+        ? "Use um botao livre. SELECT do jogo e controles de toque tem prioridade."
-+        : "Use an unused button. Guest SELECT and touch controls take priority.");
++    dos_ui_end_card();
++    ImGui::Spacing();
 +
 +    if (dos_ui_begin_card("##CardPromptGlyphs", dos_tr(lang, DosStrId::SecPromptPreview),
 +                          ctx.gamepad_connected ? (pt_ctrl ? "Controle" : "Gamepad")
@@ -11193,7 +11251,7 @@ index 0000000..8973a9c
 +        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::West, 20.0f);
 +        ImGui::SameLine(0.0f, 8.0f);
 +        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::North, 20.0f);
-+        ImGui::SameLine(0.0f, 12.0f);
++        same_line_if_fits(120.0f);
 +        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::L1, 20.0f);
 +        ImGui::SameLine(0.0f, 8.0f);
 +        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::R1, 20.0f);
@@ -11201,109 +11259,110 @@ index 0000000..8973a9c
 +        dos_ui_draw_button_glyph(glyph_fam, DosGlyphButton::Start, 20.0f);
 +    }
 +    dos_ui_end_card();
++    ImGui::Spacing();
 +
-+    int dz = opt->dos.stick_deadzone_pct;
-+    if (ImGui::SliderInt(dos_tr(lang, DosStrId::LblStickDeadzone), &dz, 5, 45, "%d%%")) {
-+        opt->dos.stick_deadzone_pct = static_cast<uint8_t>(dz);
-+        mark_dirty(ctx, false);
-+    }
-+
-+    begin_section(dos_tr(lang, DosStrId::SecRemap), heading_font);
-+    if (capture_kind_int != 0) {
-+        ImGui::TextColored(ImVec4(0.98f, 0.78f, 0.25f, 1.0f), "%s",
-+                           dos_tr(lang, DosStrId::PressAnyKeyPrompt));
-+    }
-+
-+    static constexpr std::array<const char*, 12> kActionLabelsEn = {
-+        "Up", "Down", "Left", "Right", "A (Special / Confirm)", "B (Jump)",
-+        "X (Switch Set)", "Y (Attack)", "L (Dash)", "R (Soul Skill)", "Start", "Select"};
-+    static constexpr std::array<const char*, 12> kActionLabelsPt = {
-+        "Cima", "Baixo", "Esquerda", "Direita", "A (Especial / Confirmar)", "B (Pular)",
-+        "X (Trocar Set)", "Y (Atacar)", "L (Dash / Esquiva)", "R (Alma / Skill)", "Start", "Select"};
-+
-+    if (ImGui::BeginTable("dos_binds", 4,
-+                          ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
-+                              ImGuiTableFlags_SizingStretchSame)) {
-+        ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColAction));
-+        ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColPrimaryKey));
-+        ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColSecondaryKey));
-+        ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColGamepad));
-+        ImGui::TableHeadersRow();
-+
-+        for (int row = 0; row < 12; ++row) {
-+            ImGui::TableNextRow();
-+            ImGui::PushID(row);
-+            ImGui::TableSetColumnIndex(0);
-+            ImGui::AlignTextToFramePadding();
-+            ImGui::TextUnformatted(lang == DosLanguage::PtBr
-+                                       ? kActionLabelsPt[static_cast<size_t>(row)]
-+                                       : kActionLabelsEn[static_cast<size_t>(row)]);
-+
-+            const int raw_k1 = opt->keyboard_bindings[static_cast<size_t>(row)];
-+            const int raw_k2 = opt->dos.secondary_keyboard_bindings[static_cast<size_t>(row)];
-+            const int pad_code = opt->custom_gamepad_bindings
-+                                     ? opt->gamepad_bindings[static_cast<size_t>(row)]
-+                                     : kNdsDefaultPad[static_cast<size_t>(row)];
-+            const std::string k1 = raw_k1 > 0 ? dos_scancode_display_name(raw_k1) : std::string();
-+            const std::string k2 = raw_k2 > 0 ? dos_scancode_display_name(raw_k2) : std::string();
-+            const std::string gp = pad_code > 0 ? dos_gamepad_binding_display_name(pad_code) : std::string();
-+
-+            auto cell_btn = [&](int kind, int raw_val, const std::string& label, const char* id_sfx) {
-+                ImGui::PushID(id_sfx);
-+                const bool capturing = (capture_kind_int == kind && capture_row_out == row);
-+                if (capturing) {
-+                    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.80f, 0.45f, 0.12f, 1.0f));
-+                }
-+                const char* shown = capturing
-+                                        ? "..."
-+                                        : (label.empty() ? dos_tr(lang, DosStrId::LblUnbound)
-+                                                         : label.c_str());
-+                const float clear_w = 24.0f;
-+                const float btn_w = std::max(44.0f, ImGui::GetContentRegionAvail().x - clear_w - 4.0f);
-+                if (ImGui::Button(shown, ImVec2(btn_w, 0.0f))) {
-+                    begin_capture(kind, row);
-+                }
-+                if (capturing) ImGui::PopStyleColor();
-+                ImGui::SameLine(0.0f, 4.0f);
-+                const bool empty_bind = (raw_val <= 0);
-+                if (empty_bind) ImGui::BeginDisabled();
-+                if (ImGui::Button("X##clr", ImVec2(clear_w, 0.0f))) {
-+                    if (kind == 1) {
-+                        opt->keyboard_bindings[static_cast<size_t>(row)] = 0;
-+                    } else if (kind == 2) {
-+                        opt->dos.secondary_keyboard_bindings[static_cast<size_t>(row)] = 0;
-+                    } else if (kind == 3) {
-+                        if (!opt->custom_gamepad_bindings) {
-+                            opt->gamepad_bindings = kNdsDefaultPad;
-+                            opt->custom_gamepad_bindings = true;
-+                        }
-+                        opt->gamepad_bindings[static_cast<size_t>(row)] = 0;
-+                    }
-+                    mark_dirty(ctx, false);
-+                }
-+                if (empty_bind) ImGui::EndDisabled();
-+                ImGui::PopID();
-+            };
-+
-+            ImGui::TableSetColumnIndex(1);
-+            cell_btn(1, raw_k1, k1, "k1");
-+            ImGui::TableSetColumnIndex(2);
-+            cell_btn(2, raw_k2, k2, "k2");
-+            ImGui::TableSetColumnIndex(3);
-+            DosGlyphButton pad_glyph{};
-+            const DosButtonPrompts col_fam =
-+                (active_family == DosButtonPrompts::Keyboard)
-+                    ? DosButtonPrompts::Xbox
-+                    : active_family;
-+            if (dos_ui_sdl_pad_code_to_glyph(pad_code, &pad_glyph)) {
-+                dos_ui_draw_button_glyph(col_fam, pad_glyph, 17.0f);
-+                ImGui::SameLine(0.0f, 6.0f);
-+            }
-+            cell_btn(3, pad_code, gp, "gp");
-+            ImGui::PopID();
++    if (dos_ui_begin_card("##CardRemap", dos_tr(lang, DosStrId::SecRemap),
++                          capture_kind_int != 0 ? "..." : nullptr,
++                          capture_kind_int != 0 ? DosUiBadgeTone::Warning : DosUiBadgeTone::Neutral,
++                          heading_font)) {
++        if (capture_kind_int != 0) {
++            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.98f, 0.78f, 0.25f, 1.0f));
++            ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::PressAnyKeyPrompt));
++            ImGui::PopStyleColor();
 +        }
-+        ImGui::EndTable();
++
++        static constexpr std::array<const char*, 12> kActionLabelsEn = {
++            "Up", "Down", "Left", "Right", "A (Special / Confirm)", "B (Jump)",
++            "X (Switch Set)", "Y (Attack)", "L (Dash)", "R (Soul Skill)", "Start", "Select"};
++        static constexpr std::array<const char*, 12> kActionLabelsPt = {
++            "Cima", "Baixo", "Esquerda", "Direita", "A (Especial / Confirmar)", "B (Pular)",
++            "X (Trocar Set)", "Y (Atacar)", "L (Dash / Esquiva)", "R (Alma / Skill)", "Start", "Select"};
++
++        if (ImGui::BeginTable("dos_binds", 4,
++                              ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
++                                  ImGuiTableFlags_SizingStretchSame)) {
++            ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColAction));
++            ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColPrimaryKey));
++            ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColSecondaryKey));
++            ImGui::TableSetupColumn(dos_tr(lang, DosStrId::ColGamepad));
++            ImGui::TableHeadersRow();
++
++            for (int row = 0; row < 12; ++row) {
++                ImGui::TableNextRow();
++                ImGui::PushID(row);
++                ImGui::TableSetColumnIndex(0);
++                ImGui::AlignTextToFramePadding();
++                ImGui::TextUnformatted(lang == DosLanguage::PtBr
++                                           ? kActionLabelsPt[static_cast<size_t>(row)]
++                                           : kActionLabelsEn[static_cast<size_t>(row)]);
++
++                const int raw_k1 = opt->keyboard_bindings[static_cast<size_t>(row)];
++                const int raw_k2 = opt->dos.secondary_keyboard_bindings[static_cast<size_t>(row)];
++                const int pad_code = opt->custom_gamepad_bindings
++                                         ? opt->gamepad_bindings[static_cast<size_t>(row)]
++                                         : kNdsDefaultPad[static_cast<size_t>(row)];
++                const std::string k1 = raw_k1 > 0 ? dos_scancode_display_name(raw_k1) : std::string();
++                const std::string k2 = raw_k2 > 0 ? dos_scancode_display_name(raw_k2) : std::string();
++                const std::string gp = pad_code > 0 ? dos_gamepad_binding_display_name(pad_code) : std::string();
++
++                auto cell_btn = [&](int kind, int raw_val, const std::string& label, const char* id_sfx) {
++                    ImGui::PushID(id_sfx);
++                    const bool capturing = (capture_kind_int == kind && capture_row_out == row);
++                    if (capturing) {
++                        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.80f, 0.45f, 0.12f, 1.0f));
++                    }
++                    const char* shown = capturing
++                                            ? "..."
++                                            : (label.empty() ? dos_tr(lang, DosStrId::LblUnbound)
++                                                             : label.c_str());
++                    const float clear_w = 24.0f;
++                    const float btn_w = std::max(44.0f, ImGui::GetContentRegionAvail().x - clear_w - 4.0f);
++                    if (ImGui::Button(shown, ImVec2(btn_w, 0.0f))) {
++                        begin_capture(kind, row);
++                    }
++                    if (capturing) ImGui::PopStyleColor();
++                    ImGui::SameLine(0.0f, 4.0f);
++                    const bool empty_bind = (raw_val <= 0);
++                    if (empty_bind) ImGui::BeginDisabled();
++                    if (ImGui::Button("X##clr", ImVec2(clear_w, 0.0f))) {
++                        if (kind == 1) {
++                            opt->keyboard_bindings[static_cast<size_t>(row)] = 0;
++                        } else if (kind == 2) {
++                            opt->dos.secondary_keyboard_bindings[static_cast<size_t>(row)] = 0;
++                        } else if (kind == 3) {
++                            if (!opt->custom_gamepad_bindings) {
++                                opt->gamepad_bindings = kNdsDefaultPad;
++                                opt->custom_gamepad_bindings = true;
++                            }
++                            opt->gamepad_bindings[static_cast<size_t>(row)] = 0;
++                        }
++                        mark_dirty(ctx, false);
++                    }
++                    if (empty_bind) ImGui::EndDisabled();
++                    ImGui::PopID();
++                };
++
++                ImGui::TableSetColumnIndex(1);
++                cell_btn(1, raw_k1, k1, "k1");
++                ImGui::TableSetColumnIndex(2);
++                cell_btn(2, raw_k2, k2, "k2");
++                ImGui::TableSetColumnIndex(3);
++                DosGlyphButton pad_glyph{};
++                const DosButtonPrompts col_fam =
++                    (active_family == DosButtonPrompts::Keyboard)
++                        ? DosButtonPrompts::Xbox
++                        : active_family;
++                if (dos_ui_sdl_pad_code_to_glyph(pad_code, &pad_glyph)) {
++                    dos_ui_draw_button_glyph(col_fam, pad_glyph, 17.0f);
++                    ImGui::SameLine(0.0f, 6.0f);
++                }
++                cell_btn(3, pad_code, gp, "gp");
++                ImGui::PopID();
++            }
++            ImGui::EndTable();
++        }
 +    }
++    dos_ui_end_card();
 +}
 +
 +void draw_tab_mods(DosImGuiMenuContext& ctx, DosLanguage lang, ImFont* heading_font) {
@@ -11311,16 +11370,24 @@ index 0000000..8973a9c
 +    if (!opt) return;
 +
 +    if (ctx.active_profile_label && ctx.active_profile_label[0] != '\0') {
-+        ImGui::TextColored(ImVec4(0.85f, 0.92f, 1.0f, 1.0f), "Active: %s  [%s]",
-+                           ctx.active_profile_label,
-+                           (ctx.active_modset_hash && ctx.active_modset_hash[0])
-+                               ? ctx.active_modset_hash : "-");
-+        if (ctx.active_save_path && ctx.active_save_path[0] != '\0') {
-+            ImGui::TextDisabled("Save: %s", ctx.active_save_path);
-+        }
++        char active_val[192]{};
++        std::snprintf(active_val, sizeof(active_val), "%s  [%s]",
++                      ctx.active_profile_label,
++                      (ctx.active_modset_hash && ctx.active_modset_hash[0])
++                          ? ctx.active_modset_hash : "-");
++        dos_ui_status_card("##CardActiveModStatus",
++                           dos_tr(lang, DosStrId::LblContentProfile),
++                           active_val,
++                           (ctx.active_save_path && ctx.active_save_path[0] != '\0')
++                               ? ctx.active_save_path : nullptr,
++                           DosUiBadgeTone::Accent);
++        ImGui::Spacing();
 +    }
 +    if (ctx.definitive_patch_available) {
-+        ImGui::TextDisabled("%s", dos_tr(lang, DosStrId::ContentDefinitiveFeatures));
++        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::ContentDefinitiveFeatures));
++        ImGui::PopStyleColor();
++        ImGui::Spacing();
 +    }
 +
 +    const DosModRegistry* reg = ctx.mod_registry;
@@ -11332,140 +11399,152 @@ index 0000000..8973a9c
 +            if (e.id == s_preview_mod_id) preview_entry = &e;
 +        };
 +
-+        begin_section(dos_tr(lang, DosStrId::SecCampaignSelect), heading_font);
-+        for (const auto& c : reg->campaigns) {
-+            select_preview(c);
-+            const bool selected = (opt->dos.active_campaign == c.id);
-+            const char* badge = c.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
-+                                            : dos_tr(lang, DosStrId::BadgeNotInstalled);
-+            char label[192]{};
-+            std::snprintf(label, sizeof(label), "%s  v%s  [%s]##camp_%s",
-+                          c.name.c_str(), c.version.c_str(), badge, c.id.c_str());
-+            if (!c.installed) ImGui::BeginDisabled();
-+            if (ImGui::RadioButton(label, selected)) {
-+                opt->dos.active_campaign = c.id;
-+                s_preview_mod_id = c.id;
-+                preview_entry = &c;
-+                if (!c.builtin) {
-+                    opt->dos.active_addons.clear();
-+                }
-+                if (!c.definitive_compatible) {
-+                    opt->dos.content_profile = DosContentProfile::Original;
-+                    opt->dos.active_character_pack = "default";
-+                }
-+                if (!c.supports_ptbr) {
-+                    opt->dos.game_language = DosLanguage::English;
-+                }
-+                mark_dirty(ctx, false);
-+            }
-+            if (!c.installed) ImGui::EndDisabled();
-+            if (!c.builtin) {
-+                ImGui::PushID("camp_btn");
-+                ImGui::PushID(c.id.c_str());
-+                ImGui::SameLine();
-+                if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
-+                    s_preview_mod_id = c.id;
-+                    preview_entry = &c;
-+                    if (ctx.import_mod_target_id) *ctx.import_mod_target_id = c.id;
-+                    if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
-+                }
-+                if (c.source_url.rfind("https://", 0) == 0) {
-+                    ImGui::SameLine();
-+                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
-+                        s_preview_mod_id = c.id;
-+                        preview_entry = &c;
-+                        if (ctx.open_url_requested) *ctx.open_url_requested = c.source_url;
-+                    }
-+                }
-+                ImGui::SameLine();
-+                if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnPreviewMod))) {
-+                    s_preview_mod_id = c.id;
-+                    preview_entry = &c;
-+                }
-+                ImGui::PopID();
-+                ImGui::PopID();
-+            }
-+            if (!c.author.empty()) {
-+                ImGui::Indent(24.0f);
-+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-+                ImGui::TextWrapped("by %s", c.author.c_str());
-+                ImGui::PopStyleColor();
-+                ImGui::Unindent(24.0f);
-+            }
-+        }
-+
-+        if (!reg->addons.empty()) {
-+            begin_section(dos_tr(lang, DosStrId::SecModularAddons), heading_font);
-+            for (const auto& a : reg->addons) {
-+                select_preview(a);
-+                auto it = std::find(opt->dos.active_addons.begin(), opt->dos.active_addons.end(), a.id);
-+                bool checked = (it != opt->dos.active_addons.end());
-+                const char* badge = a.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
++        if (dos_ui_begin_card("##CardCampaigns", dos_tr(lang, DosStrId::SecCampaignSelect),
++                              nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++            for (const auto& c : reg->campaigns) {
++                select_preview(c);
++                const bool selected = (opt->dos.active_campaign == c.id);
++                const char* badge = c.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
 +                                                : dos_tr(lang, DosStrId::BadgeNotInstalled);
 +                char label[192]{};
-+                std::snprintf(label, sizeof(label), "%s  v%s  [%s]##addon_%s",
-+                              a.name.c_str(), a.version.c_str(), badge, a.id.c_str());
-+                if (!a.installed) ImGui::BeginDisabled();
-+                if (ImGui::Checkbox(label, &checked)) {
-+                    s_preview_mod_id = a.id;
-+                    preview_entry = &a;
-+                    if (checked) {
-+                        if (it == opt->dos.active_addons.end()) opt->dos.active_addons.push_back(a.id);
-+                        opt->dos.active_campaign = "dawn-of-sorrow";
-+                        opt->dos.active_character_pack = "default";
++                std::snprintf(label, sizeof(label), "%s  v%s  [%s]##camp_%s",
++                              c.name.c_str(), c.version.c_str(), badge, c.id.c_str());
++                if (!c.installed) ImGui::BeginDisabled();
++                if (ImGui::RadioButton(label, selected)) {
++                    opt->dos.active_campaign = c.id;
++                    s_preview_mod_id = c.id;
++                    preview_entry = &c;
++                    if (!c.builtin) {
++                        opt->dos.active_addons.clear();
++                    }
++                    if (!c.definitive_compatible) {
 +                        opt->dos.content_profile = DosContentProfile::Original;
++                        opt->dos.active_character_pack = "default";
++                    }
++                    if (!c.supports_ptbr) {
 +                        opt->dos.game_language = DosLanguage::English;
-+                    } else if (it != opt->dos.active_addons.end()) {
-+                        opt->dos.active_addons.erase(it);
 +                    }
 +                    mark_dirty(ctx, false);
 +                }
-+                if (!a.installed) ImGui::EndDisabled();
-+                ImGui::PushID("addon_btn");
-+                ImGui::PushID(a.id.c_str());
-+                ImGui::SameLine();
-+                if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
-+                    s_preview_mod_id = a.id;
-+                    preview_entry = &a;
-+                    if (ctx.import_mod_target_id) *ctx.import_mod_target_id = a.id;
-+                    if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
-+                }
-+                if (a.source_url.rfind("https://", 0) == 0) {
-+                    ImGui::SameLine();
-+                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
-+                        s_preview_mod_id = a.id;
-+                        preview_entry = &a;
-+                        if (ctx.open_url_requested) *ctx.open_url_requested = a.source_url;
++                if (!c.installed) ImGui::EndDisabled();
++                if (!c.builtin) {
++                    ImGui::PushID("camp_btn");
++                    ImGui::PushID(c.id.c_str());
++                    same_line_if_fits(72.0f);
++                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
++                        s_preview_mod_id = c.id;
++                        preview_entry = &c;
++                        if (ctx.import_mod_target_id) *ctx.import_mod_target_id = c.id;
++                        if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
 +                    }
++                    if (c.source_url.rfind("https://", 0) == 0) {
++                        same_line_if_fits(96.0f);
++                        if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
++                            s_preview_mod_id = c.id;
++                            preview_entry = &c;
++                            if (ctx.open_url_requested) *ctx.open_url_requested = c.source_url;
++                        }
++                    }
++                    same_line_if_fits(68.0f);
++                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnPreviewMod))) {
++                        s_preview_mod_id = c.id;
++                        preview_entry = &c;
++                    }
++                    ImGui::PopID();
++                    ImGui::PopID();
 +                }
-+                ImGui::SameLine();
-+                if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnPreviewMod))) {
-+                    s_preview_mod_id = a.id;
-+                    preview_entry = &a;
-+                }
-+                ImGui::PopID();
-+                ImGui::PopID();
-+                if (!a.author.empty()) {
++                if (!c.author.empty()) {
 +                    ImGui::Indent(24.0f);
 +                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-+                    ImGui::TextWrapped("by %s", a.author.c_str());
++                    ImGui::TextWrapped("by %s", c.author.c_str());
 +                    ImGui::PopStyleColor();
 +                    ImGui::Unindent(24.0f);
 +                }
 +            }
++        }
++        dos_ui_end_card();
++        ImGui::Spacing();
++
++        if (!reg->addons.empty()) {
++            if (dos_ui_begin_card("##CardModularAddons", dos_tr(lang, DosStrId::SecModularAddons),
++                                  nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++                for (const auto& a : reg->addons) {
++                    select_preview(a);
++                    auto it = std::find(opt->dos.active_addons.begin(), opt->dos.active_addons.end(), a.id);
++                    bool checked = (it != opt->dos.active_addons.end());
++                    const char* badge = a.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
++                                                    : dos_tr(lang, DosStrId::BadgeNotInstalled);
++                    char label[192]{};
++                    std::snprintf(label, sizeof(label), "%s  v%s  [%s]##addon_%s",
++                                  a.name.c_str(), a.version.c_str(), badge, a.id.c_str());
++                    if (!a.installed) ImGui::BeginDisabled();
++                    if (ImGui::Checkbox(label, &checked)) {
++                        s_preview_mod_id = a.id;
++                        preview_entry = &a;
++                        if (checked) {
++                            if (it == opt->dos.active_addons.end()) opt->dos.active_addons.push_back(a.id);
++                            opt->dos.active_campaign = "dawn-of-sorrow";
++                            opt->dos.active_character_pack = "default";
++                            opt->dos.content_profile = DosContentProfile::Original;
++                            opt->dos.game_language = DosLanguage::English;
++                        } else if (it != opt->dos.active_addons.end()) {
++                            opt->dos.active_addons.erase(it);
++                        }
++                        mark_dirty(ctx, false);
++                    }
++                    if (!a.installed) ImGui::EndDisabled();
++                    ImGui::PushID("addon_btn");
++                    ImGui::PushID(a.id.c_str());
++                    same_line_if_fits(72.0f);
++                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
++                        s_preview_mod_id = a.id;
++                        preview_entry = &a;
++                        if (ctx.import_mod_target_id) *ctx.import_mod_target_id = a.id;
++                        if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
++                    }
++                    if (a.source_url.rfind("https://", 0) == 0) {
++                        same_line_if_fits(96.0f);
++                        if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
++                            s_preview_mod_id = a.id;
++                            preview_entry = &a;
++                            if (ctx.open_url_requested) *ctx.open_url_requested = a.source_url;
++                        }
++                    }
++                    same_line_if_fits(68.0f);
++                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnPreviewMod))) {
++                        s_preview_mod_id = a.id;
++                        preview_entry = &a;
++                    }
++                    ImGui::PopID();
++                    ImGui::PopID();
++                    if (!a.author.empty()) {
++                        ImGui::Indent(24.0f);
++                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++                        ImGui::TextWrapped("by %s", a.author.c_str());
++                        ImGui::PopStyleColor();
++                        ImGui::Unindent(24.0f);
++                    }
++                }
++            }
++            dos_ui_end_card();
++            ImGui::Spacing();
 +        }
 +
 +        if (!preview_entry && !reg->campaigns.empty()) {
 +            preview_entry = &reg->campaigns[0];
 +        }
 +        if (preview_entry) {
-+            begin_section(dos_tr(lang, DosStrId::SecModPreview), heading_font);
-+            if (ImGui::BeginChild("##mod_preview_card", ImVec2(0.0f, 136.0f), true)) {
-+                ImGui::TextColored(ImVec4(0.95f, 0.84f, 0.45f, 1.0f), "%s  v%s  [%s]",
-+                                   preview_entry->name.c_str(), preview_entry->version.c_str(),
-+                                   dos_tr(lang, preview_entry->installed
-+                                                    ? DosStrId::BadgeInstalled
-+                                                    : DosStrId::BadgeNotInstalled));
++            const char* prev_badge = dos_tr(lang, preview_entry->installed
++                                                      ? DosStrId::BadgeInstalled
++                                                      : DosStrId::BadgeNotInstalled);
++            if (dos_ui_begin_card("##CardModPreview", dos_tr(lang, DosStrId::SecModPreview),
++                                  prev_badge,
++                                  preview_entry->installed ? DosUiBadgeTone::Success
++                                                           : DosUiBadgeTone::Neutral,
++                                  heading_font)) {
++                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.84f, 0.45f, 1.0f));
++                ImGui::TextWrapped("%s  v%s", preview_entry->name.c_str(), preview_entry->version.c_str());
++                ImGui::PopStyleColor();
 +                const DosStrId perm_id =
 +                    preview_entry->builtin
 +                        ? DosStrId::PermBuiltin
@@ -11474,17 +11553,15 @@ index 0000000..8973a9c
 +                               : (preview_entry->validation_level == "community_manual_slot"
 +                                      ? DosStrId::PermUserManualSlot
 +                                      : DosStrId::PermUserLocalPatch));
-+                ImGui::TextDisabled("%s: %s  |  %s: %s  |  %s: %s",
-+                                    dos_tr(lang, DosStrId::LblCompatImport),
-+                                    dos_tr(lang, preview_entry->installed
-+                                                     ? DosStrId::BadgeInstalled
-+                                                     : DosStrId::BadgeNotInstalled),
-+                                    dos_tr(lang, DosStrId::LblCompatPermission),
-+                                    dos_tr(lang, perm_id),
-+                                    dos_tr(lang, DosStrId::LblCompatTested),
-+                                    dos_tr(lang, (preview_entry->registry_state == "verified")
-+                                                     ? DosStrId::BadgeVerified
-+                                                     : DosStrId::BadgeUnverified));
++                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++                ImGui::TextWrapped("%s: %s  |  %s: %s  |  %s: %s",
++                                   dos_tr(lang, DosStrId::LblCompatImport), prev_badge,
++                                   dos_tr(lang, DosStrId::LblCompatPermission), dos_tr(lang, perm_id),
++                                   dos_tr(lang, DosStrId::LblCompatTested),
++                                   dos_tr(lang, (preview_entry->registry_state == "verified")
++                                                    ? DosStrId::BadgeVerified
++                                                    : DosStrId::BadgeUnverified));
++                ImGui::PopStyleColor();
 +                if (!preview_entry->author.empty()) {
 +                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 +                    ImGui::TextWrapped(lang == DosLanguage::PtBr ? "Autor: %s" : "Author: %s",
@@ -11501,7 +11578,7 @@ index 0000000..8973a9c
 +                        if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
 +                    }
 +                    if (preview_entry->source_url.rfind("https://", 0) == 0) {
-+                        ImGui::SameLine();
++                        same_line_if_fits(96.0f);
 +                        if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
 +                            if (ctx.open_url_requested) *ctx.open_url_requested = preview_entry->source_url;
 +                        }
@@ -11512,79 +11589,93 @@ index 0000000..8973a9c
 +                    ImGui::PopID();
 +                }
 +            }
-+            ImGui::EndChild();
++            dos_ui_end_card();
++            ImGui::Spacing();
 +        }
 +
-+        begin_section(dos_tr(lang, DosStrId::SecCharacterPacks), heading_font);
-+        for (const auto& p : reg->character_packs) {
-+            const bool selected = (opt->dos.active_character_pack == p.id);
-+            const char* badge = p.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
-+                                            : dos_tr(lang, DosStrId::BadgeNotInstalled);
-+            char label[192]{};
-+            std::snprintf(label, sizeof(label), "%s  [%s]##pack_%s",
-+                          p.name.c_str(), badge, p.id.c_str());
-+            if (!p.installed) ImGui::BeginDisabled();
-+            if (ImGui::RadioButton(label, selected)) {
-+                opt->dos.active_character_pack = p.id;
-+                if (!p.builtin) {
-+                    opt->dos.active_addons.clear();
-+                    opt->dos.content_profile = DosContentProfile::Original;
++        if (dos_ui_begin_card("##CardCharacterPacks", dos_tr(lang, DosStrId::SecCharacterPacks),
++                              nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++            for (const auto& p : reg->character_packs) {
++                const bool selected = (opt->dos.active_character_pack == p.id);
++                const char* badge = p.installed ? dos_tr(lang, DosStrId::BadgeInstalled)
++                                                : dos_tr(lang, DosStrId::BadgeNotInstalled);
++                char label[192]{};
++                std::snprintf(label, sizeof(label), "%s  [%s]##pack_%s",
++                              p.name.c_str(), badge, p.id.c_str());
++                if (!p.installed) ImGui::BeginDisabled();
++                if (ImGui::RadioButton(label, selected)) {
++                    opt->dos.active_character_pack = p.id;
++                    if (!p.builtin) {
++                        opt->dos.active_addons.clear();
++                        opt->dos.content_profile = DosContentProfile::Original;
++                    }
++                    if (!p.supports_ptbr) {
++                        opt->dos.game_language = DosLanguage::English;
++                    }
++                    mark_dirty(ctx, false);
 +                }
-+                if (!p.supports_ptbr) {
-+                    opt->dos.game_language = DosLanguage::English;
++                if (!p.installed) ImGui::EndDisabled();
++                if (!p.builtin) {
++                    ImGui::PushID("pack_btn");
++                    ImGui::PushID(p.id.c_str());
++                    same_line_if_fits(72.0f);
++                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
++                        if (ctx.import_mod_target_id) *ctx.import_mod_target_id = p.id;
++                        if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
++                    }
++                    if (p.source_url.rfind("https://", 0) == 0) {
++                        same_line_if_fits(96.0f);
++                        if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
++                            if (ctx.open_url_requested) *ctx.open_url_requested = p.source_url;
++                        }
++                    }
++                    ImGui::PopID();
++                    ImGui::PopID();
++                }
++                if (!p.author.empty()) {
++                    ImGui::Indent(24.0f);
++                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++                    ImGui::TextWrapped("by %s", p.author.c_str());
++                    ImGui::PopStyleColor();
++                    ImGui::Unindent(24.0f);
++                }
++            }
++        }
++        dos_ui_end_card();
++        ImGui::Spacing();
++
++        if (dos_ui_begin_card("##CardBaselineAdvanced", dos_tr(lang, DosStrId::SecBaselineAdvanced),
++                              nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++            static constexpr std::array<DosContentProfile, 2> kProfiles = {
++                DosContentProfile::Definitive, DosContentProfile::Original};
++            static constexpr std::array<DosStrId, 2> kProfileNames = {
++                DosStrId::ProfileDefinitive, DosStrId::ProfileOriginal};
++            if (!ctx.definitive_patch_available) ImGui::BeginDisabled();
++            if (combo_enum(dos_tr(lang, DosStrId::LblContentProfile),
++                           &opt->dos.content_profile, kProfiles, kProfileNames, lang)) {
++                if (opt->dos.content_profile != DosContentProfile::Original) {
++                    opt->dos.active_addons.clear();
 +                }
 +                mark_dirty(ctx, false);
 +            }
-+            if (!p.installed) ImGui::EndDisabled();
-+            if (!p.builtin) {
-+                ImGui::PushID("pack_btn");
-+                ImGui::PushID(p.id.c_str());
-+                ImGui::SameLine();
-+                if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnQuickImportPatch))) {
-+                    if (ctx.import_mod_target_id) *ctx.import_mod_target_id = p.id;
-+                    if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
-+                }
-+                if (p.source_url.rfind("https://", 0) == 0) {
-+                    ImGui::SameLine();
-+                    if (ImGui::SmallButton(dos_tr(lang, DosStrId::BtnOpenModPage))) {
-+                        if (ctx.open_url_requested) *ctx.open_url_requested = p.source_url;
-+                    }
-+                }
-+                ImGui::PopID();
-+                ImGui::PopID();
-+            }
-+            if (!p.author.empty()) {
-+                ImGui::Indent(24.0f);
-+                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-+                ImGui::TextWrapped("by %s", p.author.c_str());
-+                ImGui::PopStyleColor();
-+                ImGui::Unindent(24.0f);
++            if (!ctx.definitive_patch_available) ImGui::EndDisabled();
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblGbaSlot2Aria), &opt->dos.gba_slot2_aria)) {
++                mark_dirty(ctx, false);
 +            }
 +        }
++        dos_ui_end_card();
++        ImGui::Spacing();
 +
-+        begin_section(dos_tr(lang, DosStrId::SecBaselineAdvanced), heading_font);
-+        static constexpr std::array<DosContentProfile, 2> kProfiles = {
-+            DosContentProfile::Definitive, DosContentProfile::Original};
-+        static constexpr std::array<DosStrId, 2> kProfileNames = {
-+            DosStrId::ProfileDefinitive, DosStrId::ProfileOriginal};
-+        if (!ctx.definitive_patch_available) ImGui::BeginDisabled();
-+        if (combo_enum(dos_tr(lang, DosStrId::LblContentProfile),
-+                       &opt->dos.content_profile, kProfiles, kProfileNames, lang)) {
-+            if (opt->dos.content_profile != DosContentProfile::Original) {
-+                opt->dos.active_addons.clear();
++        if (dos_ui_begin_card("##CardConflictStatus", dos_tr(lang, DosStrId::SecConflictStatus),
++                              nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++            if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAllowUnverified),
++                                &opt->dos.allow_unverified_mods)) {
++                mark_dirty(ctx, false);
 +            }
-+            mark_dirty(ctx, false);
 +        }
-+        if (!ctx.definitive_patch_available) ImGui::EndDisabled();
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblGbaSlot2Aria), &opt->dos.gba_slot2_aria)) {
-+            mark_dirty(ctx, false);
-+        }
++        dos_ui_end_card();
++        ImGui::Spacing();
 +
-+        begin_section(dos_tr(lang, DosStrId::SecConflictStatus), heading_font);
-+        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblAllowUnverified),
-+                            &opt->dos.allow_unverified_mods)) {
-+            mark_dirty(ctx, false);
-+        }
 +        if (ctx.builtin_patches) {
 +            DosModSelection sel{};
 +            sel.campaign_id = opt->dos.active_campaign;
@@ -11609,7 +11700,7 @@ index 0000000..8973a9c
 +                st_txt = dos_tr(lang, DosStrId::BadgeUnverified);
 +            }
 +            if (dos_ui_begin_card("##CardModDiag", dos_tr(lang, DosStrId::SecModDiagnostics),
-+                                  st_txt, compat_tone, nullptr)) {
++                                  st_txt, compat_tone, heading_font)) {
 +                ImGui::TextWrapped("%s", dec.reason.c_str());
 +                if (ctx.last_mod_audit_summary && ctx.last_mod_audit_summary[0] != '\0') {
 +                    const auto v = static_cast<DosModStructuralVerdict>(ctx.last_mod_audit_verdict);
@@ -11617,88 +11708,100 @@ index 0000000..8973a9c
 +                    if (v == DosModStructuralVerdict::CompatibleWithWarnings) vtone = DosUiBadgeTone::Warning;
 +                    else if (v != DosModStructuralVerdict::Clean) vtone = DosUiBadgeTone::Danger;
 +                    dos_ui_draw_badge(dos_mod_structural_verdict_name(v), vtone);
-+                    ImGui::SameLine();
++                    same_line_if_fits(160.0f);
 +                    ImGui::TextWrapped("%s", ctx.last_mod_audit_summary);
 +                }
 +                if (ctx.last_mod_audit_findings) {
 +                    const size_t lim = std::min<size_t>(ctx.last_mod_audit_findings->size(), 4u);
 +                    for (size_t fi = 0; fi < lim; ++fi) {
-+                        ImGui::TextDisabled("- %s", (*ctx.last_mod_audit_findings)[fi].c_str());
++                        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++                        ImGui::TextWrapped("- %s", (*ctx.last_mod_audit_findings)[fi].c_str());
++                        ImGui::PopStyleColor();
 +                    }
++                }
++                ImGui::Spacing();
++                const float apply_w = responsive_w(210.0f);
++                if (!dec.allowed) ImGui::BeginDisabled();
++                if (ImGui::Button(dos_tr(lang, DosStrId::BtnApplyProfileRestart), ImVec2(apply_w, 0.0f))) {
++                    if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
++                }
++                if (!dec.allowed) ImGui::EndDisabled();
++                const float rescan_w = responsive_w(200.0f);
++                same_line_if_fits(rescan_w);
++                if (ImGui::Button(dos_tr(lang, DosStrId::BtnRescanMods), ImVec2(rescan_w, 0.0f))) {
++                    if (ctx.rescan_mods_requested) *ctx.rescan_mods_requested = true;
++                }
++                const float import_w = responsive_w(310.0f);
++                if (ImGui::Button(dos_tr(lang, DosStrId::BtnImportModPatch), ImVec2(import_w, 0.0f))) {
++                    if (ctx.import_mod_target_id) ctx.import_mod_target_id->clear();
++                    if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
++                }
++                const float folder_w = responsive_w(170.0f);
++                same_line_if_fits(folder_w);
++                if (ImGui::Button(dos_tr(lang, DosStrId::BtnOpenModsFolder), ImVec2(folder_w, 0.0f))) {
++                    if (ctx.open_mods_folder_requested) *ctx.open_mods_folder_requested = true;
 +                }
 +            }
 +            dos_ui_end_card();
 +            ImGui::Spacing();
-+            if (!dec.allowed) ImGui::BeginDisabled();
-+            if (ImGui::Button(dos_tr(lang, DosStrId::BtnApplyProfileRestart), ImVec2(210.0f, 0.0f))) {
-+                if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
-+            }
-+            if (!dec.allowed) ImGui::EndDisabled();
-+            ImGui::SameLine();
-+            if (ImGui::Button(dos_tr(lang, DosStrId::BtnRescanMods), ImVec2(200.0f, 0.0f))) {
-+                if (ctx.rescan_mods_requested) *ctx.rescan_mods_requested = true;
-+            }
-+            if (ImGui::Button(dos_tr(lang, DosStrId::BtnImportModPatch), ImVec2(310.0f, 0.0f))) {
-+                if (ctx.import_mod_target_id) ctx.import_mod_target_id->clear();
-+                if (ctx.import_mod_requested) *ctx.import_mod_requested = true;
-+            }
-+            ImGui::SameLine();
-+            if (ImGui::Button(dos_tr(lang, DosStrId::BtnOpenModsFolder), ImVec2(170.0f, 0.0f))) {
-+                if (ctx.open_mods_folder_requested) *ctx.open_mods_folder_requested = true;
-+            }
 +        }
 +    }
 +
-+    begin_section(dos_tr(lang, DosStrId::SecRandomizer), heading_font);
-+    ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::RandoScopeNote));
-+    char seed_buf[40]{};
-+    std::snprintf(seed_buf, sizeof(seed_buf), "%s", opt->dos.randomizer_seed.c_str());
-+    ImGui::SetNextItemWidth(220.0f);
-+    if (ImGui::InputText(dos_tr(lang, DosStrId::LblRandoSeed), seed_buf, sizeof(seed_buf))) {
-+        opt->dos.randomizer_seed = dos_mod_sanitize_seed(seed_buf);
-+        mark_dirty(ctx, false);
++    if (dos_ui_begin_card("##CardRandomizer", dos_tr(lang, DosStrId::SecRandomizer),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        ImGui::TextWrapped("%s", dos_tr(lang, DosStrId::RandoScopeNote));
++        char seed_buf[40]{};
++        std::snprintf(seed_buf, sizeof(seed_buf), "%s", opt->dos.randomizer_seed.c_str());
++        ImGui::SetNextItemWidth(responsive_w(220.0f));
++        if (ImGui::InputText(dos_tr(lang, DosStrId::LblRandoSeed), seed_buf, sizeof(seed_buf))) {
++            opt->dos.randomizer_seed = dos_mod_sanitize_seed(seed_buf);
++            mark_dirty(ctx, false);
++        }
++        const float rnd_w = responsive_w(140.0f);
++        same_line_if_fits(rnd_w);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnRandomSeed), ImVec2(rnd_w, 0.0f))) {
++            static uint64_t s_rng = 0x9E3779B97F4A7C15ULL;
++            s_rng ^= SDL_GetPerformanceCounter();
++            s_rng ^= s_rng >> 12;
++            s_rng ^= s_rng << 25;
++            s_rng ^= s_rng >> 27;
++            char gen[20]{};
++            std::snprintf(gen, sizeof(gen), "CDOS-%08X", static_cast<unsigned>(s_rng & 0xFFFFFFFFu));
++            opt->dos.randomizer_seed = gen;
++            mark_dirty(ctx, false);
++        }
++        static constexpr const char* kPresets[3] = {"casual", "standard", "hard"};
++        int cur_preset = 1;
++        for (int i = 0; i < 3; ++i) {
++            if (opt->dos.randomizer_preset == kPresets[i]) cur_preset = i;
++        }
++        ImGui::SetNextItemWidth(responsive_w(180.0f));
++        if (ImGui::Combo(dos_tr(lang, DosStrId::LblRandoPreset), &cur_preset, kPresets, 3)) {
++            opt->dos.randomizer_preset = kPresets[cur_preset];
++            mark_dirty(ctx, false);
++        }
++        const bool seed_can_apply =
++            !opt->dos.randomizer_seed.empty() && opt->dos.allow_unverified_mods &&
++            opt->dos.active_campaign == "dawn-of-sorrow" &&
++            opt->dos.active_character_pack == "default" &&
++            opt->dos.active_addons.empty();
++        const float apply_seed_w = responsive_w(190.0f);
++        if (!seed_can_apply) ImGui::BeginDisabled();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnApplySeed), ImVec2(apply_seed_w, 0.0f))) {
++            if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
++        }
++        if (!seed_can_apply) ImGui::EndDisabled();
++        const float clear_seed_w = responsive_w(130.0f);
++        same_line_if_fits(clear_seed_w);
++        if (opt->dos.randomizer_seed.empty()) ImGui::BeginDisabled();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnClearSeed), ImVec2(clear_seed_w, 0.0f))) {
++            opt->dos.randomizer_seed.clear();
++            mark_dirty(ctx, false);
++            if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
++        }
++        if (opt->dos.randomizer_seed.empty()) ImGui::EndDisabled();
 +    }
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnRandomSeed), ImVec2(140.0f, 0.0f))) {
-+        static uint64_t s_rng = 0x9E3779B97F4A7C15ULL;
-+        s_rng ^= SDL_GetPerformanceCounter();
-+        s_rng ^= s_rng >> 12;
-+        s_rng ^= s_rng << 25;
-+        s_rng ^= s_rng >> 27;
-+        char gen[20]{};
-+        std::snprintf(gen, sizeof(gen), "CDOS-%08X", static_cast<unsigned>(s_rng & 0xFFFFFFFFu));
-+        opt->dos.randomizer_seed = gen;
-+        mark_dirty(ctx, false);
-+    }
-+    static constexpr const char* kPresets[3] = {"casual", "standard", "hard"};
-+    int cur_preset = 1;
-+    for (int i = 0; i < 3; ++i) {
-+        if (opt->dos.randomizer_preset == kPresets[i]) cur_preset = i;
-+    }
-+    ImGui::SetNextItemWidth(180.0f);
-+    if (ImGui::Combo(dos_tr(lang, DosStrId::LblRandoPreset), &cur_preset, kPresets, 3)) {
-+        opt->dos.randomizer_preset = kPresets[cur_preset];
-+        mark_dirty(ctx, false);
-+    }
-+    ImGui::SameLine();
-+    const bool seed_can_apply =
-+        !opt->dos.randomizer_seed.empty() && opt->dos.allow_unverified_mods &&
-+        opt->dos.active_campaign == "dawn-of-sorrow" &&
-+        opt->dos.active_character_pack == "default" &&
-+        opt->dos.active_addons.empty();
-+    if (!seed_can_apply) ImGui::BeginDisabled();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnApplySeed), ImVec2(190.0f, 0.0f))) {
-+        if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
-+    }
-+    if (!seed_can_apply) ImGui::EndDisabled();
-+    ImGui::SameLine();
-+    if (opt->dos.randomizer_seed.empty()) ImGui::BeginDisabled();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnClearSeed), ImVec2(130.0f, 0.0f))) {
-+        opt->dos.randomizer_seed.clear();
-+        mark_dirty(ctx, false);
-+        if (ctx.content_swap_requested) *ctx.content_swap_requested = true;
-+    }
-+    if (opt->dos.randomizer_seed.empty()) ImGui::EndDisabled();
++    dos_ui_end_card();
 +}
 +
 +void draw_tab_performance(DosImGuiMenuContext& ctx, DosLanguage lang,
@@ -11707,71 +11810,89 @@ index 0000000..8973a9c
 +    NdsFrontendOptions* opt = ctx.options;
 +    if (!opt) return;
 +
-+    begin_section(dos_tr(lang, DosStrId::SecLiveTelemetry), heading_font);
-+    static constexpr std::array<DosHudMode, 3> kHudModes = {
-+        DosHudMode::Off, DosHudMode::FpsOnly, DosHudMode::Full};
-+    static constexpr std::array<DosStrId, 3> kHudNames = {
-+        DosStrId::HudOff, DosStrId::HudFpsOnly, DosStrId::HudFull};
-+    if (combo_enum(dos_tr(lang, DosStrId::LblHudMode), &opt->dos.hud_mode,
-+                   kHudModes, kHudNames, lang)) {
-+        opt->dos.dev_hud = (opt->dos.hud_mode != DosHudMode::Off);
-+        mark_dirty(ctx, false);
-+    }
-+
 +    const DosHudMetrics* hm = ctx.hud_metrics;
 +    const double cur_fps = hm ? hm->fps : 0.0;
 +    const double emu_ms = hm ? hm->emu_ms : last_emu_ms;
 +    const double pres_ms = hm ? hm->present_ms : last_present_ms;
 +    const double tier3 = hm ? hm->tier3_kips : 0.0;
-+    ImGui::Text("%s: %.1f FPS    |    %s: %.2f / %.2f ms",
-+                dos_tr(lang, DosStrId::MetricFps), cur_fps,
-+                dos_tr(lang, DosStrId::MetricFrameTime), emu_ms, pres_ms);
-+    ImGui::Text("%s: %.2f kIPS    |    %s: %s (%s)",
-+                dos_tr(lang, DosStrId::MetricTier3), tier3,
-+                dos_tr(lang, DosStrId::MetricShaderFmt),
-+                ctx.active_driver ? ctx.active_driver : "auto",
-+                ctx.active_shader_format ? ctx.active_shader_format : "none");
++    char fps_badge[32]{};
++    std::snprintf(fps_badge, sizeof(fps_badge), "%.0f FPS", cur_fps);
 +
-+    std::array<float, 120> ordered{};
-+    const int n = std::clamp(count, 0, 120);
-+    for (int i = 0; i < n; ++i) {
-+        const int idx = (offset - n + i + 120) % 120;
-+        ordered[static_cast<size_t>(i)] = fps_hist[idx];
-+    }
-+    char overlay[48]{};
-+    std::snprintf(overlay, sizeof(overlay), "%.1f FPS", cur_fps);
-+    ImGui::PlotLines("##fps_sparkline", ordered.data(), std::max(n, 1), 0,
-+                     overlay, 0.0f, 70.0f, ImVec2(-1.0f, 92.0f));
++    if (dos_ui_begin_card("##CardLiveTelemetry", dos_tr(lang, DosStrId::SecLiveTelemetry),
++                          fps_badge, DosUiBadgeTone::Accent, heading_font)) {
++        static constexpr std::array<DosHudMode, 3> kHudModes = {
++            DosHudMode::Off, DosHudMode::FpsOnly, DosHudMode::Full};
++        static constexpr std::array<DosStrId, 3> kHudNames = {
++            DosStrId::HudOff, DosStrId::HudFpsOnly, DosStrId::HudFull};
++        if (combo_enum(dos_tr(lang, DosStrId::LblHudMode), &opt->dos.hud_mode,
++                       kHudModes, kHudNames, lang)) {
++            opt->dos.dev_hud = (opt->dos.hud_mode != DosHudMode::Off);
++            mark_dirty(ctx, false);
++        }
 +
-+    begin_section(dos_tr(lang, DosStrId::SecContentMods), heading_font);
-+    if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblEnhancedIntro), &opt->dos.enhanced_intro)) {
-+        mark_dirty(ctx, false);
-+    }
-+    ImGui::SameLine();
-+    if (!ctx.intro_video_available) ImGui::BeginDisabled();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnPlayIntroNow), ImVec2(190.0f, 0.0f))) {
-+        if (ctx.play_intro_requested) *ctx.play_intro_requested = true;
-+    }
-+    if (!ctx.intro_video_available) ImGui::EndDisabled();
-+    ImGui::TextDisabled("%s", dos_tr(lang, ctx.intro_video_available
-+                                               ? DosStrId::IntroVideoReady
-+                                               : DosStrId::IntroVideoMissing));
++        ImGui::TextWrapped("%s: %.1f FPS  |  %s: %.2f / %.2f ms",
++                           dos_tr(lang, DosStrId::MetricFps), cur_fps,
++                           dos_tr(lang, DosStrId::MetricFrameTime), emu_ms, pres_ms);
++        ImGui::TextWrapped("%s: %.2f kIPS  |  %s: %s (%s)",
++                           dos_tr(lang, DosStrId::MetricTier3), tier3,
++                           dos_tr(lang, DosStrId::MetricShaderFmt),
++                           ctx.active_driver ? ctx.active_driver : "auto",
++                           ctx.active_shader_format ? ctx.active_shader_format : "none");
 +
-+    begin_section(dos_tr(lang, DosStrId::SecDiagActions), heading_font);
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnTogglePause), ImVec2(170.0f, 0.0f))) {
-+        if (ctx.paused) *ctx.paused = !*ctx.paused;
++        std::array<float, 120> ordered{};
++        const int n = std::clamp(count, 0, 120);
++        for (int i = 0; i < n; ++i) {
++            const int idx = (offset - n + i + 120) % 120;
++            ordered[static_cast<size_t>(i)] = fps_hist[idx];
++        }
++        char overlay[48]{};
++        std::snprintf(overlay, sizeof(overlay), "%.1f FPS", cur_fps);
++        ImGui::PlotLines("##fps_sparkline", ordered.data(), std::max(n, 1), 0,
++                         overlay, 0.0f, 70.0f, ImVec2(-1.0f, 92.0f));
 +    }
-+    ImGui::SameLine();
-+    const bool is_paused = ctx.paused && *ctx.paused;
-+    if (!is_paused) ImGui::BeginDisabled();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnStepFrame), ImVec2(170.0f, 0.0f))) {
-+        if (ctx.step_frame_requested) *ctx.step_frame_requested = true;
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardContentMods", dos_tr(lang, DosStrId::SecContentMods),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        if (ImGui::Checkbox(dos_tr(lang, DosStrId::LblEnhancedIntro), &opt->dos.enhanced_intro)) {
++            mark_dirty(ctx, false);
++        }
++        const float play_w = responsive_w(190.0f);
++        same_line_if_fits(play_w);
++        if (!ctx.intro_video_available) ImGui::BeginDisabled();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnPlayIntroNow), ImVec2(play_w, 0.0f))) {
++            if (ctx.play_intro_requested) *ctx.play_intro_requested = true;
++        }
++        if (!ctx.intro_video_available) ImGui::EndDisabled();
++        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
++        ImGui::TextWrapped("%s", dos_tr(lang, ctx.intro_video_available
++                                                  ? DosStrId::IntroVideoReady
++                                                  : DosStrId::IntroVideoMissing));
++        ImGui::PopStyleColor();
 +    }
-+    if (!is_paused) ImGui::EndDisabled();
-+    ImGui::SameLine();
-+    if (ImGui::Button(dos_tr(lang, DosStrId::BtnSoftReset), ImVec2(170.0f, 0.0f))) {
-+        if (ctx.soft_reset_requested) *ctx.soft_reset_requested = true;
++    dos_ui_end_card();
++    ImGui::Spacing();
++
++    if (dos_ui_begin_card("##CardDiagActions", dos_tr(lang, DosStrId::SecDiagActions),
++                          nullptr, DosUiBadgeTone::Neutral, heading_font)) {
++        const float btn_w = responsive_w(170.0f);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnTogglePause), ImVec2(btn_w, 0.0f))) {
++            if (ctx.paused) *ctx.paused = !*ctx.paused;
++        }
++        same_line_if_fits(btn_w);
++        const bool is_paused = ctx.paused && *ctx.paused;
++        if (!is_paused) ImGui::BeginDisabled();
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnStepFrame), ImVec2(btn_w, 0.0f))) {
++            if (ctx.step_frame_requested) *ctx.step_frame_requested = true;
++        }
++        if (!is_paused) ImGui::EndDisabled();
++        same_line_if_fits(btn_w);
++        if (ImGui::Button(dos_tr(lang, DosStrId::BtnSoftReset), ImVec2(btn_w, 0.0f))) {
++            if (ctx.soft_reset_requested) *ctx.soft_reset_requested = true;
++        }
 +    }
++    dos_ui_end_card();
 +}
 +
 +void draw_tab_cheats(DosImGuiMenuContext& ctx, DosLanguage lang, ImFont* heading_font,
@@ -18232,8 +18353,8 @@ index 7ff4316..8eff0cc 100644
 +    }
 +    if (std::strcmp(k, kDosAntialiasingKey) == 0) {
 +        *value_out = opt->antialiasing >= 8 ? 3 : (opt->antialiasing >= 4 ? 2 : (opt->antialiasing >= 2 ? 1 : 0));
-         return 1;
-     }
++        return 1;
++    }
 +    if (std::strcmp(k, kDosAudioEnabledKey) == 0) {
 +        *value_out = opt->dos.audio_enabled ? 1 : 0; return 1;
 +    }
@@ -18247,8 +18368,8 @@ index 7ff4316..8eff0cc 100644
 +        const DosControlPreset p = dos_detect_control_preset(
 +            opt->keyboard_bindings, opt->gamepad_bindings, opt->custom_gamepad_bindings);
 +        *value_out = find_choice_index(kMenuControlPresets, p);
-+        return 1;
-+    }
+         return 1;
+     }
 +    if (std::strcmp(k, kDosDevHudKey) == 0) {
 +        *value_out = opt->dos.dev_hud ? 1 : 0; return 1;
 +    }
@@ -19046,16 +19167,14 @@ index 7ff4316..8eff0cc 100644
 +    if (!renderer || w <= 0 || h <= 0) return false;
 +    int tw = 0, th = 0;
 +    if (presentation.menu_texture) {
- #if defined(NDS_HAVE_SDL3)
--    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
++#if defined(NDS_HAVE_SDL3)
 +        float fw = 0.0f, fh = 0.0f;
 +        SDL_GetTextureSize(presentation.menu_texture, &fw, &fh);
 +        tw = static_cast<int>(fw);
 +        th = static_cast<int>(fh);
- #else
--    return SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest) == 0;
++#else
 +        SDL_QueryTexture(presentation.menu_texture, nullptr, nullptr, &tw, &th);
- #endif
++#endif
 +        if (tw != w || th != h) {
 +            SDL_DestroyTexture(presentation.menu_texture);
 +            presentation.menu_texture = nullptr;
@@ -19249,7 +19368,8 @@ index 7ff4316..8eff0cc 100644
 +                (fs_changed && options.fullscreen == NdsFullscreenMode::Off) ||
 +                (layout_changed && options.fullscreen == NdsFullscreenMode::Off &&
 +                 options.dos.window_scale >= 2);
-+#if defined(NDS_HAVE_SDL3)
+ #if defined(NDS_HAVE_SDL3)
+-    return SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
 +            if (fs_changed || disp_changed || apply_size) {
 +                place_window_on_display(
 +                    presentation.windows[0], options.dos.display_index,
@@ -19258,7 +19378,8 @@ index 7ff4316..8eff0cc 100644
 +                    presentation.canvas_height * win_scale,
 +                    disp_changed, apply_size);
 +            }
-+#else
+ #else
+-    return SDL_SetTextureScaleMode(texture, SDL_ScaleModeNearest) == 0;
 +            if (fs_changed) {
 +                set_window_fullscreen(presentation.windows[0], options.fullscreen);
 +            }
@@ -19267,7 +19388,7 @@ index 7ff4316..8eff0cc 100644
 +                                  presentation.canvas_width * win_scale,
 +                                  presentation.canvas_height * win_scale);
 +            }
-+#endif
+ #endif
 +        }
 +    } else if (presentation.separate && !presentation.gl_top) {
 +        for (int s = 0; s < 2; ++s) {
@@ -22865,7 +22986,7 @@ index 1762e25..a505303 100644
                  (*controls)["virtual_stylus"].as_table()) {
              if (const auto value =
 diff --git a/runner/src/gpu2d.cpp b/runner/src/gpu2d.cpp
-index 07f4fdb..0282513 100644
+index 07f4fdb..1f7fc68 100644
 --- a/runner/src/gpu2d.cpp
 +++ b/runner/src/gpu2d.cpp
 @@ -8,6 +8,7 @@
@@ -23101,7 +23222,7 @@ index 07f4fdb..0282513 100644
      bool snapshot_matches = false;
      bool emit_hd = false;
      // Native-aspect HD returns the canonical scanline framebuffer, so only
-@@ -2976,13 +3028,27 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
+@@ -2976,13 +3028,26 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
      render_obj_line(u, 0, y, obj.data(), output_width,
                      oam, palette, *vram, obj_window.data());
      for (size_t i = 0; i < hud_bg_count; ++i) {
@@ -23113,11 +23234,10 @@ index 07f4fdb..0282513 100644
 -                                    g_adaptive_hud_center_width, c.hud_gap)
 -            : HudGapLine{};
 +        const bool wrap_256 = (c.wide_bg_wrap_mask & (1u << hud_bgs[i])) != 0u;
-+        const bool wide_bg =
-+            (output_width > 256) &&
-+            ((c.wide_bg_mask & (1u << hud_bgs[i])) != 0u) &&
-+            bg_kind(u, hud_bgs[i]) == BgKind::Text &&
-+            (wrap_256 || ((u.bgcnt[hud_bgs[i]] & 0x4000u) != 0u));
++        const bool wide_bg = nds_gpu2d_adaptive_wide_bg_eligible(
++            output_width, c.wide_bg_mask, c.wide_bg_wrap_mask,
++            hud_bgs[i], u.bgcnt[hud_bgs[i]], prio3d,
++            bg_kind(u, hud_bgs[i]) == BgKind::Text);
 +        sc.wide_bg_active[i] = wide_bg;
 +        if (wide_bg) {
 +            decode_text_line_n(u, 0, hud_bgs[i], y, output_width, palette, *vram,
@@ -23136,7 +23256,7 @@ index 07f4fdb..0282513 100644
      }
      const uint32_t* const line3d = c.metadata_only ? nullptr : snapshot_matches
          ? g_wide_3d_frame[c.front].data() +
-@@ -3114,6 +3180,17 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
+@@ -3114,6 +3179,17 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
                                                g_adaptive_hud_anchor,
                                                g_adaptive_hud_center_width)
              : -1;
@@ -23154,7 +23274,7 @@ index 07f4fdb..0282513 100644
          // Authored OBJ panels can cross the edge of an anchored band. Keep
          // their original stack in those pixels instead of covering them with
          // a newly introduced, higher-priority decorative BG seam.
-@@ -3121,6 +3198,7 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
+@@ -3121,6 +3197,7 @@ void composite_adaptive_line(const AdaptiveCtx& c, int y,
                                    (window_mask & 0x10u);
          if (bg_hud_x >= 0 && !preserve_obj) {
              for (size_t i = 0; i < hud_bg_count; ++i) {
@@ -23162,7 +23282,7 @@ index 07f4fdb..0282513 100644
                  const uint16_t c =
                      gap_side >= 0 && hud_gap_lines[i].flat[gap_side]
                          ? hud_gap_lines[i].color[gap_side]
-@@ -3423,7 +3501,8 @@ const uint32_t* nds_gpu2d_adaptive_framebuffer(int screen, uint16_t* width) {
+@@ -3423,7 +3500,8 @@ const uint32_t* nds_gpu2d_adaptive_framebuffer(int screen, uint16_t* width) {
          reject = NDS_GPU2D_ADAPTIVE_RENDER_XPOS;
      else if (g_present_capture_active)
          reject = NDS_GPU2D_ADAPTIVE_CAPTURE;
@@ -23172,7 +23292,7 @@ index 07f4fdb..0282513 100644
          reject = NDS_GPU2D_ADAPTIVE_TITLE_CENTERED;
      if (reject != NDS_GPU2D_ADAPTIVE_WIDE) return center_native(reject);
      ++g_adaptive_fallback_frames[NDS_GPU2D_ADAPTIVE_WIDE];
-@@ -3479,10 +3558,47 @@ const uint32_t* nds_gpu2d_adaptive_framebuffer(int screen, uint16_t* width) {
+@@ -3479,10 +3557,47 @@ const uint32_t* nds_gpu2d_adaptive_framebuffer(int screen, uint16_t* width) {
      ctx.hud_bgs[2] = hud_bgs[2];
      ctx.hud_bg_count = hud_bg_count;
      ctx.hud_gap = g_adaptive_hud_gap;
@@ -23243,6 +23363,28 @@ index 088a6ea..e0d573a 100644
  // Title-declared gap-fill source (gpu2d_window.h NdsGpu2dHudGap). Invalid
  // source columns or scrolls fall back to the seam stretch / live scroll.
  struct NdsGpu2dHudGap;
+diff --git a/runner/src/gpu2d_window.h b/runner/src/gpu2d_window.h
+index c302bea..2bf8019 100644
+--- a/runner/src/gpu2d_window.h
++++ b/runner/src/gpu2d_window.h
+@@ -157,3 +157,17 @@ constexpr uint32_t nds_gpu2d_hd_window_metadata(uint8_t mask) {
+     return ((mask & 0x01u) ? 0u : 0x40u) |
+            ((mask & 0x20u) ? 0x80u : 0u);
+ }
++
++// Eligibility for widening a text BG layer beyond 256 px in DoS adaptive mode.
++// Foreground text overlays strictly in front of 3D (priority < prio3d, such as
++// the priority-0 Prologue story text crawl clipped by WIN0) are authored at
++// native 256 px and must remain centered rather than shifted/widened.
++constexpr bool nds_gpu2d_adaptive_wide_bg_eligible(
++    int output_width, uint8_t wide_bg_mask, uint8_t wide_bg_wrap_mask,
++    int bg, uint16_t bgcnt, uint8_t prio3d, bool is_text_bg) {
++    if (output_width <= 256 || !is_text_bg || bg < 1 || bg > 3) return false;
++    if ((wide_bg_mask & (1u << bg)) == 0u) return false;
++    if ((bgcnt & 3u) < prio3d) return false;
++    const bool wrap_256 = (wide_bg_wrap_mask & (1u << bg)) != 0u;
++    return wrap_256 || ((bgcnt & 0x4000u) != 0u);
++}
 diff --git a/runner/src/gpu3d.cpp b/runner/src/gpu3d.cpp
 index 7d0dc72..c19e914 100644
 --- a/runner/src/gpu3d.cpp
@@ -26823,7 +26965,7 @@ index cb19589..b14c3ee 100644
      return 0;
  }
 diff --git a/runner/tests/gpu2d_window_test.cpp b/runner/tests/gpu2d_window_test.cpp
-index 5189395..75ad922 100644
+index 5189395..765ef9c 100644
 --- a/runner/tests/gpu2d_window_test.cpp
 +++ b/runner/tests/gpu2d_window_test.cpp
 @@ -5,6 +5,7 @@
@@ -26867,7 +27009,7 @@ index 5189395..75ad922 100644
      if(!require(g_native_line_reads==native_reads&&g_wide_line_reads==wide_reads&&g_attribute_line_reads==attr_reads&&g_display_sync_requests==syncs))return false;
      nds_gpu2d_set_survivors(false);nds_gpu2d_set_threaded(false,1);
      g_adaptive_hud_anchor=g_adaptive_hud_gap_fill=g_adaptive_skybox_fill=false;
-@@ -1356,6 +1360,45 @@ bool test_compact_survivor_rows() {
+@@ -1356,6 +1360,73 @@ bool test_compact_survivor_rows() {
      return true;
  }
  
@@ -26910,14 +27052,43 @@ index 5189395..75ad922 100644
 +    return true;
 +}
 +
++bool test_dos_wide_bg_priority_eligibility() {
++    constexpr uint8_t kBg2Mask = 1u << 2;
++    // Prologue Story Text Crawl (#80): BG2 has priority 0 < prio3d (1) and WIN0 clip;
++    // keep centered at 256 px instead of decoding 342 px wide.
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E08u, 1u, true)))
++        return false;
++    // Live gameplay in the same room: BG2 has priority 2 > prio3d (1) -> full 342 px wide.
++    if (!require(nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E0Au, 1u, true)))
++        return false;
++    // 256 px wrap backdrop: eligible at priority 2, blocked at priority 0.
++    if (!require(nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, kBg2Mask, 2, 0x0E0Au, 1u, true)))
++        return false;
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, kBg2Mask, 2, 0x0E08u, 1u, true)))
++        return false;
++    // Native width or non-text/unmasked BGs stay ineligible.
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            256, kBg2Mask, 0u, 2, 0x4E0Au, 1u, true)))
++        return false;
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E0Au, 1u, false)))
++        return false;
++    return true;
++}
++
  int main() {
      if (!test_window_raw_decode()) return 1;
      if (!test_window_enable_and_precedence()) return 2;
-@@ -1382,6 +1425,7 @@ int main() {
+@@ -1382,6 +1453,8 @@ int main() {
      if (!test_compact_survivor_rows()) return 23;
      if (!test_adaptive_hud_gap_source_mapping()) return 24;
      if (!test_adaptive_hud_gap_ignores_hud_sway()) return 25;
 +    if (!test_dos_wide_oam_classification()) return 26;
++    if (!test_dos_wide_bg_priority_eligibility()) return 27;
      return 0;
  }
  #endif
