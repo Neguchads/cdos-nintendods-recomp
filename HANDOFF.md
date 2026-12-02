@@ -8,6 +8,10 @@
 
 ## English
 
+### Automata v1.2 candidate — 2026-12-02
+
+The v1.1 governance PR #90 was reconciled with v1.4.1 and merged at `8c0cf49490b2657c217e545efd5f4b72ba9c672c`; all five candidate workflows and four post-merge workflows passed. The real maintainer-operated three-task cycle acquired the lease, reserved each task, reconciled #90, synchronized the observed v1.4.1 metadata, merged and verified the tree, and released the lease ([state journal](https://github.com/Neguchads/cdos-nintendods-recomp/commit/9ab392d539c8a69418646e878b0b5efb363e0fab)). This is not evidence of a scheduled autonomous merge or an independently downloaded v1.4.1 ZIP. The v1.2 engine adds deterministic planning, evidence and transitions without game changes; activate only after exact candidate CI, merge and post-merge checks. See [v1.2 engine](docs/automation/V1_2_ENGINE.md). Preserve the eight modules, hourly adaptive mode, maximum three tasks, development-only integration, human QA and existing administrative settings.
+
 ### Autonomous maintainer v1.1 — 2026-12-02
 
 The maintainer-authorized hourly adaptive task preserves eight modules, at most three bounded tasks, and development-only integration. [Governance](GOVERNANCE.md), [operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md), [state](docs/automation/STATE.md), [quality gates](docs/automation/QUALITY_GATES.md) and [execution log](docs/automation/EXECUTION_LOG.md) govern all cooperating agents. PR #90 is reconciled with the latest development, including #97 release license notices. Public v1.4.1 is observed; its reported ZIP digest is metadata, not a fresh independent archive verification. #73/#81/#80/#72 human QA remains open. No administrative changes; branch protection is now reported enabled, detailed rules inaccessible. v1.2 requires verified v1.1 cycle and current gates first. No feature expansion or main promotion.
