@@ -12,10 +12,19 @@
   "run": {
     "id": "maintainer-v1.1-validation-20261202T230152Z",
     "kind": "maintenance",
-    "used": 1,
+    "used": 2,
     "limit": 3,
     "started_at": "2026-12-02T23:01:52Z",
-    "in_flight": null
+    "in_flight": {
+      "key": "branch:baseline:3dcc914:d771d43:v1.4.1",
+      "module": "branch_governance",
+      "target": "release baseline v1.4.1",
+      "head": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "base": "d771d43f4dfeab401b91ad5b697795b2cbbe363f",
+      "started_at": "2026-12-02T23:04:08Z",
+      "expected_outcome": "Refresh observed refs and release asset metadata, not archive verification",
+      "rollback": "Prior state commit"
+    }
   },
   "modules": {
     "pr_consolidation": "2026-12-02T23:04:00Z",
