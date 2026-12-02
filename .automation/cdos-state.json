@@ -15,16 +15,7 @@
     "used": 1,
     "limit": 3,
     "started_at": "2026-12-02T23:08:08Z",
-    "in_flight": {
-      "key": "automation:v1.2:prepare:8c0cf494",
-      "module": "documentation_sync",
-      "target": "v1.2 source-only candidate",
-      "head": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
-      "base": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
-      "started_at": "2026-12-02T23:08:08Z",
-      "expected_outcome": "Deterministic engine, tests and Codex protocol in topic PR",
-      "rollback": "Do not merge candidate if invalid"
-    }
+    "in_flight": null
   },
   "modules": {
     "pr_consolidation": "2026-12-02T23:05:00Z",
@@ -33,7 +24,7 @@
     "native_regression": null,
     "release_assurance": null,
     "branch_governance": "2026-12-02T23:04:08Z",
-    "documentation_sync": null,
+    "documentation_sync": "2026-12-02T23:12:58Z",
     "community_report": null
   },
   "weekly_report": null,
@@ -89,6 +80,21 @@
       "sha": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
       "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/90",
       "reason": "Merge and resulting tree verified; post-merge checks still required before next promotion",
+      "retries": 0
+    },
+    "automation:v1.2:prepare:8c0cf494": {
+      "key": "automation:v1.2:prepare:8c0cf494",
+      "module": "documentation_sync",
+      "target": "v1.2 source-only candidate",
+      "head": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
+      "base": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
+      "started_at": "2026-12-02T23:08:08Z",
+      "expected_outcome": "Deterministic engine, tests and Codex protocol in topic PR",
+      "rollback": "Do not merge candidate if invalid",
+      "outcome": "done",
+      "sha": "0b38bcb43e8dbda34a710145941ea538c1a6c55d",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
+      "reason": "Source-only candidate PR #98 verified; activation pending exact-head and post-merge checks",
       "retries": 0
     }
   },
