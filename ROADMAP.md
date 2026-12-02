@@ -8,6 +8,10 @@
 
 ## English
 
+### Autonomous maintainer v1.0 — 2026-12-02
+
+Maintainer-authorized adaptive hourly consolidation (maximum three eligible tasks per run), development only, all eight modules. See [Governance](GOVERNANCE.md), [Master Plan](docs/automation/MASTER_PLAN.md), [Quality Gates](docs/automation/QUALITY_GATES.md) and [Execution Log](docs/automation/EXECUTION_LOG.md). Priority: #89 archive evidence, governance integration, #87/#81 native Windows/controller acceptance, #73 clean install, #80 intro and #72 campaign. No feature expansion, main promotion or release publication; human gameplay gates remain mandatory. Preserve the design-system contract and concurrent changes. Use latest evidence rather than stale historical checklist entries.
+
 ### ROM-free native verification — 2026-12-02
 
 PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-recomp-core revisions. It checks and applies the full local patch, builds five existing C++ test targets with assertions enabled, and executes them using synthetic fixtures. No ROM, BIOS, generated banks, credentials, artifact publication, or extra package installation is needed. This is a source-unit gate, not a Windows runner build or controller/gameplay verification. Actual CI evidence must be recorded before integration. PR #87 remains separate and must run against the same gate before any merge.

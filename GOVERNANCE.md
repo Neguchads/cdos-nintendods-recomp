@@ -1,0 +1,13 @@
+# Governance
+
+## Maintainer authorization — 2026-12-02
+
+The maintainer explicitly authorized CDOS Autonomous Maintainer v1.0 for `Neguchads/cdos-nintendods-recomp`: adaptive mode, hourly schedule, at most three bounded tasks per run, all eight modules enabled. Consolidation only; no feature expansion.
+
+The sole integration target is `development`; use scoped topic branches and PRs, preserve history, and never force-push. The policy is a record of delegated authority, not a substitute for GitHub permissions or branch protection. It does not override stricter existing rules.
+
+The agent may read, triage, fix bounded defects and CI, run existing tests, prepare PRs, and integrate validated changes into development under the gates in [Quality Gates](docs/automation/QUALITY_GATES.md). Maintainer-assisted review is not independent third-party review. Record the actual reviewer and evidence. Do not approve one's own work as independent or bypass required reviews.
+
+Human approval remains mandatory for gameplay acceptance, main promotion, releases, deleting branches, changing security/permission policies, uncertain licensing, destructive operations, and scope expansion. Do not close issues requiring gameplay on source-only evidence. Do not restore or distribute unauthorized ROMs, BIOS, mods, patches, private saves or media. No external upload or paid service without separate authorization.
+
+The user may pause or revoke the agent at any time in ChatGPT's scheduled tasks. If authorization, connector access, policy or evidence is uncertain, stop mutations and report the blocker. No unattended host access or credentials are implied.
