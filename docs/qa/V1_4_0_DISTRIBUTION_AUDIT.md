@@ -1,0 +1,3 @@
+# v1.4.0 distribution audit (#73)
+
+This branch runs a one-time read-only audit of the already-published Windows x64 ZIP. It downloads the exact public asset and its checksum sidecar into a temporary runner directory, recomputes SHA-256, invokes the original release-tag `rbs_artifact.validate` and compares the packaged manifest with the tagged source. It does not extract or execute the binary, publish artifacts, use external scanning services or alter the release. The workflow is temporary and must be removed from the candidate before merge. Results pending. Clean Windows installation and actual launcher/ROM gameplay remain separate verification gates.
