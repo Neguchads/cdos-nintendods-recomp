@@ -1,11 +1,11 @@
-# CDOS Autonomous Maintainer v1.0 — Master Plan
+# CDOS Autonomous Maintainer v1.1 — Master Plan
 
 ## Configuration
 
 - Repository: Neguchads/cdos-nintendods-recomp.
 - Mode: adaptive; scheduled every 60 minutes; maximum three eligible bounded tasks per invocation (zero when none).
 - Single coordinator; sequential promotions. GitHub Actions executes technical checks; the scheduled ChatGPT agent orchestrates using available connector capabilities. No promise of continuous execution, local Windows access, or unlimited runs.
-- All eight modules enabled. No feature expansion; baseline public v1.4.0 remains unchanged.
+- All eight modules enabled. No feature expansion; public release v1.4.0 observed; main may advance independently and is read-only.
 
 | Module | Cadence | Operation |
 | --- | --- | --- |
@@ -18,18 +18,18 @@
 | Documentation Sync | After meaningful integration | English ROADMAP/HANDOFF and evidence; log exact SHAs and links |
 | Community Progress Report | Weekly | Summarize actual integrations, open issues, test evidence, blockers and next priorities; never auto-publish external posts |
 
-## Initial queue
+## Dynamic queue snapshot — 2026-12-02
 
 | Order | Scope | Exit criterion |
 | --- | --- | --- |
 | 0 | #89 published archive evidence | Merged; preserve archive evidence and keep #73 manual launcher QA open |
-| 1 | Governance bootstrap PR | Review and integrate these policies and the English roadmap/handoff after #89; resolve docs overlap without losing evidence |
+| 1 | #90 governance v1.1 | Current base reconciled; validate new controls, tests and exact candidate CI, then integrate if eligible |
 | 2 | #87 / #81 controller screen swap | Already merged outside this run; Windows build and CTest reported in PR, physical controller acceptance still missing. Record gate deviation; no further gameplay promotion without human evidence |
 | 3 | #73 launcher acceptance | Preserve verified ZIP evidence; clean install, update/rollback, save isolation and persistence require human Windows evidence |
 | 4 | #80 intro | Existing fix and headless capture reported in development; require interactive DX12/Vulkan acceptance; no speculative runtime hooks |
 | 5 | #72 campaign | Validate native/wide, DX12/Vulkan, USA and authorized local PT-BR, rooms, bosses, HUD, dialogue, culling and saves; keep Beta until human evidence |
 
-Order is adaptive: skip blocked tasks, work only on eligible independent slices, no bypass. No promotion while a required check is missing, stale, queued, failed, or unreviewed. Re-read base and head immediately before each mutation; use expected head leases. If a base moved, reconcile cleanly and revalidate; do not overwrite concurrent changes. Prefer existing PRs and workflows, no duplicate open tasks.
+Operational controls: [protocol](OPERATIONAL_PROTOCOL.md), [state](STATE.md), [branch protection proposal](BRANCH_PROTECTION_PROPOSAL.md). Order is adaptive: skip blocked tasks, work only on eligible independent slices, no bypass. No promotion while a required check is missing, stale, queued, failed, or unreviewed. Re-read base and head immediately before each mutation; use expected head leases. If a base moved, reconcile cleanly and revalidate; do not overwrite concurrent changes. Prefer existing PRs and workflows, no duplicate open tasks.
 
 ## Run protocol
 
@@ -41,3 +41,7 @@ Order is adaptive: skip blocked tasks, work only on eligible independent slices,
 ## Operational limits
 
 Treat scheduled task and connector capabilities as actual limits. No local game execution or human test certification. Respect review requirements and security/licensing gates. Do not modify other repositories, workflow permissions, secrets, release tags or main. No third-party upload. If no eligible work, enter monitor-only/no-op for that invocation. Human can pause the schedule.
+
+## v1.1 control priority
+
+Before any mutation, acquire the cooperative lease and reserve a persisted task slot. Dynamic queue and idempotency use live evidence, not stale PR numbers or SHAs. Main currently has a separate release-planning commit; report divergence only. Do not merge main or certify runtime retroactively. Follow circuit breaker and recovery protocol; no scope expansion.

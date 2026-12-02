@@ -14,3 +14,7 @@ Every promotion targets development only. Record the exact candidate head, lates
 | Rollback | Identify prior known-good commit and narrow revert strategy; do not restore unauthorized legacy content |
 
 #80/#72 require human reproduction/campaign evidence; never promote Beta or close on synthetic tests alone. #73 stays open until launcher acceptance. #81 stays open until accepted physical controls. No release automation may publish, modify tags, upload binaries, or advance main without separate explicit approval.
+
+## v1.1 evidence and execution gates
+
+Require live state lease ownership, unexpired lease, closed circuit, reserved slot (used <= 3), unique task key, and current target base/head before mutations. Require successful exact-head checks and applicable merge candidate evidence; missing results are not green. Human QA evidence must identify reviewer, exact tested SHA or artifact digest, environment, date, test procedure and result. Existing #87 merge predates verified physical acceptance and is a documented deviation, not a waiver; do not revert automatically or promote. A stale or ambiguous write stops promotions and enters recovery. [Operational protocol](OPERATIONAL_PROTOCOL.md).

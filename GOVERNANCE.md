@@ -11,3 +11,7 @@ The agent may read, triage, fix bounded defects and CI, run existing tests, prep
 Human approval remains mandatory for gameplay acceptance, main promotion, releases, deleting branches, changing security/permission policies, uncertain licensing, destructive operations, and scope expansion. Do not close issues requiring gameplay on source-only evidence. Do not restore or distribute unauthorized ROMs, BIOS, mods, patches, private saves or media. No external upload or paid service without separate authorization.
 
 The user may pause or revoke the agent at any time in ChatGPT's scheduled tasks. If authorization, connector access, policy or evidence is uncertain, stop mutations and report the blocker. No unattended host access or credentials are implied.
+
+## v1.1 authorization — 2026-12-02
+
+The maintainer authorized the upgrade of the existing scheduled task, not a new task: same eight modules, hourly adaptive mode, maximum three tasks, development-only integration. Use isolated operational state ref `automation/cdos-state` for metadata only, cooperative CAS lease, task budget, idempotency, circuit breaker, recovery and evidence protocol. No administrative permission changes authorized. [Branch protection proposal](docs/automation/BRANCH_PROTECTION_PROPOSAL.md) is pending explicit approval; no rules were applied. Preserve current main and all concurrent history.

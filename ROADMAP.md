@@ -8,6 +8,10 @@
 
 ## English
 
+### Autonomous maintainer v1.1 — 2026-12-02
+
+Same hourly task, eight modules, adaptive, maximum three tasks. [Operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md) and [persistent state](docs/automation/STATE.md) cover cooperative lease, task budget, dynamic queue, idempotency, circuit breaker, recovery and evidence gates. [Branch protection](docs/automation/BRANCH_PROTECTION_PROPOSAL.md) is a proposal only; no administrative change. #90 is the governance integration candidate; #89/#87 merged, human QA remains for #73/#81/#80/#72. Main release-planning divergence is read-only. Do not expand features or retroactively certify gameplay.
+
 ### Autonomous maintainer v1.0 — 2026-12-02
 
 Maintainer-authorized adaptive consolidation, maximum three eligible tasks per run, development only. See [Governance](GOVERNANCE.md), [Master Plan](docs/automation/MASTER_PLAN.md), [Quality Gates](docs/automation/QUALITY_GATES.md) and [Execution Log](docs/automation/EXECUTION_LOG.md). #89 and #87 are already merged; #81 physical controller acceptance remains outstanding despite reported Windows build/CTest success. #80 headless evidence does not replace live gameplay acceptance. Prioritize governance integration, #73 launcher QA, #81 physical controls, #80 live intro and #72 campaign. No feature expansion or release/main promotion. Existing runtime changes are not retroactively certified by this documentation.
