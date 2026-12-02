@@ -1,11 +1,11 @@
 # Post-v1.4.0 regression acceptance
 
-Scope: #80 and #72. This is a test-only candidate, not a confirmed runtime fix. The report for #80 referenced v1.3.1; reproduce on the public v1.4.0 baseline before changing runtime hooks.
+Scope: #80 and #72. Note: PR #88 (`2213cca`) initially added a test-only prologue fallback gate; PR #91 (`1fe7d09`) later fixed the `#80` Prologue Story Text Crawl in `gpu2d_window.h`/`gpu2d.cpp` (`nds_gpu2d_adaptive_wide_bg_eligible`, verified by `gpu2d_window_test` and headless `342x192` captures). Interactive DX12/Vulkan confirmation and `#72` (`DISPLAY-004` Beta -> Verified) remain open pending the manual matrix below.
 
 ## Source evidence
-- The title patch already gates true widescreen on live gameplay, valid room bounds and opcode preflight. The prologue should use centered native rendering. The compositor has a corresponding native fallback. A visual defect may still occur in presentation or state transitions; root cause is unconfirmed.
-- Existing synthetic coverage exercises gameplay and camera-locked arenas. This candidate adds prologue fallback, ARM9 and overlay restoration, and return to gameplay. It explicitly resets fixture camera bounds and does not assert that prologue itself restores camera bounds.
-- No runtime opcodes, renderer code, assets or feature behavior are modified.
+- The title patch already gates true widescreen on live gameplay, valid room bounds and opcode preflight, while PR #91 excludes foreground overlay layers with `(bgcnt & 3u) < prio3d` (`0x4E08` inside `WIN0`) from adaptive wide stretching so the prologue story text crawl renders centered in `256x192`.
+- Existing synthetic coverage exercises gameplay, camera-locked arenas, prologue fallback (`title_patches_test`), and `nds_gpu2d_adaptive_wide_bg_eligible` (`gpu2d_window_test`).
+- No speculative ARM9/`ov000` enemy spawn opcode hooks were added for `#72`.
 
 ## Required Windows runtime matrix
 | Case | Expected | Evidence required |
@@ -16,7 +16,7 @@ Scope: #80 and #72. This is a test-only candidate, not a confirmed runtime fix. 
 | #72 skeletons and Peeping Eyes | Spawn/despawn behavior equivalent to original gameplay | Repeat crossing edges in both directions; distinguish original spawn rules from rendering |
 | #72 campaign, menus and saves | No regression of HUD, dialogue, drops, map, boss encounters or save interoperability | Clean USA and authorized local PT-BR patch; full campaign evidence |
 
-Set `NDS_DOS_WIDE_DIAG=1` in the launch environment to gather existing diagnostics. Do not publish ROMs, personal saves, proprietary data or unauthorized patches. Run the existing native `title_patches_test` target and record CTest output before approval. Source checks do not replace actual gameplay. #72 remains Beta and #80 remains open until reproduced and resolved.
+Set `NDS_DOS_WIDE_DIAG=1` in the launch environment to gather existing diagnostics. Do not publish ROMs, personal saves, proprietary data or unauthorized patches. Run the existing native `title_patches_test` and `gpu2d_window_test` targets and record CTest output before approval. Source and headless checks do not replace actual gameplay. `#72` remains Beta and `#80` stays open until interactively confirmed in a live DX12/Vulkan window.
 
 PR #86 reconciliation was merged at `853ff9189d705d801fa25b089e9d6538483761fc` after 5/5 PR workflows succeeded. Post-merge CI, CodeQL, Feature Status and Advanced Quality also succeeded. PR #87 covers controller screen swapping separately. The public main and release v1.4.0 are unchanged. No release promotion is authorized by this test plan.
 

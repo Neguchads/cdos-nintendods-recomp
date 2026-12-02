@@ -17,7 +17,7 @@
   - **#80 (Prologue Story Crawl 342px Fix):** Added priority gate `nds_gpu2d_adaptive_wide_bg_eligible` in `ndsrecomp/runner/src/gpu2d_window.h` + `gpu2d.cpp` keeping priority-0 `BG2` (`0x4E08 < prio3d=1`) centered inside `WIN0`, covered by `gpu2d_window_test` and verified via headless 342x192 capture.
   - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
   - **`v1.4.0` Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.0"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
-- **Patch Headroom:** `patches/ndsrecomp-local.patch` is `1,968,540 B` vs the `2,097,152 B` (2 MiB) CI cap (`128,612 B` remaining) — monitor/modularize before adding large C++ assets or features.
+- **Patch Headroom:** `patches/ndsrecomp-local.patch` is `1,969,338 B` vs the `2,097,152 B` (2 MiB) CI cap (`127,814 B` remaining) — monitor/modularize before adding large C++ assets or features.
 
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
 - **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
@@ -105,7 +105,7 @@ node tools/quality/generate-dashboard.mjs --check
    - **#80:** Confirm fixed Prologue Story Crawl in an interactive DX12/Vulkan window (`NDS_DOS_WIDE_DIAG=1` optional).
    - **#65:** Interactive live-window visual inspection of all 8 `F1` tabs at `480x320` and `640x480` across Direct3D 12 and Vulkan.
    - **#67:** Real-world stacked multi-mod end-to-end gameplay verification.
-2. **Medium-Term Backlog:** `#38` (Advanced Music), `#36` (HD Textures), `#40` (European Languages), `#70` (Quality/CI), `#43` (await `@OerstedLAL` reply), and patch-size headroom planning (`1,968,540 B / 2,097,152 B`).
+2. **Medium-Term Backlog:** `#38` (Advanced Music), `#36` (HD Textures), `#40` (European Languages), `#70` (Quality/CI), `#43` (await `@OerstedLAL` reply), and patch-size headroom planning (`1,969,338 B / 2,097,152 B`).
 3. **Ports (Long-Term):** `#63` (Linux / Steam Deck) and `#52` (Android ARM64).
 4. **Optional Local Cleanup (requires explicit user confirmation):** stray coverage JSONs in `..\Roms\` (`195825` / `195827`), `logs/`, `performance-20261201-*.jsonl`, 14+ old merged local branches, and extra worktree `D:/IA/Projects/cdos-playtest-docs` (preserve user `mods/music/cvgba3rmx_*.wma`).
 
@@ -189,7 +189,7 @@ node tools/quality/generate-dashboard.mjs --check
    - **#80:** Confirmar visualmente o *Prologue Story Crawl* corrigido em janela interativa DX12/Vulkan (`NDS_DOS_WIDE_DIAG=1` opcional).
    - **#65:** Inspeção visual interativa das 8 abas do `F1` em `480x320` e `640x480` via Direct3D 12 e Vulkan.
    - **#67:** Validação ponta a ponta com pilhas reais de mods empilhados.
-2. **Backlog de Médio Prazo:** `#38` (Música Avançada), `#36` (Texturas HD), `#40` (Idiomas Europeus), `#70` (Qualidade/CI), `#43` (aguardando resposta de `@OerstedLAL`), além de planejar folga/modularização do patch (`patches/ndsrecomp-local.patch` em `1.968.540 B / 2.097.152 B`).
+2. **Backlog de Médio Prazo:** `#38` (Música Avançada), `#36` (Texturas HD), `#40` (Idiomas Europeus), `#70` (Qualidade/CI), `#43` (aguardando resposta de `@OerstedLAL`), além de planejar folga/modularização do patch (`patches/ndsrecomp-local.patch` em `1.969.338 B / 2.097.152 B`).
 3. **Ports (Longo Prazo):** `#63` (Linux / Steam Deck) e `#52` (Android ARM64).
 4. **Limpeza Local Opcional & Decisões Externas (dependem de confirmação explícita):**
    - Limpar artefatos locais soltos (`..\Roms\*coverage-20261201-*.json`, `logs/`, `performance-20261201-*.jsonl`, 14+ branches locais antigas mergeadas e worktree `D:/IA/Projects/cdos-playtest-docs`), **sempre preservando** `mods/music/cvgba3rmx_*.wma`.

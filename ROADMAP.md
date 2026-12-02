@@ -33,7 +33,7 @@
 - [ ] **#40:** European multi-language support.
 - [ ] **#70:** Ongoing CI / quality / security hardening.
 - [ ] **#43:** Creator outreach wait state (no bundling or code action on `@OerstedLAL` mods without explicit author authorization).
-- [ ] **Patch headroom watch:** `patches/ndsrecomp-local.patch` is at ~`1.97 MB` (`1,968,540 B`) vs `2,097,152 B` (2 MiB) CI cap (~`128 KB` remaining) — plan upstream sync or modularization before large C++ additions.
+- [ ] **Patch headroom watch:** `patches/ndsrecomp-local.patch` is at ~`1.97 MB` (`1,969,338 B`) vs `2,097,152 B` (2 MiB) CI cap (`127,814 B` remaining) — plan upstream sync or modularization before large C++ additions.
 
 #### C. Cross-Platform Ports (Long-Term)
 - [ ] **#63:** Native Linux / Steam Deck build and validation.
