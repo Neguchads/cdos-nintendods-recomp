@@ -8,6 +8,10 @@
 
 ## English
 
+### ROM-free native verification — 2026-12-02
+
+PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-recomp-core revisions. It checks and applies the full local patch, builds five existing C++ test targets with assertions enabled, and executes them using synthetic fixtures. No ROM, BIOS, generated banks, credentials, artifact publication, or extra package installation is needed. This is a source-unit gate, not a Windows runner build or controller/gameplay verification. Actual CI evidence must be recorded before integration. PR #87 remains separate and must run against the same gate before any merge.
+
 ### Post-v1.4.0 reconciliation handoff — 2026-12-01
 
 - Published release: v1.4.0, commit `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`; Windows ZIP 76,174,571 bytes, GitHub-reported SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`. Release API metadata matched the release notes; binary bytes were not downloaded or independently hashed.

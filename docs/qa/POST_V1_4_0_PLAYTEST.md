@@ -19,3 +19,7 @@ Scope: #80 and #72. This is a test-only candidate, not a confirmed runtime fix. 
 Set `NDS_DOS_WIDE_DIAG=1` in the launch environment to gather existing diagnostics. Do not publish ROMs, personal saves, proprietary data or unauthorized patches. Run the existing native `title_patches_test` target and record CTest output before approval. Source checks do not replace actual gameplay. #72 remains Beta and #80 remains open until reproduced and resolved.
 
 PR #86 reconciliation was merged at `853ff9189d705d801fa25b089e9d6538483761fc` after 5/5 PR workflows succeeded. Post-merge CI, CodeQL, Feature Status and Advanced Quality also succeeded. PR #87 covers controller screen swapping separately. The public main and release v1.4.0 are unchanged. No release promotion is authorized by this test plan.
+
+## Native source gate
+
+Run `bash tools/test_native_source.sh CLEAN_NDSRECOMP_CHECKOUT` from this repository, using a clean disposable pinned upstream checkout including its pinned arm-recomp-core dependency. The CI job runs this command on Ubuntu. It applies the patch in place to that checkout, builds and executes five existing C++ tests without game input, and removes its temporary executable directory. Never point it at a working upstream tree. Windows CTest and gameplay remain independent gates.
