@@ -8,9 +8,12 @@
 
 ## English
 
-### Controller shortcut validation follow-up — 2026-12-02
+### Consolidation & Controller validation — 2026-12-02
 
-PR #88 merged into development at `2213cca1c0932640b3b2b8524911471e9a134482` after all five workflows succeeded, including [five ROM-free C++ test targets](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687). Its test-only prologue assertions and native gate are now included in PR #87. The controller candidate still requires native CI on its reconciled head, Windows runner/controller validation, and the #81 acceptance checks before merge. #80 and #72 remain open; no release or feature status promotion.
+- [x] PR #88 merged into `development` at `2213cca1c0932640b3b2b8524911471e9a134482` ([Native test evidence](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687)).
+- [x] PR #89 (`#73` archive audit) merged into `development` at `855334b2e15953b733787451ed5ee643465a3b78`. Clean Windows RecompLauncher installation/update QA remains open on `#73`.
+- [ ] PR #87 (`#81` controller screen-swap) passed GitHub CI + local Windows build + 8/8 DoS CTest targets (`dos_enhancements_test`, `title_patches_test`, etc.); physical Xbox/PlayStation/Nintendo controller QA stays open on `#81`.
+- [ ] `#80`/`#72`: real `v1.4.0` intro reproduction and start-to-credits campaign QA remain open; synthetic fallback tests pass, no Beta promotion claimed yet.
 
 ### ROM-free native verification — 2026-12-02
 
