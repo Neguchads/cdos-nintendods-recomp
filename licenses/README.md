@@ -8,7 +8,7 @@ These notices cover the identified upstream sources used by the Windows distribu
 - **FreeBIOS** — Notice from ndsrecomp e4a7f419.
 - **SDL3** — Notice from the SDL3 3.4.18 MinGW development package.
 - **LLVM/MinGW** — Notices from llvm-mingw 20261020, including the MinGW-w64 runtime.
-- **xdelta3** — The cited jmacd/xdelta-gpl v3.1.0 source declares GPL-2.0-or-later. The included COPYING is from that tag. Verify the provenance, build configuration and linked libraries of the executable selected for distribution.
+- **xdelta3** — The cited jmacd/xdelta-gpl v3.1.0 source declares GPL-2.0-or-later. The included COPYING is from that tag. The x64 executable in CDOS v1.4.1 matches the [official upstream binary](https://github.com/jmacd/xdelta-gpl/releases/tag/v3.1.0) by SHA-256 (6855c01cf4a1662ba421e6f95370cf9afa2b3ab6c148473c63efe60d634dfb9a). The upstream release also contains the source tarball. Recheck the provenance when the bundled executable changes.
 
 ## Código-fonte correspondente / Corresponding source
 
