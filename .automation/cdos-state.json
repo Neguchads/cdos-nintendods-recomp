@@ -12,10 +12,19 @@
   "run": {
     "id": "maintainer-v1.1-validation-20261202T230152Z",
     "kind": "maintenance",
-    "used": 2,
+    "used": 3,
     "limit": 3,
     "started_at": "2026-12-02T23:01:52Z",
-    "in_flight": null
+    "in_flight": {
+      "key": "pr:90:merge:39f9c5ffd7dc60483a532258b07890c306d305a1:3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "module": "pr_consolidation",
+      "target": "PR #90",
+      "head": "39f9c5ffd7dc60483a532258b07890c306d305a1",
+      "base": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "started_at": "2026-12-02T23:04:08Z",
+      "expected_outcome": "Governance-only merge after current CI and reviews; no bypass",
+      "rollback": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4"
+    }
   },
   "modules": {
     "pr_consolidation": "2026-12-02T23:04:00Z",
