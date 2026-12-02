@@ -8,6 +8,10 @@
 
 ## English
 
+### Autonomous maintainer v1.1 — 2026-12-02
+
+The maintainer-authorized hourly adaptive task preserves eight modules, at most three bounded tasks, and development-only integration. [Governance](GOVERNANCE.md), [operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md), [state](docs/automation/STATE.md), [quality gates](docs/automation/QUALITY_GATES.md) and [execution log](docs/automation/EXECUTION_LOG.md) govern all cooperating agents. PR #90 is reconciled with the latest development, including #97 release license notices. Public v1.4.1 is observed; its reported ZIP digest is metadata, not a fresh independent archive verification. #73/#81/#80/#72 human QA remains open. No administrative changes; branch protection is now reported enabled, detailed rules inaccessible. v1.2 requires verified v1.1 cycle and current gates first. No feature expansion or main promotion.
+
 ### Active Release Baseline (`v1.4.1`) & Post-`v1.4.0` Consolidation — 2026-12-02
 
 - **Release `v1.4.1` (target):** Packages PRs `#87` (`#81` controller screen-swap `F3`), `#88` (ROM-free native C++ CI), `#89` (`#73` `v1.4.0` ZIP integrity audit in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)), `#91` (`#80` Prologue Story Crawl fix + `#65` all 8 `F1` tabs on shared cards + dashboard/docs sync), and `#92` (`development` <-> `main` alignment) with `1.4.1.0` launcher/PE metadata.

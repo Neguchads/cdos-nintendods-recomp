@@ -8,6 +8,10 @@
 
 ## English
 
+### Autonomous maintainer v1.1 — 2026-12-02
+
+The maintainer-authorized hourly adaptive task preserves eight modules, at most three bounded tasks, and development-only integration. [Governance](GOVERNANCE.md), [operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md), [state](docs/automation/STATE.md), [quality gates](docs/automation/QUALITY_GATES.md) and [execution log](docs/automation/EXECUTION_LOG.md) govern all cooperating agents. PR #90 is reconciled with the latest development, including #97 release license notices. Public v1.4.1 is observed; its reported ZIP digest is metadata, not a fresh independent archive verification. #73/#81/#80/#72 human QA remains open. No administrative changes; branch protection is now reported enabled, detailed rules inaccessible. v1.2 requires verified v1.1 cycle and current gates first. No feature expansion or main promotion.
+
 ### Consolidation & Post-v1.4.0 Fixes — 2026-12-02
 
 - [x] PR #88 merged into `development` (`2213cca`): ROM-free C++ source gate in GitHub CI + prologue native fallback unit test.
