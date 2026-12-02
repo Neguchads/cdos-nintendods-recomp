@@ -12,10 +12,19 @@
   "run": {
     "id": "maintainer-v1.2-preparation-20261202T230808Z",
     "kind": "maintenance",
-    "used": 2,
+    "used": 3,
     "limit": 3,
     "started_at": "2026-12-02T23:08:08Z",
-    "in_flight": null
+    "in_flight": {
+      "key": "automation:v1.2:activate:835b47691271e4245f7cc8284913066aeb25a475",
+      "module": "documentation_sync",
+      "target": "existing scheduled task and compatible state",
+      "head": "835b47691271e4245f7cc8284913066aeb25a475",
+      "base": "835b47691271e4245f7cc8284913066aeb25a475",
+      "started_at": "2026-12-02T23:16:51Z",
+      "expected_outcome": "Initialize compatible v1.2 engine and update existing task only",
+      "rollback": "Stop mutations and restore reviewed v1.1 prompt only after explicit recovery review"
+    }
   },
   "modules": {
     "pr_consolidation": "2026-12-02T23:16:00Z",
