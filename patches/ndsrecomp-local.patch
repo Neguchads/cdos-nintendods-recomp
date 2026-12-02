@@ -27004,7 +27004,7 @@ index 9b27be2..a998fb7 100644
 +    assert(std::fabs(scaled_c3.h - 256.0f) < 0.01f);
  }
 diff --git a/runner/tests/title_patches_test.cpp b/runner/tests/title_patches_test.cpp
-index bf18ccb..924e6db 100644
+index bf18ccb..16296e6 100644
 --- a/runner/tests/title_patches_test.cpp
 +++ b/runner/tests/title_patches_test.cpp
 @@ -66,11 +66,21 @@ bool unchanged(uint32_t addr) {
@@ -27046,7 +27046,7 @@ index bf18ccb..924e6db 100644
  bool test_mkds_object_clipping() {
      constexpr uint32_t camera = 0x02300000u;
      constexpr uint32_t planes = 0x0217B550u;
-@@ -619,5 +635,113 @@ int main() {
+@@ -619,5 +635,137 @@ int main() {
          }
      }
  
@@ -27142,6 +27142,30 @@ index bf18ccb..924e6db 100644
 +                 read32(0x021BECA8u) == 0xE3A03F56u &&
 +                 read32(0x021BEDACu) == 0xE354000Du))
 +        return 59;
++
++    // Prologue must use the centered native viewport and restore the guest instructions.
++    write8(0x020C07E8u, 0x01u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_true_widescreen_active()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native()))
++        return 62;
++    for (const auto& [addr, word] : kArm9Native)
++        if (!require(read32(addr) == word)) return 63;
++    if (!require(read32(0x021A7C9Cu) == 0xE3530F42u &&
++                 read32(0x021A94A0u) == 0xE3520F42u &&
++                 read32(0x021AA604u) == 0xE3520E11u &&
++                 read32(0x021BECA8u) == 0xE3A03C01u &&
++                 read32(0x021BEDACu) == 0xE354000Au))
++        return 64;
++
++    // Simulate a valid room and native camera bounds on returning to gameplay.
++    write8(0x020C07E8u, 0x02u);
++    write16(0x020F7094u, 0u);
++    write16(0x020F7098u, 512u);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_true_widescreen_active()) ||
++        !require(!nds_title_patches_dos_adaptive_centered_native()))
++        return 65;
 +
 +    // Camera-locked boss arena (cam_min_x == cam_max_x) falls back to native and restores ov000
 +    write16(0x020F7094u, 256u);

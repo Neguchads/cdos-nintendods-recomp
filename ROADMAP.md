@@ -8,10 +8,18 @@
 
 ## English
 
+### Controller shortcut validation follow-up — 2026-12-02
+
+PR #88 merged into development at `2213cca1c0932640b3b2b8524911471e9a134482` after all five workflows succeeded, including [five ROM-free C++ test targets](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687). Its test-only prologue assertions and native gate are now included in PR #87. The controller candidate still requires native CI on its reconciled head, Windows runner/controller validation, and the #81 acceptance checks before merge. #80 and #72 remain open; no release or feature status promotion.
+
+### ROM-free native verification — 2026-12-02
+
+PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-recomp-core revisions. It checks and applies the full local patch, builds five existing C++ test targets with assertions enabled, and executes them using synthetic fixtures. No ROM, BIOS, generated banks, credentials, artifact publication, or extra package installation is needed. This is a source-unit gate, not a Windows runner build or controller/gameplay verification. Actual CI evidence must be recorded before integration. PR #87 remains separate and must run against the same gate before any merge.
+
 ### Post-v1.4.0 consolidation — 2026-12-01 (proposed integration)
 
 - [x] Confirm the public v1.4.0 release, tag/main identity, published ZIP and GitHub asset SHA-256 metadata. Independent archive hashing and clean-install smoke testing remain open (#73).
-- [x] PR #86 merged into development (`853ff9189d705d801fa25b089e9d6538483761fc`) after all five PR workflows and four post-merge development workflows passed; no missing main commits. See [reconciliation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No direct main updates or force pushes.
+- [ ] Review the history-preserving reconciliation PR, validate its clean tree and CI, then merge into development only after approval. See [reconciliation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No direct main updates or force pushes.
 - [ ] #80: reproduce the intro presentation defect on v1.4.0; retain native framing for scripted scenes and trace remaining enemy activation separately (#72).
 - [ ] #81: reuse the existing screen-focus action for an opt-in configurable controller binding; preserve guest SELECT and existing bindings, menu capture, persistence and F3 behavior. Test one action per press, conflict handling, reconnect and layout transitions.
 - [ ] #72: validate the campaign regression matrix (original aspect vs true widescreen, DX12/Vulkan, USA and authorized local PT-BR), including entities, HUD, dialogues, bosses, backgrounds and save interoperability. Keep widescreen Beta until evidence supports promotion.
@@ -210,3 +218,7 @@
 
 - [ ] [#65 — Windows-first native cards, settings controls and adaptive navigation](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65): see [design proposal](docs/UI_DESIGN_SYSTEM.md). Planned; runtime integration and verification pending. / Planejado; integração e verificação do runtime pendentes.
 - [ ] Reuse shared UI in separate [Android #52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and [Linux #63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) ports after platform-specific validation. / Reutilizar componentes após validação de cada plataforma.
+
+### Post-v1.4.0 consolidation verification (2026-12-01)
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc`; all five PR workflows and four post-merge workflows passed. The published v1.4.0 remains on main. See [regression acceptance](docs/qa/POST_V1_4_0_PLAYTEST.md) for the #80/#72 test-only candidate; native runtime evidence is pending. Controller candidate #87 is separate and remains draft.

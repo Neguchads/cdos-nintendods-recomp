@@ -8,6 +8,14 @@
 
 ## English
 
+### Controller shortcut validation follow-up — 2026-12-02
+
+PR #88 merged into development at `2213cca1c0932640b3b2b8524911471e9a134482` after all five workflows succeeded, including [five ROM-free C++ test targets](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687). Its test-only prologue assertions and native gate are now included in PR #87. The controller candidate still requires native CI on its reconciled head, Windows runner/controller validation, and the #81 acceptance checks before merge. #80 and #72 remain open; no release or feature status promotion.
+
+### ROM-free native verification — 2026-12-02
+
+PR #88 adds a native-source CI job on Ubuntu using the pinned ndsrecomp and arm-recomp-core revisions. It checks and applies the full local patch, builds five existing C++ test targets with assertions enabled, and executes them using synthetic fixtures. No ROM, BIOS, generated banks, credentials, artifact publication, or extra package installation is needed. This is a source-unit gate, not a Windows runner build or controller/gameplay verification. Actual CI evidence must be recorded before integration. PR #87 remains separate and must run against the same gate before any merge.
+
 ### Post-v1.4.0 reconciliation handoff — 2026-12-01
 
 - Published release: v1.4.0, commit `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`; Windows ZIP 76,174,571 bytes, GitHub-reported SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`. Release API metadata matched the release notes; binary bytes were not downloaded or independently hashed.
@@ -15,8 +23,7 @@
 - Legacy development `143188533e02791cf3e3a5abec6fe700ac650bdb` was 6 ahead / 60 behind; merge base `90b47b40cd1a54feee7c13124c7303a2eab0822f`. Candidate integration uses the main tree, preserving both commit parents without reintroducing legacy patches or obsolete packaging. No force-push. Review before advancing development.
 - Integration scope: English docs and non-release CI/CodeQL/feature-status/advanced-quality development branch filters; add patch extensions to the clean-room guard. Release workflows remain main-only.
 - Next runtime slices: #80 intro/remaining enemy visibility, #81 controller map action, #72 campaign-wide QA. Static source leads and acceptance gates are recorded in [the consolidation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No runtime fix or fresh gameplay test is claimed. Native build requires the pinned upstream, legal local USA ROM and Windows GPU environment; this review environment cannot clone GitHub or run the native game.
-- PR #86 merged into development (`853ff9189d705d801fa25b089e9d6538483761fc`); the candidate tree is unchanged. All five PR workflows succeeded; post-merge development CI, CodeQL, Feature Status and Advanced Quality also succeeded. No missing main commits. Keep #80/#81/#72 open pending native gameplay evidence; no feature status promotion.
-- #81 candidate: shared F3/gamepad action with opt-in Off/Back/L3/R3 setting, persisted INI, guest binding conflict guard and controller ownership; existing menu/stylus priority preserved. Added C++ conflict and settings round-trip tests. Native build and interactive controller testing remain mandatory before merge.
+- Keep all three issues open pending evidence; retain current quality registry statuses. Review candidate CI before merge, then update the handoff with actual results.
 
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
 - **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
@@ -174,3 +181,7 @@ python tools/prepare_media_assets.py --check-only
 1. Avaliar publicação de nova GitHub Release (`v1.2.3` ou `v1.3.0`) com a Fatia 2 (add-ons modulares empilháveis) e `nds_runner.exe` atualizado.
 2. Avaliar épicos de roadmap da comunidade: Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador de Cheats ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
 3. Auditoria de campanha completa para *Widescreen 2D Nativo `342×192`* (Beta -> Verificado) e builds Linux/Steam Deck e Android.
+
+### Post-v1.4.0 consolidation verification (2026-12-01)
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc`; all five PR workflows and four post-merge workflows passed. The published v1.4.0 remains on main. See [regression acceptance](docs/qa/POST_V1_4_0_PLAYTEST.md) for the #80/#72 test-only candidate; native runtime evidence is pending. Controller candidate #87 is separate and remains draft.
