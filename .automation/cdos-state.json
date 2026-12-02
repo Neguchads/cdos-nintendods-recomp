@@ -162,5 +162,12 @@
       "v1.2 candidate",
       "human QA #73/#81/#80/#72"
     ]
+  },
+  "engine": {
+    "version": "1.2",
+    "queue": {},
+    "evidence": {},
+    "dead_letter": {},
+    "last_observation": null
   }
 }
