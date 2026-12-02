@@ -33,3 +33,14 @@ The old mod deltas must never return to the active tree or packages. No history 
 ## CI and limitations
 
 Enable existing non-release CI, feature-status and CodeQL on development PR/push, plus Advanced Quality on development pushes; retain action pins, minimal permissions and existing main-only release planning. Extend source clean-room guard to reject known ROM patch formats, case-insensitively. No new dependencies or workflows. Candidate CI and runtime tests are not yet executed in this audit; GitHub clone unavailable in this environment. No gameplay fixes or release publication. Review and record candidate results before merge.
+
+## 2026-12-02 evidence update
+
+### Consolidation evidence — 2026-12-02
+
+- [x] PR #88 merged to development at `2213cca1c0932640b3b2b8524911471e9a134482`. Five ROM-free C++ source targets passed on the pinned upstream; all PR workflows and four post-merge workflows passed. [Native test evidence](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687).
+- [x] #73: independently recomputed SHA-256 of the published v1.4.0 ZIP and compared the sidecar, validated package allowlist, CRC, internal payload checksums, Windows binary headers, launcher startup paths, and exact tag manifest equality using the original release validator. [Read-only audit](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46857260587/job/143376937376). This does not prove reproducible build provenance, malware absence or a working launcher session.
+- [ ] PR #87 at `280eee53126d38b3240b99de55900d3d68e7d79a` passed all five workflows including the new C++ source gate ([CI](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46857057648)); keep draft until full Windows runner compilation and physical controller QA. #81 stays open.
+- [ ] #80/#72: real v1.4.0 intro reproduction and start-to-credits campaign QA remain open; synthetic fallback tests pass, but no runtime visual correction or Beta promotion is claimed.
+- [ ] #73: perform clean Windows RecompLauncher installation, update/rollback and settings/save persistence checks on an authorized local ROM. No new release authorized.
+
