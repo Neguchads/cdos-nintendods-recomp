@@ -30,7 +30,7 @@ Não assumir que commits mais antigos, uma licença do GitHub ou o estado atual 
 | --- | --- |
 | `.github/advanced/fuzz.py`, `.github/advanced/benchmark.py` | CI sintético original; MIT restrita aos dois arquivos. |
 | `tools/`, `tests/`, `launcher/`, `android/`, scripts de build | Candidatos a licenciamento de contribuições próprias; verificar histórico, trechos copiados, cabeçalhos e dependências arquivo a arquivo. Não declarados MIT por esta revisão. |
-| `patches/ndsrecomp-local.patch` | Patch de 1.266.078 bytes sobre upstream com licenças mistas. Exige classificação por arquivo/hunk e preservação dos avisos originais. O conector não retornou seu conteúdo integral, portanto não se presume licença. |
+| `patches/ndsrecomp-local.patch` | Patch de 1.969.338 bytes na v1.4.1 sobre upstream com licenças mistas. Exige classificação por arquivo/hunk e preservação dos avisos originais. Classificar as contribuições locais e os trechos de terceiros antes de qualquer concessão de licença. |
 | `mods/` | Deltas, tradução, mods e metadados de terceiros. Créditos em CREDITS.md não equivalem a permissão de redistribuição. Conferir permissões por autor/versão. |
 | `assets/` e screenshots | Arte, marcas, personagens e imagens do jogo: fora da MIT, sem nova autorização implícita. |
 | `game.toml`, `recomplauncher.json`, docs | Configuração e documentação com metadados do jogo. Não altera direitos de terceiros ou do SDK. |
@@ -47,3 +47,9 @@ Antes de publicar um novo binário:
 6. Registrar a revisão humana com evidência por versão. Atestação/SBOM não é uma autorização de licenciamento.
 
 Esta é uma revisão técnica de proveniência, não uma opinião jurídica nem confirmação de que todos os binários já distribuídos estão conformes.
+
+## Verificação da v1.4.1 e avisos de distribuição
+
+- A tag [v1.4.1](https://github.com/Neguchads/cdos-nintendods-recomp/tree/v1.4.1) fixa o código do port em `7f33296b7f65daf8c6cb068f00ac19849e12f1d3`, incluindo o patch local e os scripts de build. As duas revisões upstream acima são entradas de build. Esses links ajudam a identificar os insumos, e a composição exata do código-fonte correspondente ao binário permanece em análise.
+- Os textos upstream identificados estão em [`licenses/`](../licenses/README.md). O empacotador inclui esse conjunto, e o comando de upload de novos rascunhos verifica sua presença. A checagem é de conteúdo do ZIP. A revisão de proveniência e do código-fonte correspondente continua sendo por release.
+- A [tag do código xdelta3 v3.1.0 citada nos créditos](https://github.com/jmacd/xdelta-gpl/blob/v3.1.0/xdelta3/xdelta3.c) declara GPL-2.0-or-later. A versão impressa pelo executável distribuído é 3.1.0. O executável distribuído tem o mesmo SHA-256 (`6855c01cf4a1662ba421e6f95370cf9afa2b3ab6c148473c63efe60d634dfb9a`) do x64 no [release oficial do upstream](https://github.com/jmacd/xdelta-gpl/releases/tag/v3.1.0), que também publica o tarball de código-fonte. As menções históricas a Apache-2.0 não descrevem esse build.

@@ -58,6 +58,21 @@ FORBIDDEN_EXTENSIONS = {
     ".dospatch", ".xdelta", ".ips", ".bps",
 }
 
+RELEASE_NOTICES = (
+    "licenses/README.md",
+    "licenses/Dear-ImGui.txt",
+    "licenses/FreeBIOS.txt",
+    "licenses/LLVM.txt",
+    "licenses/MinGW-w64-runtime.txt",
+    "licenses/ndsrecomp-attribution.md",
+    "licenses/ndsrecomp-GPL-3.0.txt",
+    "licenses/ndsrecomp-MIT.txt",
+    "licenses/ndsrecomp-scope.txt",
+    "licenses/recomp-ui-MIT.txt",
+    "licenses/SDL3.txt",
+)
+XDELTA_NOTICE = "licenses/xdelta3.txt"
+
 SCHEMA_URL = "https://recomplauncher.com/schema/recomplauncher.json"
 REPO = "Neguchads/cdos-nintendods-recomp"
 ROM_CRC32 = "135737f6"
@@ -231,7 +246,9 @@ def stage_release_tree(
         ("docs/RECOMPLAUNCHER.md", False),
         ("docs/CREDITS.md", True),
         ("docs/MULTIPLATFORM.md", True),
-        ("docs/LICENSE_REVIEW.md", True),
+        ("docs/LICENSE_REVIEW.md", False),
+        *((name, False) for name in RELEASE_NOTICES),
+        (XDELTA_NOTICE, not (root / "runtime/xdelta3.exe").is_file()),
         ("runtime/nds_runner.exe", False),
         ("runtime/xdelta3.exe", True),
         ("runtime/SDL3.dll", False),

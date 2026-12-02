@@ -8,10 +8,13 @@ import re
 import stat
 import zipfile
 
+from package_recomplauncher import RELEASE_NOTICES, XDELTA_NOTICE
+
 REQUIRED = {"CastlevaniaDawnOfSorrow.exe", "runtime/nds_runner.exe", "runtime/SDL3.dll",
             "runtime/libc++.dll", "runtime/libunwind.dll", "game.toml", "recomplauncher.json",
             "mods/registry.json", "SHA256SUMS.txt"}
-EXACT = REQUIRED | {
+EXACT = REQUIRED | set(RELEASE_NOTICES) | {
+    XDELTA_NOTICE,
     "runtime/xdelta3.exe",
     "README.md",
     "play.bat",
@@ -29,7 +32,7 @@ def allowed(name):
             (p.parent.as_posix() == "assets/recomplauncher" and p.suffix in {".png",".jpg",".ico",".json"}))
 
 
-def validate(path):
+def validate(path, *, require_notices=False):
     with zipfile.ZipFile(path) as z:
         entries = z.infolist()
         names = set()
@@ -48,6 +51,15 @@ def validate(path):
             names.add(n)
         if not REQUIRED <= names:
             raise ValueError(f"missing files: {sorted(REQUIRED-names)}")
+        if require_notices or names.intersection(RELEASE_NOTICES) or XDELTA_NOTICE in names:
+            notices = set(RELEASE_NOTICES) | {"docs/LICENSE_REVIEW.md"}
+            if "runtime/xdelta3.exe" in names:
+                notices.add(XDELTA_NOTICE)
+            if missing := notices - names:
+                raise ValueError(f"missing license notices: {sorted(missing)}")
+            for name in sorted(notices):
+                if not z.read(name).strip():
+                    raise ValueError(f"empty license notice: {name}")
         if z.testzip() is not None:
             raise ValueError("ZIP CRC failure")
         manifest = json.loads(z.read("recomplauncher.json"))

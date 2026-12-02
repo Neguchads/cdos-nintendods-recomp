@@ -17,7 +17,9 @@ class ReleaseStagingTests(unittest.TestCase):
         source = {"recomplauncher.json": (ROOT / "recomplauncher.json").read_bytes(),
                   "README.md": b"synthetic", "play.bat": b"synthetic",
                   "docs/RECOMPLAUNCHER.md": b"synthetic",
+                  "docs/LICENSE_REVIEW.md": b"synthetic",
                   "mods/registry.json": b"{}"}
+        source.update({name: (ROOT / name).read_bytes() for name in package.RELEASE_NOTICES})
         for name in REQUIRED - {"SHA256SUMS.txt", "recomplauncher.json"}:
             source[name] = b"MZsynthetic" if name.endswith((".exe", ".dll")) else b"synthetic"
         for name in package.MEDIA_FILES:
@@ -43,7 +45,7 @@ class ReleaseStagingTests(unittest.TestCase):
             archive = dest.with_suffix(".zip")
             original = hashlib.sha256(save.read_bytes()).hexdigest()
             package.stage_release_tree(root, dest)
-            validate(archive)
+            validate(archive, require_notices=True)
             self.assertFalse((dest / "runtime/private.sav").exists())
             self.assertFalse((dest / "runtime/extra.dll").exists())
             self.assertFalse((dest / "recompdata").exists())
@@ -58,6 +60,19 @@ class ReleaseStagingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package.stage_release_tree(root, dest)
             self.assertEqual(unexpected.read_bytes(), b"preserve me")
+
+    def test_xdelta_requires_license_notice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "source"
+            root.mkdir()
+            self.fixture(root)
+            (root / "runtime/xdelta3.exe").write_bytes(b"MZsynthetic")
+            dest = root / "dist" / "synthetic"
+            with self.assertRaisesRegex(FileNotFoundError, "xdelta3.txt"):
+                package.stage_release_tree(root, dest)
+            (root / package.XDELTA_NOTICE).write_bytes((ROOT / package.XDELTA_NOTICE).read_bytes())
+            package.stage_release_tree(root, dest)
+            validate(dest.with_suffix(".zip"), require_notices=True)
 
     def test_refuse_source_or_existing_user_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
