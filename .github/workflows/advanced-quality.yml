@@ -3,7 +3,7 @@ name: Advanced quality — fuzzing and benchmarks
 'on':
   pull_request:
   push:
-    branches: ["main"]
+    branches: ["main", "development"]
   workflow_dispatch:
 
 permissions:

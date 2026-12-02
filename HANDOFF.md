@@ -8,6 +8,15 @@
 
 ## English
 
+### Post-v1.4.0 reconciliation handoff — 2026-12-01
+
+- Published release: v1.4.0, commit `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`; Windows ZIP 76,174,571 bytes, GitHub-reported SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`. Release API metadata matched the release notes; binary bytes were not downloaded or independently hashed.
+- Baseline CI, CodeQL, Feature Status, Advanced Quality and Release Planning completed successfully on the same main commit. These are historical baseline results, not proof of candidate runtime behavior.
+- Legacy development `143188533e02791cf3e3a5abec6fe700ac650bdb` was 6 ahead / 60 behind; merge base `90b47b40cd1a54feee7c13124c7303a2eab0822f`. Candidate integration uses the main tree, preserving both commit parents without reintroducing legacy patches or obsolete packaging. No force-push. Review before advancing development.
+- Integration scope: English docs and non-release CI/CodeQL/feature-status/advanced-quality development branch filters; add patch extensions to the clean-room guard. Release workflows remain main-only.
+- Next runtime slices: #80 intro/remaining enemy visibility, #81 controller map action, #72 campaign-wide QA. Static source leads and acceptance gates are recorded in [the consolidation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No runtime fix or fresh gameplay test is claimed. Native build requires the pinned upstream, legal local USA ROM and Windows GPU environment; this review environment cannot clone GitHub or run the native game.
+- Keep all three issues open pending evidence; retain current quality registry statuses. Review candidate CI before merge, then update the handoff with actual results.
+
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
 - **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
   - **C++ Structural Audit Engine (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Parses NDS header CRC-16 (`0x15E..0x15F`), ARM9/ARM7/FNT/FAT bounds, and 32-byte ARM9/ARM7 overlay tables; detects added/removed/relocated/modified overlays and ARM9/FAT/OVT collisions in streaming fashion inside `dos_mod_build_rom_from_registry` and fails safely before boot on `structurally_incompatible` mixes without modifying base ROM or saves (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
