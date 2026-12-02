@@ -15,19 +15,10 @@
     "used": 1,
     "limit": 3,
     "started_at": "2026-12-02T23:01:52Z",
-    "in_flight": {
-      "key": "pr:90:reconcile:9f1f719:3dcc914",
-      "module": "pr_consolidation",
-      "target": "PR #90",
-      "head": "9f1f719fb87c3af755c710157d94fcaa7f0b3a9b",
-      "base": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
-      "started_at": "2026-12-02T23:01:52Z",
-      "expected_outcome": "Preserve current development and governance candidate; revalidate CI",
-      "rollback": "Retain previous PR head; no development writes"
-    }
+    "in_flight": null
   },
   "modules": {
-    "pr_consolidation": null,
+    "pr_consolidation": "2026-12-02T23:04:00Z",
     "issue_intelligence": null,
     "security_license": null,
     "native_regression": null,
@@ -45,6 +36,21 @@
       "sha": "9f1f719fb87c3af755c710157d94fcaa7f0b3a9b",
       "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/90",
       "note": "Scheduled task updated and PR candidate recorded, CI/merge pending; stale sibling update errored, acquired state read-back unchanged."
+    },
+    "pr:90:reconcile:9f1f719:3dcc914": {
+      "key": "pr:90:reconcile:9f1f719:3dcc914",
+      "module": "pr_consolidation",
+      "target": "PR #90",
+      "head": "9f1f719fb87c3af755c710157d94fcaa7f0b3a9b",
+      "base": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "started_at": "2026-12-02T23:01:52Z",
+      "expected_outcome": "Preserve current development and governance candidate; revalidate CI",
+      "rollback": "Retain previous PR head; no development writes",
+      "outcome": "done",
+      "sha": "39f9c5ffd7dc60483a532258b07890c306d305a1",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/90",
+      "reason": "Reconciliation verified: 12 governance-only paths; new CI pending",
+      "retries": 0
     }
   },
   "circuit": {
