@@ -4,8 +4,19 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": null,
-  "run": null,
+  "lease": {
+    "owner": "maintainer-v1.2-preparation-20261202T230808Z",
+    "acquired_at": "2026-12-02T23:08:08Z",
+    "expires_at": "2026-12-03T00:08:08Z"
+  },
+  "run": {
+    "id": "maintainer-v1.2-preparation-20261202T230808Z",
+    "kind": "maintenance",
+    "used": 0,
+    "limit": 3,
+    "started_at": "2026-12-02T23:08:08Z",
+    "in_flight": null
+  },
   "modules": {
     "pr_consolidation": "2026-12-02T23:05:00Z",
     "issue_intelligence": null,
