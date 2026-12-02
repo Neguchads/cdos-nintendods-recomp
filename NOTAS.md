@@ -9,8 +9,8 @@
   - Adicionado filtro `nds_gpu2d_adaptive_wide_bg_eligible` em `gpu2d_window.h`/`gpu2d.cpp`, teste unitário em `gpu2d_window_test.cpp` e prova visual pós-correção em `342x192` (`scratch/after_fix_crawl_342.png` e `after_fix_street_342.png`).
 - **Conclusão `#65` (UI em Cards nas 8 abas do `F1`):**
   - Migradas todas as 20 seções restantes (`Gráficos HD`, `Áudio`, `Controles`, `Mods & Campanhas`, `Desempenho & Dev`) para `dos_ui_begin_card`/`dos_ui_end_card` (`29` cards balanceados, `0` `begin_section` restantes) com quebra responsiva (`same_line_if_fits` / `responsive_w`) para `480x320` e `640x480`.
-- **Dashboard & Documentação `v1.4.0`:**
-  - `quality/features.json` atualizado para `baseline_release: "v1.4.0"` (`f2e8f8a`), SVGs regenerados (`assets/dashboard/`), e textos desatualizados corrigidos em `README.en.md`, `README.pt-BR.md` (`8 tabs/abas`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, `HANDOFF.md` e `NOTAS.md`.
+- **Dashboard, Documentação & Release `v1.4.1`:**
+  - `quality/features.json` atualizado para `baseline_release: "v1.4.1"`, metadados PE/Manifest/`CHANGELOG` para `1.4.1`, SVGs regenerados (`assets/dashboard/`), e textos sincronizados em `README.en.md`, `README.pt-BR.md` (`8 tabs/abas`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, `HANDOFF.md` e `NOTAS.md`.
   - Patch atualizado em `patches/ndsrecomp-local.patch` (`1.969.338` B < `2.097.152` B).
 
 ## Falta / Pendente

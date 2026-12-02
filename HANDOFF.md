@@ -8,15 +8,16 @@
 
 ## English
 
-### Post-`v1.4.0` Consolidation State — 2026-12-02
+### Active Release Baseline (`v1.4.1`) & Post-`v1.4.0` Consolidation — 2026-12-02
 
-- **Public Release Baseline (`v1.4.0`):** `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`, Windows ZIP (`76,174,571 B`, SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`, archive integrity audited in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)).
-- **Integrated Post-`v1.4.0` Work:**
+- **Release `v1.4.1` (target):** Packages PRs `#87` (`#81` controller screen-swap `F3`), `#88` (ROM-free native C++ CI), `#89` (`#73` `v1.4.0` ZIP integrity audit in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)), `#91` (`#80` Prologue Story Crawl fix + `#65` all 8 `F1` tabs on shared cards + dashboard/docs sync), and `#92` (`development` <-> `main` alignment) with `1.4.1.0` launcher/PE metadata.
+- **Previous Release (`v1.4.0`):** `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`, Windows ZIP (`76,174,571 B`, SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`, audited in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)).
+- **Integrated Work:**
   - **PR #88 (`2213cca`) & PR #89 (`855334b`):** ROM-free native C++ CI gate (`tools/test_native_source.sh`) + prologue native fallback assertions + `#73` archive audit.
   - **PR #87 (`03f49c4`, `#81`):** Opt-in controller screen-swap (`F1 > Controls > Swap screens (F3)`, `dos_map_switch_button`) built and tested on CI + Windows CTest (`dos_enhancements_test`, `title_patches_test`).
   - **#80 (Prologue Story Crawl 342px Fix):** Added priority gate `nds_gpu2d_adaptive_wide_bg_eligible` in `ndsrecomp/runner/src/gpu2d_window.h` + `gpu2d.cpp` keeping priority-0 `BG2` (`0x4E08 < prio3d=1`) centered inside `WIN0`, covered by `gpu2d_window_test` and verified via headless 342x192 capture.
-  - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
-  - **`v1.4.0` Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.0"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
+  - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `same_line_if_button_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
+  - **Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.1"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
 - **Patch Headroom:** `patches/ndsrecomp-local.patch` is `1,969,338 B` vs the `2,097,152 B` (2 MiB) CI cap (`127,814 B` remaining) — monitor/modularize before adding large C++ assets or features.
 
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
