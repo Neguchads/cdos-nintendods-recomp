@@ -4,19 +4,8 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": {
-    "owner": "maintainer-v1.1-bootstrap-20261202",
-    "acquired_at": "2026-12-02T22:02:00Z",
-    "expires_at": "2026-12-02T23:02:00Z"
-  },
-  "run": {
-    "id": "maintainer-v1.1-bootstrap-20261202",
-    "kind": "maintenance",
-    "used": 0,
-    "limit": 3,
-    "started_at": "2026-12-02T22:02:00Z",
-    "in_flight": null
-  },
+  "lease": null,
+  "run": null,
   "modules": {
     "pr_consolidation": null,
     "issue_intelligence": null,
@@ -28,7 +17,16 @@
     "community_report": null
   },
   "weekly_report": null,
-  "tasks": {},
+  "tasks": {
+    "bootstrap:v1.1:9f1f719fb87c3af755c710157d94fcaa7f0b3a9b": {
+      "module": "documentation_sync",
+      "target": "PR #90",
+      "outcome": "done",
+      "sha": "9f1f719fb87c3af755c710157d94fcaa7f0b3a9b",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/90",
+      "note": "Scheduled task updated and PR candidate recorded, CI/merge pending; stale sibling update errored, acquired state read-back unchanged."
+    }
+  },
   "circuit": {
     "status": "closed",
     "failures": 0,
@@ -39,5 +37,16 @@
     "main": "2c3e61dcd1cac635f84cde6f1fdc67a48928bd60",
     "release": "v1.4.0"
   },
-  "last_completed_run": null
+  "last_completed_run": {
+    "id": "maintainer-v1.1-bootstrap-20261202",
+    "kind": "maintenance",
+    "used": 0,
+    "outcome": "bootstrap_complete",
+    "completed_at": "2026-12-02T22:09:56Z",
+    "pending": [
+      "PR #90 exact-head CI and integration",
+      "human QA #73/#81/#80/#72",
+      "branch protection approval"
+    ]
+  }
 }
