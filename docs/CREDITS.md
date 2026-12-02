@@ -1,43 +1,61 @@
 # Credits & Acknowledgments / Créditos e Agradecimentos
 
-> **Important / Importante:** This repository distributes **only** binary delta patches (`DOSPATCH`), configuration, documentation, and original tooling. It does **not** redistribute any commercial Nintendo DS ROM, proprietary BIOS, or copyrighted video files. Every community mod integrated in the `development` / Definitive pipeline belongs to its respective authors credited below.
+> **Clean-Room & Creator Respect Policy / Política Clean-Room e Respeito aos Criadores:**
+> This repository distributes **only** original configuration, documentation, launcher/build tooling, and generic local mod-loading infrastructure. It does **not** bundle, redistribute, or auto-download any commercial Nintendo DS ROM, proprietary BIOS, copyrighted video, or third-party fan mod/translation.
+>
+> Every community mod or translation listed below is strictly a **manual-import compatibility slot** (`manual_import: true` in [`mods/registry.json`](../mods/registry.json)): players download the official `.xdelta` / `.ips` patch directly from the original creators' release pages and import it locally in memory via **`F1 -> Mods & Campaigns -> Patch...`** (or generic **`Import Patch...`**) without modifying their USA `.nds` ROM.
+>
+> **Creator Opt-Out / Remoção imediata:** If you are the author of any project linked below and would like your credit, link, or manual-import compatibility slot updated or removed, please open an issue on this repository and we will honor your request immediately. Permission outreach tracking is documented in [`docs/CREATOR_OUTREACH.md`](CREATOR_OUTREACH.md).
 
 ---
 
-## Community Mods & Patches / Mods e Patches da Comunidade
+## Community Translations & Mod Compatibility Slots (Manual Import Only) / Traduções e Slots de Compatibilidade da Comunidade (Apenas Importação Manual)
 
-### 1. Castlevania: Dawn of Sorrow — Definitive Edition
-- **Original Author / Autor Original:** **Thirteen 1355**
-- **Community Expansion & ASM Fixes / Expansão e Correções ASM:** **Masked Dedede** and **DevAnj** (*Definitive+*)
-- **What it contributes / O que traz:**
-  - Combines *Dawn of Dignity*, *Fixed Luck*, and *No Required Touch Screen* into a unified baseline.
-  - Fixes 100% soul-drop edge cases for Gergoth, Death, and Abaddon.
-  - Places Black Panther soul access behind the Throne Room and makes the Alucard Sword obtainable in-game.
-- **Integration / Integração:** Composed non-destructively in RAM via `mods/definitive/dos-definitive-en.dospatch` and semantically merged with PT-BR in `mods/definitive/dos-definitive-ptbr.dospatch` without modifying the user's original USA `.nds` dump (`tools/compose_dos_mods.py`).
+> **Zero mod or translation files are bundled in this repository or in any release ZIP.** All downloads go directly to the original creators' pages.
 
-### 2. Dawn of Dignity (Gothic Portraits / Retratos Estilo Ayami Kojima)
-- **Lead & ROM Insertion / Liderança e Inserção:** **ShadowOne333**
-- **Original Portraits / Retratos Originais:** **acediez**
-- **Additional Art & Polish / Arte Adicional e Polimento:** **JohannGralog**, **Justin3009**, **DarkSamus993**
-- **Artistic Inspiration / Inspiração Artística:** Based on the classic gothic illustrations of **Ayami Kojima**.
-- **What it contributes / O que traz:** Replaces anime-style character portraits with gothic portraits faithful to the classic *Castlevania* aesthetic (42 portrait files).
+### Tradução Português do Brasil (PT-BR) v1.1 (`cdos-ptbr-v1-1` & `cdos-ptbr-de-v1-1`)
+- **Official Repository / Repositório Oficial:** [leomontenegro6/cdos-traducao-ptbr](https://github.com/leomontenegro6/cdos-traducao-ptbr) (`v1.1`, released `2025-09-27` — `cdos_1.1.xdelta` Vanilla & `cdos_de_1.1.xdelta` Definitive Edition) & [leomontenegro6/cdos-patcher-tool](https://github.com/leomontenegro6/cdos-patcher-tool)
+- **Reference & Community Showcase / Referência e Divulgação:** [João13 | Traduções & Dublagens — Castlevania: Dawn Of Sorrow v1.1](https://joao13traducoes.com/2018/02/nds-castlevania-dawn-of-sorrow-varios-autores/)
+- **Translators & Contributors / Equipe de Tradução:**
+  - **Hyllian** — Original PT-BR translation (2008) / Tradução original (2008)
+  - **Solid One (Leonardo Montenegro / `@leomontenegro6`)** — General ROM hacking, graphics, review & testing / Romhacking geral, gráficos, revisão e testes
+  - **Neko Belmont** — Review, graphics & bestiary suggestions / Revisão, gráficos e sugestões do bestiário
+  - **Mysterioso** — Text review / Revisão textual
+  - **denim** — Credits ROM hacking / Romhacking dos créditos
+  - **djmatheusito** — `CDOS Patcher Tool` development assistance / Ajuda na criação da ferramenta `CDOS Patcher Tool`
+  - **victoriemini** — Cover art / Artes de capa
+- **Status:** **Authorized** — explicit author permission granted by `@leomontenegro6` (Solid One) in [leomontenegro6/cdos-traducao-ptbr#1](https://github.com/leomontenegro6/cdos-traducao-ptbr/issues/1) (manual import only; zero patch files bundled). Modular patch architecture inspired by [`cdos-patcher-tool`](https://github.com/leomontenegro6/cdos-patcher-tool) (**Solid One** & **djmatheusito**).
 
-### 3. No Required Touch Screen v1.1 & Fixed Luck
-- **Author / Autor:** **LagoLunatic**
-- **Project / Ferramentas:** [DSVEdit](https://github.com/LagoLunatic/DSVEdit)
-- **What it contributes / O que traz:**
-  - *No Required Touch Screen v1.1*: Removes mandatory stylus magic seals on bosses, ice-block breaking touch dependency, and name-entry touch lock.
-  - *Fixed Luck*: Fixes the original game's broken Luck stat formula so Luck meaningfully improves soul and item drop rates.
+### Modular QoL, Visual & Audio Hacks (Manual Import Only)
+- **Dawn of Dignity** (`dawn-of-dignity`) by **ShadowOne333** & **acediez** — [romhacking.net/hacks/3356/](https://www.romhacking.net/hacks/3356/)
+- **No Required Touch Screen / No Magic Seals** (`no-magic-seals`) by **LagoLunatic** — [romhacking.net/hacks/3408/](https://www.romhacking.net/hacks/3408/)
+- **Fixed Luck** (`fixed-luck`) by **LagoLunatic** — [romhacking.net/hacks/3407/](https://www.romhacking.net/hacks/3407/)
+- **Voice Restore Project** (`voice-restore`) — [romhacking.net/hacks/10040/](https://www.romhacking.net/hacks/10040/)
 
-### 4. Castlevania Dominus AI Intro Video (Enhanced Opening / Abertura Aprimorada)
-- **Author / Autor:** **Joedu22256**
-- **Source / Fonte:** [Nexus Mods — Castlevania Dominus Collection Mod #12](https://www.nexusmods.com/castlevaniadominuscollection/mods/12)
-- **What it contributes / O que traz:** AI-upscaled opening video (`CVNDS_OPmovie_DoS.webm`, MP4 H.264 640x480 @ 30fps + AAC, 58.8s), imported locally via `tools/import_mod_bundle.py` into `mods/intro/opening.mp4` and decoded natively inside `nds_runner.exe` using Windows Media Foundation + SDL3.
-- **Distribution Note / Nota de Distribuição:** The video binary (`11.5 MB`) is intentionally **not** committed to Git; players import it locally with `python tools/import_mod_bundle.py "<bundle-dir>"`.
+### Castlevania: Eternity of Sorrow v1.2 (`eternity-of-sorrow`)
+- **Author / Autor:** **Wet-Band-Aid** (`@Wet-Band-Aid`)
+- **Official Release / Página Oficial:** [github.com/Wet-Band-Aid/Castlevania---Eternity-of-Sorrow](https://github.com/Wet-Band-Aid/Castlevania---Eternity-of-Sorrow)
+- **Status:** **Authorized compatibility slot** — explicit author permission granted in [Issue #44](https://github.com/Neguchads/cdos-nintendods-recomp/issues/44) (manual import only; zero `.xdelta` / `.dospatch` / ROM files redistributed).
 
-### 5. Portuguese (Brazil) Translation T1.0 / Tradução PT-BR T1.0
-- **Author / Equipe:** **romsportugues.com** fan translation team
-- **What it contributes / O que traz:** Complete Brazilian Portuguese translation of dialogue, menus, item/soul descriptions, accented fonts, ARM9 accent hooks, and credits (`mods/ptbr/dos-ptbr.dospatch` and merged into `mods/definitive/dos-definitive-ptbr.dospatch`).
+### Castlevania: Dawn of Sorrow — Definitive Edition & Definitive Edition+ (`definitive-plus`)
+- **Authors & Contributors / Autores e Contribuidores:**
+  - **Masked Dedede** — Lead developer (*Definitive Edition+*)
+  - **DevAnj** — Hacking & custom ASM patches
+  - **Thirteen 1355** — Original *Definitive Edition* creator
+  - **ShadowOne333** & **acediez** — *Dawn of Dignity* gothic portrait overhaul
+  - **LagoLunatic** — *No Required Touch Screen*, DSVEdit & ASM patches
+- **Official Page / Página Oficial:** [romhacking.net/hacks/5610/](https://www.romhacking.net/hacks/5610/)
+- **Status:** Manual-import compatibility slot only (no files bundled; creator permission outreach prepared in [`docs/CREATOR_OUTREACH.md`](CREATOR_OUTREACH.md)).
+
+### Castlevania: Alucard's Requiem (`alucards-requiem-sotn` & `alucards-requiem-cv3`)
+- **Authors / Autores:** **DarkPrinceAlucard**, **Drameloch** (SOTN variant), **I am Me** (CV3 variant)
+- **Official Release Thread / Tópico Oficial:** [castlevaniamodding.boards.net/thread/1001/castlevania-alucards-requiem](https://castlevaniamodding.boards.net/thread/1001/castlevania-alucards-requiem)
+- **Status:** Manual-import compatibility slot only (no files bundled; creator permission outreach prepared in [`docs/CREATOR_OUTREACH.md`](CREATOR_OUTREACH.md)).
+
+### Castlevania: Dracula's Curse — Trevor Mode (`draculas-curse`)
+- **Author / Autor:** **Fat T-800 (Albert Edvard)**
+- **Official Page / Página Oficial:** [romhacking.net/hacks/7884/](https://www.romhacking.net/hacks/7884/)
+- **Status:** Manual-import compatibility slot only (no files bundled; creator permission outreach prepared in [`docs/CREATOR_OUTREACH.md`](CREATOR_OUTREACH.md)).
 
 ---
 
@@ -46,10 +64,12 @@
 - **ndsrecomp / RetroPortingToolKit** — Static AOT ARM9/ARM7 recompiler and native Nintendo DS runner architecture.
 - **recomp-ui** — Runtime UI toolkit integration.
 - **Dear ImGui** (Omar Cornut & contributors) — Native F1 overlay menu.
-- **SDL3** (Simple DirectMedia Layer) — Cross-platform windowing, Direct3D 12 / Vulkan GPU presentation, audio, keyboard/mouse/gamepad input.
+- **SDL3** (Simple DirectMedia Layer) — Cross-platform windowing, Direct3D 12 / Vulkan GPU presentation, audio, native file dialogs, keyboard/mouse/gamepad input.
 - **melonDS** (Arisotura & contributors) — Hardware accuracy reference for Nintendo DS 2D/3D GPU, SPU, and cartridge I/O.
 - **FreeBIOS** (BSD-2-Clause) — Open-source ARM9/ARM7 BIOS reimplementation enabling BIOS-dump-free execution.
 - **ds-decomp (`dsd`)** — Nintendo DS binary analysis and overlay inspection.
+- **xdelta3 (`jmacd/xdelta-gpl` v3.1.0, Apache-2.0)** by Joshua MacDonald — Optional local VCDIFF secondary-compressor decoder (`toolchains/xdelta3/xdelta3.exe`, gitignored) used for DJW/LZMA `.xdelta` patches alongside our built-in RFC 3284 VCDIFF & IPS decoders.
+- **`dr_mp3` (`mackron/dr_libs`, MIT-0 / Public Domain)** by David Reid & **`stb_vorbis` (`nothings/stb`, MIT / Public Domain)** by Sean Barrett — Single-header native `.mp3` and `.ogg` (Vorbis) decoders powering `{data}/mods/music/` Custom Music replacement alongside the built-in RIFF/WAVE decoder.
 - **RecompLauncher** — Standardized PC recompilation launcher manifest format (`recomplauncher.json`).
 
 ---

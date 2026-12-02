@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your copy of Castlevania: Dawn of Sorrow (USA, ACVE) for Nintendo DS: the 64 MiB .nds file (SHA-1 47530ff87e608f88105a314fdf36dc385f8dec94). The optional PT-BR translation is applied in memory.",
+      "label": "Your copy of Castlevania: Dawn of Sorrow (USA, ACVE) for Nintendo DS: the 64 MiB .nds file (SHA-1 47530ff87e608f88105a314fdf36dc385f8dec94). Optional user-supplied local mods can be placed in {data}/mods/profiles/.",
       "role": "game",
       "formats": [
         {
@@ -43,13 +43,17 @@
       "--rom",
       "{input:game}",
       "--ptbr-patch",
-      "{install}/mods/ptbr/dos-ptbr.dospatch",
+      "{data}/mods/ptbr/dos-ptbr.dospatch",
       "--definitive-en-patch",
-      "{install}/mods/definitive/dos-definitive-en.dospatch",
+      "{data}/mods/definitive/dos-definitive-en.dospatch",
       "--definitive-ptbr-patch",
-      "{install}/mods/definitive/dos-definitive-ptbr.dospatch",
+      "{data}/mods/definitive/dos-definitive-ptbr.dospatch",
       "--intro-video",
-      "{install}/mods/intro/opening.mp4",
+      "{data}/mods/intro/opening.mp4",
+      "--mod-registry",
+      "{install}/mods/registry.json",
+      "--mod-data-dir",
+      "{data}/mods",
       "--config",
       "{install}/game.toml",
       "--freebios",
@@ -74,7 +78,10 @@
   "saves": [
     "{data}/saves/dos.sav",
     "{data}/saves/dos-settings.ini",
-    "{data}/run/savestates"
+    "{data}/saves/dos-cheats.json",
+    "{data}/run/savestates",
+    "{data}/saves/definitive",
+    "{data}/saves/profiles"
   ],
   "folders": {
     "saves": [
@@ -105,7 +112,7 @@
       "new": {
         "dos_ui_language": "en",
         "dos_game_language": "en",
-        "dos_content_profile": "definitive",
+        "dos_content_profile": "original",
         "dos_enhanced_intro": "true",
         "dos_skip_launcher": "true",
         "dos_fullscreen": "borderless",
@@ -114,16 +121,32 @@
         "dos_pip_corner": "top-right",
         "dos_pip_size": "37",
         "dos_pip_opacity": "90",
+        "dos_auto_hide_top_in_menus": "false",
+        "dos_minimap_zoom": "1",
         "dos_aspect_mode": "stretch",
+        "dos_widescreen_crop_y": "0",
+        "dos_true_widescreen": "false",
+        "dos_wide_hud_mode": "edge",
+        "dos_display_index": "-1",
+        "dos_window_scale": "0",
+        "dos_safe_zone": "0",
+        "dos_frame_interpolation": "false",
         "dos_render_driver": "direct3d12",
-        "dos_vsync": "false",
-        "dos_hd_filter": "xbr2x",
+        "dos_vsync": "off",
+        "dos_hd_filter": "pixellate",
+        "dos_anti_dither": "false",
         "dos_color_mode": "vivid",
-        "dos_sharpen": "subtle",
+        "dos_sharpen": "off",
         "dos_post_fx": "off",
+        "dos_post_fx_intensity": "100",
+        "dos_crt_curvature": "0",
+        "dos_antialiasing": "0",
         "dos_brightness": "100",
         "dos_contrast": "100",
         "dos_saturation": "100",
+        "dos_gamma": "100",
+        "dos_color_temp": "0",
+        "dos_bloom": "0",
         "dos_vignette": "0",
         "dos_hud_mode": "fps",
         "dos_dev_hud": "true",
@@ -133,9 +156,12 @@
         "dos_audio_mode": "warm-stereo",
         "dos_audio_volume": "100",
         "dos_audio_fx": "100",
+        "dos_custom_music": "true",
+        "dos_custom_music_volume": "100",
         "dos_mute_unfocused": "false",
         "dos_button_prompts": "auto",
-        "dos_stick_deadzone": "20"
+        "dos_stick_deadzone": "20",
+        "dos_gba_slot2_aria": "false"
       }
     }
   ],
@@ -166,7 +192,7 @@
       "id": "game_language",
       "label": "Game Language (ROM) / Idioma do Jogo",
       "group": "Language",
-      "help": "Uses dos-ptbr.dospatch in memory without modifying your original USA .nds file.",
+      "help": "Applies an optional user-supplied translation patch ({data}/mods/ptbr/dos-ptbr.dospatch) in memory without modifying your original USA .nds file.",
       "choices": [
         {
           "label": "English (USA Original)",
@@ -175,7 +201,7 @@
           }
         },
         {
-          "label": "Portugues (BR) — romsportugues.com T1.0",
+          "label": "Portugues (BR) — User-Supplied Patch",
           "set": {
             "dos_game_language": "ptbr"
           }
@@ -189,23 +215,23 @@
       "id": "content_profile",
       "label": "Content Profile / Perfil de Conteudo",
       "group": "Content & Mods",
-      "help": "Definitive Edition combines Dawn of Dignity portraits, Fixed Luck, No Required Touch Screen, 100% Boss Souls fix, Black Panther and Alucard Sword in memory.",
+      "help": "Original USA is the clean default. Optional user-supplied baseline patches placed in {data}/mods/definitive/ can be enabled in memory without modifying your ROM.",
       "choices": [
         {
-          "label": "Definitive Edition (Recommended)",
+          "label": "Original USA (Default)",
           "set": {
-            "dos_content_profile": "definitive"
+            "dos_content_profile": "original"
           }
         },
         {
-          "label": "Original USA (Vanilla)",
+          "label": "Local Baseline Patch (User-Supplied)",
           "set": {
-            "dos_content_profile": "original"
+            "dos_content_profile": "definitive"
           }
         }
       ],
       "defaults": {
-        "dos_content_profile": "definitive"
+        "dos_content_profile": "original"
       }
     },
     {
@@ -229,6 +255,29 @@
       ],
       "defaults": {
         "dos_enhanced_intro": "true"
+      }
+    },
+    {
+      "id": "gba_slot2_aria",
+      "label": "GBA Slot-2 Bonus: Aria of Sorrow (Rare Ring + Mina's Doll)",
+      "group": "Content & Mods",
+      "help": "Simulates Castlevania: Aria of Sorrow (USA) in the Nintendo DS GBA Slot-2 to unlock the Rare Ring at start and Mina's Doll in Hammer's shop (clean-room header emulation, no GBA ROM needed).",
+      "choices": [
+        {
+          "label": "Disabled (Default)",
+          "set": {
+            "dos_gba_slot2_aria": "false"
+          }
+        },
+        {
+          "label": "Enabled (Unlock Rare Ring + Mina's Doll)",
+          "set": {
+            "dos_gba_slot2_aria": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_gba_slot2_aria": "false"
       }
     },
     {
@@ -290,6 +339,18 @@
           "label": "Picture-in-Picture (PiP)",
           "set": {
             "dos_layout": "pip"
+          }
+        },
+        {
+          "label": "Minimap HUD (Samus Returns 16:9)",
+          "set": {
+            "dos_layout": "minimap-hud"
+          }
+        },
+        {
+          "label": "Widescreen Theatre (16:9 Focus + Sidebar)",
+          "set": {
+            "dos_layout": "widescreen-theatre"
           }
         },
         {
@@ -414,6 +475,64 @@
       }
     },
     {
+      "id": "auto_hide_top_in_menus",
+      "label": "Auto-Hide Top Screen in Menus",
+      "group": "Display",
+      "help": "Hides the top-screen minimap inset while Pause, Equip, Soul, or Menu screens are open.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "dos_auto_hide_top_in_menus": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "dos_auto_hide_top_in_menus": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_auto_hide_top_in_menus": "false"
+      }
+    },
+    {
+      "id": "minimap_zoom",
+      "label": "Minimap Zoom (Follow Player)",
+      "group": "Display",
+      "help": "Crops and zooms the Castle Map inset around Soma's position during exploration (reverts to full view on Status screen).",
+      "choices": [
+        {
+          "label": "1x (Full Top Screen)",
+          "set": {
+            "dos_minimap_zoom": "1"
+          }
+        },
+        {
+          "label": "2x (Centered Zoom)",
+          "set": {
+            "dos_minimap_zoom": "2"
+          }
+        },
+        {
+          "label": "3x (Close Follow)",
+          "set": {
+            "dos_minimap_zoom": "3"
+          }
+        },
+        {
+          "label": "4x (Tight Minimap)",
+          "set": {
+            "dos_minimap_zoom": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_minimap_zoom": "1"
+      }
+    },
+    {
       "id": "aspect_mode",
       "label": "Aspect Ratio / Scaling",
       "group": "Display",
@@ -431,6 +550,24 @@
           }
         },
         {
+          "label": "16:9 Smart Crop (1:1 Pixels, No Stretch)",
+          "set": {
+            "dos_aspect_mode": "smart-crop-16x9"
+          }
+        },
+        {
+          "label": "16:10 Balanced Widescreen",
+          "set": {
+            "dos_aspect_mode": "balanced-16x10"
+          }
+        },
+        {
+          "label": "21:9 Ultrawide Cinema",
+          "set": {
+            "dos_aspect_mode": "ultrawide-21x9"
+          }
+        },
+        {
           "label": "Integer Scale",
           "set": {
             "dos_aspect_mode": "integer"
@@ -445,6 +582,150 @@
       ],
       "defaults": {
         "dos_aspect_mode": "stretch"
+      }
+    },
+    {
+      "id": "widescreen_crop_y",
+      "label": "16:9 Vertical Crop Offset (px)",
+      "group": "Display",
+      "slider": {
+        "key": "dos_widescreen_crop_y",
+        "min": -24,
+        "max": 24,
+        "step": 2,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_widescreen_crop_y": "0"
+      }
+    },
+    {
+      "id": "true_widescreen",
+      "label": "True 2D Widescreen 16:9 (342x192, Experimental)",
+      "group": "Display",
+      "help": "Expands the camera and 2D/3D viewport to native 16:9 (342x192) in multi-screen rooms without stretching; automatically pillarboxes title, menus, and single-screen rooms.",
+      "choices": [
+        {
+          "label": "Off (Native 256x192)",
+          "set": {
+            "dos_true_widescreen": "false"
+          }
+        },
+        {
+          "label": "On — True 16:9 (342x192, Experimental)",
+          "set": {
+            "dos_true_widescreen": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_true_widescreen": "false"
+      }
+    },
+    {
+      "id": "wide_hud_mode",
+      "label": "Widescreen HUD Alignment",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Edge-Anchored (16:9 Wide)",
+          "set": {
+            "dos_wide_hud_mode": "edge"
+          }
+        },
+        {
+          "label": "Centered 4:3 Safe Zone",
+          "set": {
+            "dos_wide_hud_mode": "centered-4x3"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_wide_hud_mode": "edge"
+      }
+    },
+    {
+      "id": "window_scale",
+      "label": "Windowed Scale Preset",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Auto (Default)",
+          "set": {
+            "dos_window_scale": "0"
+          }
+        },
+        {
+          "label": "2x (512x384)",
+          "set": {
+            "dos_window_scale": "2"
+          }
+        },
+        {
+          "label": "3x (768x576)",
+          "set": {
+            "dos_window_scale": "3"
+          }
+        },
+        {
+          "label": "4x (1024x768)",
+          "set": {
+            "dos_window_scale": "4"
+          }
+        },
+        {
+          "label": "5x (1280x960)",
+          "set": {
+            "dos_window_scale": "5"
+          }
+        },
+        {
+          "label": "6x (1536x1152)",
+          "set": {
+            "dos_window_scale": "6"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_window_scale": "0"
+      }
+    },
+    {
+      "id": "safe_zone",
+      "label": "Display Safe Zone / Overscan (%)",
+      "group": "Display",
+      "slider": {
+        "key": "dos_safe_zone",
+        "min": 0,
+        "max": 10,
+        "step": 1,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_safe_zone": "0"
+      }
+    },
+    {
+      "id": "frame_interpolation",
+      "label": "120 Hz Frame Interpolation",
+      "group": "Display",
+      "help": "Blends half-frames at 120 FPS on >= 100 Hz monitors without altering DS 60 Hz logic.",
+      "choices": [
+        {
+          "label": "Off (Native 60 FPS)",
+          "set": {
+            "dos_frame_interpolation": "false"
+          }
+        },
+        {
+          "label": "On (120 Hz Motion Smoothing)",
+          "set": {
+            "dos_frame_interpolation": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_frame_interpolation": "false"
       }
     },
     {
@@ -489,24 +770,36 @@
     },
     {
       "id": "vsync",
-      "label": "VSync",
+      "label": "VSync Mode",
       "group": "Graphics",
       "choices": [
         {
-          "label": "Off",
+          "label": "Off (Lowest Latency)",
           "set": {
-            "dos_vsync": "false"
+            "dos_vsync": "off"
           }
         },
         {
-          "label": "On",
+          "label": "On (Standard Sync)",
           "set": {
-            "dos_vsync": "true"
+            "dos_vsync": "on"
+          }
+        },
+        {
+          "label": "Adaptive (Tear-Free)",
+          "set": {
+            "dos_vsync": "adaptive"
+          }
+        },
+        {
+          "label": "60Hz Exact Sync (Stutter-Free, Pitch-Preserving)",
+          "set": {
+            "dos_vsync": "sync60"
           }
         }
       ],
       "defaults": {
-        "dos_vsync": "false"
+        "dos_vsync": "off"
       }
     },
     {
@@ -515,27 +808,39 @@
       "group": "Graphics",
       "choices": [
         {
-          "label": "xBR 2x",
+          "label": "Pixellate (Crisp Shimmerless — Recommended)",
           "set": {
-            "dos_hd_filter": "xbr2x"
+            "dos_hd_filter": "pixellate"
           }
         },
         {
-          "label": "Scale2x EPX",
+          "label": "Pixel-AA (Balanced Crisp)",
           "set": {
-            "dos_hd_filter": "scale2x"
+            "dos_hd_filter": "pixel-aa"
           }
         },
         {
-          "label": "Sharp Bilinear",
+          "label": "Bandlimited Pixel (Silky Anti-Moire)",
           "set": {
-            "dos_hd_filter": "sharp-bilinear"
+            "dos_hd_filter": "bandlimited-pixel"
           }
         },
         {
-          "label": "Bilinear",
+          "label": "MMPX 2x (NVIDIA Detail-Preserving)",
           "set": {
-            "dos_hd_filter": "bilinear"
+            "dos_hd_filter": "mmpx"
+          }
+        },
+        {
+          "label": "OmniScale (Modern Smooth Edges)",
+          "set": {
+            "dos_hd_filter": "omniscale"
+          }
+        },
+        {
+          "label": "ScaleFX-Hybrid 3x (Vector Remaster)",
+          "set": {
+            "dos_hd_filter": "scalefx-hybrid"
           }
         },
         {
@@ -543,10 +848,39 @@
           "set": {
             "dos_hd_filter": "nearest"
           }
+        },
+        {
+          "label": "Bilinear (Soft)",
+          "set": {
+            "dos_hd_filter": "bilinear"
+          }
         }
       ],
       "defaults": {
-        "dos_hd_filter": "xbr2x"
+        "dos_hd_filter": "pixellate"
+      }
+    },
+    {
+      "id": "anti_dither",
+      "label": "Selective Anti-Dither (Smooth Checkerboard Fog)",
+      "group": "Graphics",
+      "help": "Blends 1px checkerboard/stripe dithering in linear light without blurring outlines or text.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "dos_anti_dither": "false"
+          }
+        },
+        {
+          "label": "On (Linear Optical Blend)",
+          "set": {
+            "dos_anti_dither": "true"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_anti_dither": "false"
       }
     },
     {
@@ -602,7 +936,7 @@
         }
       ],
       "defaults": {
-        "dos_sharpen": "subtle"
+        "dos_sharpen": "off"
       }
     },
     {
@@ -637,6 +971,70 @@
       ],
       "defaults": {
         "dos_post_fx": "off"
+      }
+    },
+    {
+      "id": "post_fx_intensity",
+      "label": "Display Mask Intensity (%)",
+      "group": "Graphics",
+      "slider": {
+        "key": "dos_post_fx_intensity",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_post_fx_intensity": "100"
+      }
+    },
+    {
+      "id": "crt_curvature",
+      "label": "CRT Screen Curvature (%)",
+      "group": "Graphics",
+      "slider": {
+        "key": "dos_crt_curvature",
+        "min": 0,
+        "max": 30,
+        "step": 1,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_crt_curvature": "0"
+      }
+    },
+    {
+      "id": "antialiasing",
+      "label": "3D Anti-Aliasing (MSAA)",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off (1x)",
+          "set": {
+            "dos_antialiasing": "0"
+          }
+        },
+        {
+          "label": "2x MSAA",
+          "set": {
+            "dos_antialiasing": "2"
+          }
+        },
+        {
+          "label": "4x MSAA",
+          "set": {
+            "dos_antialiasing": "4"
+          }
+        },
+        {
+          "label": "8x MSAA",
+          "set": {
+            "dos_antialiasing": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_antialiasing": "0"
       }
     },
     {
@@ -682,6 +1080,51 @@
       },
       "defaults": {
         "dos_saturation": "100"
+      }
+    },
+    {
+      "id": "gamma",
+      "label": "Gamma (%)",
+      "group": "Graphics",
+      "slider": {
+        "key": "dos_gamma",
+        "min": 70,
+        "max": 150,
+        "step": 1,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_gamma": "100"
+      }
+    },
+    {
+      "id": "color_temp",
+      "label": "Color Temperature (-30 Cool .. +30 Warm)",
+      "group": "Graphics",
+      "slider": {
+        "key": "dos_color_temp",
+        "min": -30,
+        "max": 30,
+        "step": 1,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_color_temp": "0"
+      }
+    },
+    {
+      "id": "bloom",
+      "label": "Soft Highlight Bloom (%)",
+      "group": "Graphics",
+      "slider": {
+        "key": "dos_bloom",
+        "min": 0,
+        "max": 50,
+        "step": 1,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_bloom": "0"
       }
     },
     {
@@ -862,6 +1305,44 @@
       }
     },
     {
+      "id": "custom_music",
+      "label": "Custom Music Replacement (.wav/.mp3/.ogg)",
+      "group": "Audio",
+      "help": "Replaces DS BGM with files in {data}/mods/music/ while keeping original DS sound effects and voices.",
+      "choices": [
+        {
+          "label": "Enabled",
+          "set": {
+            "dos_custom_music": "true"
+          }
+        },
+        {
+          "label": "Disabled (Original DS BGM)",
+          "set": {
+            "dos_custom_music": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "dos_custom_music": "true"
+      }
+    },
+    {
+      "id": "custom_music_volume",
+      "label": "Custom Music Volume (%)",
+      "group": "Audio",
+      "slider": {
+        "key": "dos_custom_music_volume",
+        "min": 0,
+        "max": 150,
+        "step": 5,
+        "format": "%d"
+      },
+      "defaults": {
+        "dos_custom_music_volume": "100"
+      }
+    },
+    {
       "id": "mute_unfocused",
       "label": "Mute When Unfocused",
       "group": "Audio",
@@ -971,12 +1452,6 @@
         "d3d12": "12.0",
         "vulkan": "1.1",
         "d3d11": "11.0",
-        "opengl": "4.3"
-      }
-    },
-    "linux": {
-      "graphics": {
-        "vulkan": "1.1",
         "opengl": "4.3"
       }
     }

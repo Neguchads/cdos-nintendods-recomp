@@ -1,20 +1,4 @@
-# HANDOFF — Castlevania: Dawn of Sorrow: Recompiled (ACVE)
-
-## Current documentation handoff — 2026-11-29
-
-> **Branch safety / current status (2026-11-29):** this is the legacy `development` branch. Before this documentation-only update it was 4 commits ahead and 50 behind `main` (`33a6991`). Historical sections below describe older builds, not the current public release or permission to distribute old bundled mods. Current release documentation is on [main](https://github.com/Neguchads/cdos-nintendods-recomp/tree/main). Follow #72 and #73: do not merge, reset, force-push, or open a public PR from unreviewed legacy content. Audit provenance and obtain separate authorization for clean-source adoption first. No runtime changes or test results are claimed.
-
-**Delivered:** HTML portal with registry-generated cards, filters, charts, issue links, viewport/OAM simulations and local QA checklist; static engineering plan; maintenance contract; links and current roadmap in existing documents. The portal uses the pinned main registry (not legacy development code), and the live GitHub issues remain authoritative.
-
-**Next action:** read #72 and #73, inspect each legacy-exclusive commit and determine a separately authorized clean-source adoption plan. Do not use historical bundled mods in packages. Then reproduce #69/#64/#62 on the current Windows baseline; record release, commit, renderer, layout, room, ROM identity, mod hashes and evidence. Keep True Widescreen Beta until full validation. No game build, ROM execution or new gameplay test has been performed in this docs change. Browser runtime and CI validation are not yet recorded.
-
-- [Interactive project portal](docs/project-portal.html) — download/open locally in a browser (GitHub's file viewer does not execute JavaScript).
-- [Engineering plan and audit](docs/PROJECT_ENGINEERING.md) — source references, proposed architecture, priority gates and QA.
-- [Portal maintenance contract](docs/PROJECT_PORTAL.md) — data, components, accessibility and evidence rules.
-- [Current main feature assurance](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/FEATURE_STATUS.md) and [native UI proposal](https://github.com/Neguchads/cdos-nintendods-recomp/blob/33a699174d9aa401fcb66dafb0cd7aea5ad19d2b/docs/UI_DESIGN_SYSTEM.md).
-
-
----
+# Handoff — Castlevania: Dawn of Sorrow: Recompiled (`ACVE`)
 
 **[English](#english) | [Português (BR)](#português-br)**
 
@@ -24,68 +8,94 @@
 
 ## English
 
-### Current Technical State (Branch `development`)
-Branch `development` extends `v1.0.1` (`main` `332b293`) with **P0 (Mod Bundle Importer & Semantic NDS Diff)**, **P1 (Definitive Edition + PT-BR Semantic Composition, Isolated Profile Saves/Savestates & `F1` Content/Mods UI)**, **P2 (Native Windows Media Foundation + SDL3 Opening Video Player)**, and **full researched author credits** in [`docs/CREDITS.md`](docs/CREDITS.md).
+### Post-v1.4.0 reconciliation handoff — 2026-12-01
 
-### Newly Added / Updated on `development`
-- **Python Pipeline & Tests (`castlevania-dos-recomp/`):**
-  - `tools/vcdiff_ips.py`: pure-Python RFC 3284 VCDIFF and IPS decoders.
-  - `tools/import_mod_bundle.py`: magic-byte + SHA-256 classifier rejecting Dominus PC / Portrait of Ruin files and importing compatible DoS mods + `mods/intro/opening.mp4` (`mods/catalog.json`).
-  - `tools/diff_dos_mods.py`: NDS Header/ARM9/ARM7/41 Overlays/NitroFS FNT+FAT semantic diff (`mods/reports/definitive-vs-ptbr.json`).
-  - `tools/compose_dos_mods.py`: semantic merger producing `mods/definitive/dos-definitive-en.dospatch` (`615 KB`) and `mods/definitive/dos-definitive-ptbr.dospatch` (`752 KB`) with recomputed header CRC16 (`mods/reports/definitive-composition.json`).
-  - `tests/test_mod_pipeline.py` (5 new unit tests -> **34/34** Python tests passing).
-  - `game.toml`, `recomplauncher.json`, `tools/package_recomplauncher.py`, `tools/build.py`, `play.bat`, `launcher/launcher_win32.cpp`, `tests/test_recomplauncher.py`, `docs/CREDITS.md`, `docs/DECISIONS.md` (ADR-012), `README.md`, `ROADMAP.md`, `NOTAS.md`, `patches/ndsrecomp-local.patch` (`656.6 KiB`).
-- **C++ Runtime (`..\ndsrecomp\runner\src\`):**
-  - `dos_mod_profile.{h,cpp}`: `DosRomPatchSet`, `dos_mod_load_patch_set`, `dos_build_active_rom`, `dos_profile_savestate_dir`, `dos_profile_save_path`.
-  - `dos_intro_player.{h,cpp}`: `dos_intro_validate_mp4_file`, `dos_play_intro_video` (Windows Media Foundation `IMFSourceReader` + SDL3 texture/audio, zero FFmpeg DLLs).
-  - Wired into `dos_enhancements.{h,cpp}`, `dos_i18n.{h,cpp}`, `dos_imgui_menu.{h,cpp}`, `frontend_config.cpp`, `frontend.{h,cpp}`, `main.cpp`, `CMakeLists.txt`, and `tests/dos_enhancements_test.cpp`.
+- Published release: v1.4.0, commit `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`; Windows ZIP 76,174,571 bytes, GitHub-reported SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`. Release API metadata matched the release notes; binary bytes were not downloaded or independently hashed.
+- Baseline CI, CodeQL, Feature Status, Advanced Quality and Release Planning completed successfully on the same main commit. These are historical baseline results, not proof of candidate runtime behavior.
+- Legacy development `143188533e02791cf3e3a5abec6fe700ac650bdb` was 6 ahead / 60 behind; merge base `90b47b40cd1a54feee7c13124c7303a2eab0822f`. Candidate integration uses the main tree, preserving both commit parents without reintroducing legacy patches or obsolete packaging. No force-push. Review before advancing development.
+- Integration scope: English docs and non-release CI/CodeQL/feature-status/advanced-quality development branch filters; add patch extensions to the clean-room guard. Release workflows remain main-only.
+- Next runtime slices: #80 intro/remaining enemy visibility, #81 controller map action, #72 campaign-wide QA. Static source leads and acceptance gates are recorded in [the consolidation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No runtime fix or fresh gameplay test is claimed. Native build requires the pinned upstream, legal local USA ROM and Windows GPU environment; this review environment cannot clone GitHub or run the native game.
+- Keep all three issues open pending evidence; retain current quality registry statuses. Review candidate CI before merge, then update the handoff with actual results.
 
-### Verifications Executed on `development`
-- `ctest --test-dir generated/build-runner -R "^(dos_enhancements_test|frontend_config_test|screen_layout_test)$" --output-on-failure`: **3/3 passed** (`0.37s`).
-- `python -m unittest discover -s tests -v`: **34/34 passed** (`2.848s`).
-- `python tools/import_mod_bundle.py "C:\Users\Desktop\Downloads\CDOS NDS"`: `inspecionados=17 aceitos=3 rejeitados=8`.
-- `python tools/compose_dos_mods.py`: roundtrip-verified `dos-definitive-en.dospatch` (`615,288 B`) + `dos-definitive-ptbr.dospatch` (`752,796 B`).
-- **Live E2E (`nds_runner.exe`):**
-  - `P2_INTRO_AND_DEFINITIVE_EN`: `[content] active ROM: Definitive Edition (English) (modset=2333f02b22dc)`, `[intro-video] playing ...\mods\intro\opening.mp4 (640x480, audio=off)` -> `finished (frames=53, skipped=1, quit=0)` -> clean DX12 boot.
-  - `P1_DEFINITIVE_PTBR` + Audio ON: `[content] active ROM: Definitive Edition (PT-BR) (modset=6ffc88b8023a)`, `[intro-video] playing ... (640x480, audio=on)` -> `finished (frames=35, skipped=1, quit=0)`, isolated `definitive/dos.sav`, `present=0.66ms`.
-  - `P2_FALLBACK_MISSING_INTRO`: clean Original USA boot with zero errors when `opening.mp4` is absent.
-- `git apply --stat patches/ndsrecomp-local.patch`: **26 files**, `656.6 KiB` (`< 2 MiB` CI limit).
+### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
+- **Latest Slice (P1 Mod Compatibility, Overlay Analysis & Conflict Detection `#67`, `MODS-008`):**
+  - **C++ Structural Audit Engine (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Parses NDS header CRC-16 (`0x15E..0x15F`), ARM9/ARM7/FNT/FAT bounds, and 32-byte ARM9/ARM7 overlay tables; detects added/removed/relocated/modified overlays and ARM9/FAT/OVT collisions in streaming fashion inside `dos_mod_build_rom_from_registry` and fails safely before boot on `structurally_incompatible` mixes without modifying base ROM or saves (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
+  - **`F1 -> Mods & Campaigns` Diagnostics & Offline CLI (`tools/mod_audit.py`):** Exposes separate Import Support, Creator Permission, Tested Compatibility, and live Structural Diagnostics cards in `dos_imgui_menu.cpp`, plus reproducible offline CLI + JSON/Markdown reports verified clean on the real USA `ACVE` ROM and synthetic DSVEdit/overlay fixtures (`tests/test_mod_audit.py`). Documented in `docs/MOD_COMPATIBILITY_AUDIT.md`.
+- **Previous Slice (P1 UI Design System Pilot `#65` + Vector Controller Glyphs + F1 Cheat Manager `#37` — PR #83):**
+  - **Shared UI Widgets & Graphical Glyphs (`#65` Pilot, `INPUT-005`):** Added `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (Status/Feature/Selection Cards, Collapsible Sections, responsive 1/2-column helpers, and `ImDrawList` vector glyphs for PlayStation, Xbox, Nintendo, and Keyboard keycaps), piloted in `Home`, `Display`, `Controls` (table + preview card), `Cheats`, and the footer bar (`dos_enhancements_test` CTest).
+  - **Cheat Manager (`#37`, `CHEAT-001..003`):** Added verified USA (`ACVE`) Main RAM cheat engine (`ndsrecomp/runner/src/dos_cheats.{h,cpp}`, `F1 -> Cheats` tab, `{data}/saves/dos-cheats.json`, `recomplauncher.json` `"saves"` entry), 9 built-in cheats (Infinite HP/MP, Max HP/MP 999, Max Luck 99, Max Combat Stats 99, Max Gold, 2x EXP, +10k Gold) with clean stat restoration and gameplay/pause state guard, presets (*Off*, *Soul Farming*, *God Mode*), and custom 8/16/32-bit RAM editor (`dos_cheats_test` CTest).
+  - **`SEC-003` Verified:** Confirmed `0` open Dependabot alerts and `0` open CodeQL/`zizmor` alerts on `main` (`0162a160`) after PR #82.
+- **Previous Slice (P0 Save Interop `#72` + Workflow Security Remediation + Release Audit):**
+  - **`.sav` / `.dsv` Save Interop (`#72`):** Added `nds_battery_save_parse_import`, `nds_battery_save_load_import_file`, and `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), SDL3 `Import Save (.sav/.dsv)...` / `Export Save (.sav/.dsv)...` buttons & dialogs (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` with mandatory `{data}/backups/` snapshot before overwrite + live soft reset), plus offline Python CLI `tools/save_interop.py`. Verified by `battery_save_test` (CTest) and `tests/test_save_interop.py`.
+  - **QA & Security Remediation (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Remediated all 5 open `zizmor` CodeQL alerts (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), verified `v1.3.1` archive SHA-256 (`tools/rbs_artifact.py`), `recomplauncher.json` (`50` settings / `36` INI keys), media kit, and updated `quality/features.json` + dashboard SVGs (`node tools/quality/generate-dashboard.mjs`).
+- **Previous Release (`v1.3.1` — Widescreen Stabilization & Minimap UX: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**
+- **Latest Feature (P0 Widescreen Fixes + P1 Menu Auto-Hide & Zoomed Minimap):**
+  - **True 2D Widescreen `342×192` (`#64`, `#69`, `#72`):** Implemented `nds_gpu2d_set_adaptive_dos_mode` in `gpu2d.{h,cpp}` + `title_patches.cpp` (top-left HUD `OAM[0..29]` anchored/centered, dialogue/UI `OAM[30..63]` contiguous centered without the 86px split, world combat/damage `OAM[64..127]` placed natively in `0..341` camera space with `>=384` wrap handling, and `BG1`/`BG3` kept contiguous), `342×192` aspect-ratio lock (`Letterbox` on wide frames + auto-switch on toggle), camera-locked 1-screen arena fallback (`0x020F7094` vs `0x020F7098`), and `ov000` culling + water fill/surface wave patches (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`, `0x021BECA8`, `0x021BEDAC`, plus `GPU3D.cpp`/`native_3d_raster.cpp` `>=4 px` quad height threshold).
+  - **Menu Auto-Hide Top Screen (`#62`):** Persisted `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), suppressing the PiP/Minimap inset during pause/equip menus without touching settings or touchscreen geometry.
+  - **Zoomed Follow-Player Minimap (`#68`):** Persisted `dos_minimap_zoom` (`1..4`, `display.minimap_zoom`), `nds_minimap_crop_rect()` (8px ornate border clamp) & `nds_normalized_crop_to_tex_rect()` in `screen_layout.h`, `nds_title_patches_dos_minimap_focus()` (`0x020C5991 == 3` & Engine B `B_OAM[40]` double-size affine 16x16 `+16` center with blink cache), actual texture dimension crop scaling (`SDL_GetTextureSize` for `dos_antialiasing`/`sample_scale > 1`) in `DosGpuShaderState::render_multipass()` + `render_screen()`, and automatic `3x` zoom / menu auto-hide activation on `MinimapHud` & *1-Click 16:9 Metroidvania HUD* preset (`dos_imgui_menu.cpp`).
+- **Previous Release (`v1.3.0` Release — Modular Stackable Patch Composition & Homepage Refresh):**
+- **Latest Feature (Fatia 2 — Modular Stackable Add-Ons & README Refresh):**
+  - Split `mods/registry.json` into stackable `"addons"` (**Tradução PT-BR v1.1**, **Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**) and exclusive `"campaigns"`.
+  - Implemented 3-way byte-diff overlay merger in memory against clean USA `base_rom` + NDS header CRC-16/MODBUS recomputation (`0x15E..0x15F`) in `dos_mod_registry.cpp`, checkboxes in `F1 -> Mods & Campaigns`, `dos_active_addons` INI persistence, isolated saves per stack (`modular-stack`), and full parity in `tools/mod_resolver.py` + C++/Python tests.
+  - Refreshed `README.md` homepage (EN & PT-BR) with *Key Features at a Glance* and updated Feature Status tables.
+- **Previous Release (`v1.2.2` — Fatia 1 — Issues #50, #51, #44 & `cdos-traducao-ptbr#1`):**
+  - Bundled `runtime/xdelta3.exe` (Xdelta 3.1.0, Apache-2.0) via `tools/build.py`, `tools/package_recomplauncher.py`, and `tools/rbs_artifact.py` so DJW/FGK/LZMA `.xdelta` patches work out of the box (Issue #50).
+  - Implemented clean-room GBA Slot-2 *Aria of Sorrow* (`A2CE`) bonus (`bus_set_gba_slot2_aria_bonus` in `bus.cpp`, `dos_gba_slot2_aria` in `F1 -> Mods` & `recomplauncher.json`) unlocking **Rare Ring** + **Mina's Doll** (Issue #51).
+  - Added **Mod Info & Preview Card** inside `F1 -> Mods` (Issue #44), updated PT-BR v1.1 to **Authorized** (`leomontenegro6/cdos-traducao-ptbr#1`), added 4 modular `manual_import` slots (**Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**), credited `cdos-patcher-tool`, and added Discord (`https://discord.gg/s7CWbpZJ`).
+- **Previous Release (`v1.2.1`):**
+- **Latest Feature (Per-Mod Quick Patch Buttons, PT-BR v1.1 & Community `manual_import` Slots, Full Credits & Outreach):**
+  - Added inline **`Patch...`** (targeted `dos_mod_import_patch_file(..., target_profile_id)` installing any user-picked `.xdelta`/`.ips`/`.dospatch` straight into that mod's slot and cleaning stale extensions) and **`Official Page`** (`https://`-only `SDL_OpenURL`) buttons beside every non-builtin mod in `F1 -> Mods & Campaigns`.
+  - Added clean-room `manual_import: true` slots in `mods/registry.json` (zero files bundled/downloaded; `@OerstedLAL` mods remain permanently excluded per #43) for **Tradução PT-BR v1.1 (Vanilla & Definitive Edition)**, **Definitive Edition+**, **Eternity of Sorrow** (authorized #44), **Alucard's Requiem (SOTN/CV3)**, and **Dracula's Curse**, with complete attribution in `docs/CREDITS.md` (including `leomontenegro6/cdos-traducao-ptbr` & João13 Traduções) and ready-to-send creator permission requests in `docs/CREATOR_OUTREACH.md`.
+- **Previous Feature (In-Game Patch Importer, Authorized Eternity of Sorrow Slot & Minimap HUD 16:9 — PR #47):**
+  - Added native SDL3 **`Import Patch (.xdelta / .ips / .dospatch)...`** and **`Open Mods Folder`** buttons in `F1 -> Mods & Campaigns` (`dos_mod_import_patch_file` validates VCDIFF/IPS/DOSPATCH magic, slugifies creator filenames, guards reserved IDs, and installs atomically into `{data}/mods/profiles/` followed by live rescan + toast).
+  - Added authorized `manual_import: true` compatibility slot for **Eternity of Sorrow** (`@Wet-Band-Aid`, Issue #44, zero files bundled/downloaded, full credit in `docs/CREDITS.md`), matching user-imported `.xdelta`/`.ips`/`.dospatch` files by slug automatically.
+  - Added **`NdsScreenLayout::MinimapHud`** (`minimap-hud`, compact `24%` top-right translucent map inset, `4 px` margin, `16..50%` PiP size) + **1-Click 16:9 Metroidvania HUD** preset in `F1 -> Screen & Layout`, `F2` layout cycling, and `recomplauncher.json`.
+- **Previous Feature (Native `.xdelta`/`.ips` Mod Loader & `60Hz` Pitch-Preserving VSync — PR #46, Issues #30, #39):**
+  - Added built-in RFC 3284 VCDIFF (`.xdelta`/`.vcdiff`, with automatic `xdelta3.exe` fallback for DJW/LZMA) and IPS (`.ips`) decoders directly in `ndsrecomp/runner/src/dos_rom_patch.cpp`, plus auto-discovery of `.dospatch`/`.xdelta`/`.vcdiff`/`.xdelta3`/`.ips` in `{data}/mods/profiles/` with isolated saves (`saves/profiles/`).
+  - Added `DosVsyncMode::Sync60Hz` (`sync60`, `F1 -> HD Graphics` & `recomplauncher.json`) combining VSync + exact `60.000 Hz` pacing with `DosPitchPreservingAudioSync` (128-sample Hann WSOLA micro-splicer — 0 crackles, 0.00% pitch shift, verified over 600 simulated frames on a 440 Hz tone).
+- **Previous Refactor (Generic Local Mod Support & Creator Respect — PR #45, Issues #43, #44):**
+  - Removed all bundled third-party `.dospatch` files (`mods/ptbr/`, `mods/definitive/`), `mods/catalog.json`, `mods/reports/definitive-*.json`, `tools/fetch_community_mods.py`, and every third-party community mod entry from `mods/registry.json`.
+  - Generalized `ndsrecomp/runner/src/dos_mod_registry.cpp` and `tools/mod_resolver.py` to auto-discover **any** user-supplied `*.dospatch` placed in `{data}/mods/profiles/` with isolated saves (`saves/profiles/<id>-v<ver>-<hash8>/dos.sav`), added offline [`tools/import_local_mod.py`](tools/import_local_mod.py) (zero network/URLs), switched default baseline to `Original USA`, moved optional user patch args in `recomplauncher.json` to `{data}/mods/...`, and hardened `tools/package_recomplauncher.py` + `tools/rbs_artifact.py` to forbid `.dospatch`/`.xdelta`/`.ips`/`.bps` in release ZIPs.
+  - Merged PR #35 (`@Xarishark`: backup `{data}/saves/definitive` & `{data}/saves/profiles`, Windows-only `system`, direct RecompLauncher game page badge) and closed Issue #7 (Widescreen, delivered in `v1.2.0`).
+- **Latest Graphics Feature (Modern 2D Upscalers & Multi-Pass HD-2D Pipeline — `ADR-018`):**
+  - Implemented multi-pass SDL3 GPU pipeline (`DosGpuShaderState::render_multipass` in `dos_gpu_shader.{h,cpp}`, 20-slot `SDL_GPURenderState*` pool + per-screen cached `SDL_TEXTUREACCESS_TARGET` textures) driven by a single compact ubershader (`dos_postprocess.frag.hlsl` -> `uint32_t` DXIL `ps_6_0` `56,272 B` + SPIR-V `-Os` `91,884 B`, keeping `patches/ndsrecomp-local.patch` at `1.55 MiB < 2.00 MiB`).
+  - Added **MMPX 2×** (NVIDIA), **OmniScale**, **ScaleFX-Hybrid 3×**, **Selective Anti-Dither (GDAPT, `dos_anti_dither`)**, **5-Pass Dual Kawase HD-2D Bloom** with CRT-aligned additive composite, and **HD-2D Remaster** / **Vector HD (ScaleFX)** one-click Visual Profiles in `F1 -> HD Graphics` & `recomplauncher.json`, verified live at `0.6..0.8 ms` GPU time on RTX 3060 under both `dx12-gpu` and `vulkan-gpu`.
+- **Previous Feature (Seamless True 2D Widescreen & Curated Linear-Light Upscalers — `ADR-017`, PR #34):**
+  - Fixed `1×N` (`256 px`) hardware 2D `BG2` sky/castle backdrop black cutoff at `x = 256` (`title_patches.cpp` + `gpu2d.cpp` modulo-256 wrap) and the `x = 271` vertical mist brightness seam (`native_3d_raster.cpp` + `GPU3D.cpp` untextured fullscreen atmospheric quad expansion, verified `delta = (0,0,0)` on Lost Village Bridge `0x022DD9F8` & Plaza `0x022DFCF8`).
+  - Upgraded `dos_postprocess.frag.hlsl` (`DXIL ps_6_0` `20,940 B` + `Vulkan 1.1 SPIR-V` `38,284 B`, live-verified on RTX 3060 under both `dx12-gpu` and `vulkan-gpu`) with IEC 61966-2-1 linear sRGB **`Pixellate`** (new default), **`Pixel-AA`**, upgraded TheMaister **`Bandlimited Pixel`**, moiré-free analytical cosine `Scanlines`/`CRT`/`LCD`, center-aligned `Sharpen` (`Off` default), and curated 5-filter `F1 -> HD Graphics` + `game.toml` + `recomplauncher.json`.
+- **Previous Feature (Expanded Display & Graphics Suite — `ADR-016`, PR #33):**
+  - Expanded `dos_postprocess.frag.hlsl` (`DosShaderParams` `80 B`, compiled to signed DXIL `ps_6_0` `16,496 B` + Vulkan 1.1 SPIR-V `33,420 B`) with live Gamma (`70..150%`), Color Temperature (`-30..+30`), 8-tap Soft Highlight Bloom (`0..50%`), Display Mask Intensity (`0..100%`), and `fwidth`-safe CRT Barrel Curvature & Bezel (`0..30%`), live-verified on RTX 3060 under both `dx12-gpu` and `vulkan-gpu`.
+  - Added SDL3 multi-monitor selector (`dos_display_index`), windowed scale presets (`2x..6x`), `Ultrawide 21:9` aspect mode, overscan Safe Zone (`0..10%` with exact touch mapping), Widescreen HUD alignment (`Edge-Anchored` vs `Centered 4:3`), 3-mode VSync (`Off`/`On`/`Adaptive`), live `120 Hz` Frame Interpolation toggle, `3D MSAA` (`Off/2x/4x/8x`) persistence, and 4 one-click Visual Profiles (*Modern HD Crisp*, *Pixel Purist*, *Classic CRT*, *DS Handheld*) in `F1` + `recomplauncher.json`.
+- **Previous Features (PRs #31 & #32 — Sharp Scaling + True 2D Widescreen `342×192`):**
+  - Upgraded `Sharp Bilinear` (`filter_mode = 2u`, auto integer prescale + `fwidth`) and added `Bandlimited Pixel` (`filter_mode = 5u`, C2 quintic anti-shimmer + gamma-2.0 blend) in `dos_postprocess.frag.hlsl`, compiled to both signed DXIL `ps_6_0` (`14,776 B`) and Vulkan 1.1 SPIR-V (`28,840 B`) — live-verified on RTX 3060 under both `dx12-gpu` and `vulkan-gpu`.
+  - Added opt-in **True 2D Widescreen `16:9` (`342×192`, Experimental)** (`dos_true_widescreen`, default `false`, live-togglable in `F1 -> Screen & Layout` and `recomplauncher.json`): 14 preflight-verified ARM9 hooks (`title_patches.cpp`) + direct `512px` BG2 wide tilemap sampling (`gpu2d.cpp`) + unsplit top-left HP/MP HUD (`center_width = 8`) + automatic `256×192` pillarbox on menus, prologues, and single-screen rooms (`g_state[0x08] == 0x02` && `width_screens >= 2`).
+- **Previous Release (`v1.1.2`, VirusTotal `0/65`):** Native MSVC 2022 build for `CastlevaniaDawnOfSorrow.exe` (`443 KB`, zero MinGW `-static` stub, `RT_MANIFEST` `asInvoker`+`UTF-8`), explicit 4-file `runtime/` allowlist in `tools/package_recomplauncher.py`, pinned SHA-256 for `dsd.exe` in `tools/setup_toolchains.py`, and portable `-march=x86-64 -mtune=generic` in `CMakePresets.json`.
+- **Previous Patch (`v1.1.1`):** Portable `-march=x86-64 -mtune=generic` release build, embedded Windows `app.manifest` (`asInvoker`, `supportedOS`, `PerMonitorV2`, `activeCodePage=UTF-8`) in both `CastlevaniaDawnOfSorrow.exe` and `runtime/nds_runner.exe`, UTF-8 `read_file` fallback, and clearer ROM mismatch diagnostics.
+- **Merged PRs into `main`:** `#22` (RBS incremental build & artifact validation), `#15` (P0/P1/P2 Definitive Edition + PT-BR + native intro player), `#17` (16A–16D campaigns, character packs, 3-state `ConflictEngine`, Native C++ Seed Mutator), and `#21` (Issues #16 Custom Music + F1 Visual Track Mapper + Global Jukebox + Explorer wizard, and #7 2D Widescreen modes).
+- **Release `v1.1.0`:** standard RecompLauncher Windows x64 package (`CastlevaniaDawnOfSorrowRecomp-v1.1.0-Windows-x64.zip` + `.sha256`), validated by both `tools/package_recomplauncher.py` (`35` INI keys, `{data}` save-path guard, zero copyrighted ROM/BIOS/intro video) and `tools/rbs_artifact.py` (strict allowlist + CRC + MZ header + SHA-256).
+- **Verified Features:**
+  - Definitive Edition (EN & PT-BR) and Original USA (EN & PT-BR) at ~60 FPS (`0` dispatch misses, isolated saves).
+  - Native Custom Music engine (`.wav`, `.mp3`, `.ogg` — zero external DLLs) with live-verified selective ARM7 BGM muting (`DS BGM = 0`, `DS SFX = 100%`), `F1 -> Audio` Visual Track Mapper, Global Jukebox / Playlist mode, and double-clickable Windows Explorer wizard (`mods/music/Configurar_Musica.bat`).
+  - 2D Widescreen presentation modes (`Widescreen Theatre`, `16:9 Smart Crop` with `-24..+24 px` vertical offset, `16:10 Balanced`) with pixel-accurate touch mapping.
+- **Experimental / Unverified Features (explicitly flagged in `README.md`, `CHANGELOG.md`, and `v1.1.0` release notes):**
+  - *Eternity of Sorrow 1.2* (`unverified`, boot & ~60 FPS perf verified, full playthrough pending).
+  - *Albus Mode* (`unverified`, known inverted movement bug tracked in [Issue #19](https://github.com/Neguchads/cdos-nintendods-recomp/issues/19)).
+  - *Model ZX* / *Model Omega* (`unverified`, boot tested, full Julius Mode playthrough pending).
+  - Native C++ Seed Mutator (`unverified`, non-progression regular enemy stats/drops only; full progression randomizer remains via `tools/import_dsvrandom.py`).
+  - True 2D Widescreen `16:9` (`342×192`, opt-in Beta: seamless `BG2` wrap & atmospheric quad expansion verified on Lost Village Bridge/Plaza; full-campaign room audit ongoing).
 
-### Files Added / Updated
-- **`..\ndsrecomp\runner\third_party\imgui\`:** Dear ImGui v1.92.9b (`15` source files + `imgui_impl_sdl3` and `imgui_impl_sdlrenderer3` backends).
-- **`..\ndsrecomp\runner\src\`:**
-  - `dos_i18n.{h,cpp}`: full EN / PT-BR bilingual string catalog.
-  - `dos_imgui_menu.{h,cpp}`: 6-tab overlay menu + toasts + FPS Sparkline + live input remapping.
-  - `dos_rom_patch.{h,cpp}`: in-RAM `DOSPATCH` validator and applier (magic, source/target SHA-1, payload CRC32).
-  - `dos_postprocess.frag.hlsl`, `dos_gpu_shader_dxil.h`, `dos_gpu_shader_spirv.h`, `dos_gpu_shader.{h,cpp}`: live calibration uniforms (`brightness`, `contrast`, `saturation`, `vignette`) + dual **DXIL SM 6.0** and **SPIR-V Vulkan 1.1** support.
-  - `screen_layout.h`, `dos_enhancements.{h,cpp}`, `frontend_config.cpp`, `frontend.{h,cpp}`, `main.cpp`, `CMakeLists.txt`, `tests/{dos_enhancements_test,screen_layout_test}.cpp`: new INI settings (`36` loader/saver keys), `pip_size_pct`, `hud_mode`, `vsync`, `pause_on_menu`, `pause_unfocused`, `mute_unfocused`, `stick_deadzone_pct`, `--ptbr-patch`, `--validate-live-bytes`, live language switching, and removal of legacy `menu_texture`.
-- **`castlevania-dos-recomp\`:**
-  - `recomplauncher.json`, `tools/package_recomplauncher.py`, `tools/prepare_media_assets.py`, `tests/test_recomplauncher.py`, `docs/RECOMPLAUNCHER.md`.
-  - `launcher/launcher_win32.cpp`, `launcher/app_icon.rc`, `tests/test_launcher.py` (compiles `CastlevaniaDawnOfSorrow.exe` and embeds `assets/recomplauncher/icon.ico` into both `CastlevaniaDawnOfSorrow.exe` and `runtime/nds_runner.exe` at the end of `tools/build.py build`).
-  - `assets/recomplauncher/{icon.png,icon.ico,cover.png,cover.jpg,hero.png,hero.jpg,logo.png,wallpaper.png,artwork.png,catalog-entry.json}` and `assets/screenshots/{gameplay-dx12-pip.png,imgui-menu-f1.png,vulkan-spirv-ptbr.png}`.
-  - `mods/ptbr/dos-ptbr.dospatch`, `tools/build_ptbr_patch.py`, `tests/test_ptbr_patch.py`.
-  - `CMakePresets.json`, `tools/build_linux.sh`, `android/`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.gitattributes`, `.gitignore`, `docs/MULTIPLATFORM.md`.
-  - `tools/build.py`, `play.bat`, `game.toml`, `patches/ndsrecomp-local.patch`, `docs/DECISIONS.md` (`ADR-001`..`ADR-010`), `docs/rom-analysis.md`, `README.md`, `ROADMAP.md`, `NOTAS.md`.
-
-### Verifications Executed
-- `ctest --test-dir generated/build-runner -R "screen_layout_test|frontend_config_test|dos_enhancements_test" --output-on-failure`: **3/3 passed** (`0.21s`).
-- `python tools/prepare_media_assets.py --check-only`: **OK** (`8` RecompLauncher images + `icon.ico` + `catalog-entry.json` + `3` in-engine screenshots validated).
-- `python -m unittest discover -s tests -v`: **29/29 passed** (`prepare_rom`, `promote_banks`, `ptbr_patch`, `recomplauncher`, and `launcher` including mouse combat + `Q`/`R` defaults, EN-first language defaults, PE `.rsrc` `RT_ICON`/`RT_GROUP_ICON` checks, `ACVE`/CRC32 setup validation, local `game/` install, and COM `.lnk` shortcut creation).
-- `python tools/package_recomplauncher.py --validate-only`: **OK** (all 30 INI keys + `inputs[game]` + verified dump `CRC32: 135737f6` + `{install}`/`{data}` `start.args` + media kit validated).
-- **End-to-end RecompLauncher simulation (`cwd = {install}/runtime`, `RECOMPLAUNCHER=1`, `RECOMPLAUNCHER_DATA={data}`):** boots cleanly from staged zip, loads `{install}/game.toml` and `{install}/mods/ptbr/dos-ptbr.dospatch`, activates `dx12-gpu` + `DXIL ps_6_0`, writes BIOS/firmware/save only inside `{data}`, zero files created inside `{install}/runtime`.
-- `python tools/build.py smoke`: **PASS** (`724` vblanks in `run/smoke/report.json`).
-- **Clean `dx12-gpu` PT-BR benchmark (`420` frames, isolated INI, `NDS_FRONTEND_AUDIO_MUTE=1`):** **`59.86 FPS`**, `emu_mean=3.72ms`, `pres_mean=0.78ms`, `rb_max=0.000ms`, `underruns=0`.
-- **Visual `vulkan-gpu` SPIR-V PT-BR capture (`1920x1080`):** `[sdl] render driver: vulkan-gpu (vsync=0)`, `[dos-gpu] HLSL shader active (SPIR-V Vulkan)`, full HUD `FPS:60.0 EMU:2.0MS PRES:0.3MS T3:0.0K VULKAN-GPU XBR2X SIDE-BY-SIDE PT-BR`.
-
-### Known Limits
-- Windows (`dx12-gpu` and `vulkan-gpu`) is compiled and verified locally; Linux/Steam Deck and Android ARM64 files are ready for compilation in a Linux or Android SDK/NDK environment (not compiled on this Windows machine).
-- User `saves/dos.sav` and `saves/dos-settings.ini` remain untouched.
+### Verification Commands
+```powershell
+ctest --test-dir generated/build-runner -R "cpu_render_handoff_test|frontend_config_test|dos_enhancements_test|screen_layout_test|title_patches_test|frontend_bindings_test|video_savestate_test|native_3d_raster_test|gpu2d_window_test" --output-on-failure
+python -m unittest discover -s tests -v
+python tools/package_recomplauncher.py --validate-only
+python tools/prepare_media_assets.py --check-only
+```
 
 ### Next Steps
-1. Run `.\CastlevaniaDawnOfSorrow.exe` (or `.\play.bat` fallback) to play in **English (`en`)** by default or switch to **PT-BR** live inside the **`F1`** Dear ImGui menu.
-2. Publish GitHub Release **`v1.0.1`** (`--latest`) with `dist/CastlevaniaDawnOfSorrowRecomp-v1.0.1-Windows-x64.zip` + `.sha256` so RecompLauncher updates players automatically.
-
-[Back to top / Voltar ao topo](#handoff--castlevania-dawn-of-sorrow-recompiled-acve)
+1. Optionally cut a new GitHub Release (`v1.2.3` or `v1.3.0`) packaging Fatia 2's modular stackable add-ons and updated `nds_runner.exe`.
+2. Evaluate community roadmap epics: HD Texture Packs ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Cheat Manager ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Advanced Music Manager ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)), and European multi-language support ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
+3. Full start-to-credits audit for *True 2D Widescreen `342×192`* (Beta -> Verified) and native Linux/Steam Deck / Android builds.
 
 ---
 
@@ -93,55 +103,73 @@ Branch `development` extends `v1.0.1` (`main` `332b293`) with **P0 (Mod Bundle I
 
 ## Português (BR)
 
-### Estado Técnico Atual (Branch `development`)
-A branch `development` estende a `v1.0.1` (`main` `332b293`) com **P0 (Importador de Pacote de Mods & Diff Semântico NDS)**, **P1 (Composição Semântica Definitive Edition + PT-BR, Isolamento de Saves/Savestates por Perfil e UI de Conteúdo/Mods no `F1`)**, **P2 (Player Nativo de Abertura Windows Media Foundation + SDL3)** e **créditos completos pesquisados** em [`docs/CREDITS.md`](docs/CREDITS.md).
-
-### Adicionado / Atualizado em `development`
-- **Pipeline Python & Testes (`castlevania-dos-recomp/`):** `tools/vcdiff_ips.py`, `tools/import_mod_bundle.py`, `tools/diff_dos_mods.py`, `tools/compose_dos_mods.py`, `tests/test_mod_pipeline.py`, `mods/definitive/dos-definitive-{en,ptbr}.dospatch`, `mods/catalog.json`, `mods/reports/*.json`, `game.toml`, `recomplauncher.json`, `tools/package_recomplauncher.py`, `tools/build.py`, `play.bat`, `launcher/launcher_win32.cpp`, `docs/CREDITS.md`, `docs/DECISIONS.md` (ADR-012) e `patches/ndsrecomp-local.patch` (`656,6 KiB`).
-- **Runtime C++ (`..\ndsrecomp\runner\src\`):** `dos_mod_profile.{h,cpp}`, `dos_intro_player.{h,cpp}` (Windows Media Foundation + SDL3, zero FFmpeg), integrados em `dos_enhancements.{h,cpp}`, `dos_i18n.{h,cpp}`, `dos_imgui_menu.{h,cpp}`, `frontend_config.cpp`, `frontend.{h,cpp}`, `main.cpp`, `CMakeLists.txt` e `tests/dos_enhancements_test.cpp`.
-
-### Verificações Executadas em `development`
-- `ctest`: **3/3 passaram** (`0.37s`).
-- `unittest`: **34/34 passaram** (`2.848s`).
-- **E2E ao vivo (`nds_runner.exe`):** abertura `opening.mp4` decodificada nativamente em 640x480 (`53` frames com `audio=off` e `35` frames com `audio=on`), boot limpo em `Definitive Edition (English)` (`modset=2333f02b22dc`), `Definitive Edition (PT-BR)` (`modset=6ffc88b8023a`) com `definitive/dos.sav` isolado, e fallback silencioso quando `opening.mp4` está ausente.
-
-### Arquivos Adicionados / Atualizados
-- **`..\ndsrecomp\runner\third_party\imgui\`:** Dear ImGui v1.92.9b (`15` arquivos + backends `imgui_impl_sdl3` e `imgui_impl_sdlrenderer3`).
-- **`..\ndsrecomp\runner\src\`:**
-  - `dos_i18n.{h,cpp}`: catálogo bilíngue completo EN / PT-BR.
-  - `dos_imgui_menu.{h,cpp}`: menu overlay moderno de 6 abas + toasts + Sparkline FPS + remapeamento ao vivo.
-  - `dos_rom_patch.{h,cpp}`: aplicador/validador `DOSPATCH` (magic, SHA-1 origem/destino, CRC32) em RAM.
-  - `dos_postprocess.frag.hlsl`, `dos_gpu_shader_dxil.h`, `dos_gpu_shader_spirv.h`, `dos_gpu_shader.{h,cpp}`: uniformes de calibração (`brightness`, `contrast`, `saturation`, `vignette`) + suporte dual **DXIL SM 6.0** e **SPIR-V Vulkan 1.1**.
-  - `screen_layout.h`, `dos_enhancements.{h,cpp}`, `frontend_config.cpp`, `frontend.{h,cpp}`, `main.cpp`, `CMakeLists.txt`, `tests/{dos_enhancements_test,screen_layout_test}.cpp`: novos campos INI (`36` chaves no loader/saver), `pip_size_pct`, `hud_mode`, `vsync`, `pause_on_menu`, `pause_unfocused`, `mute_unfocused`, `stick_deadzone_pct`, `--ptbr-patch`, `--validate-live-bytes`, troca de idioma ao vivo e eliminação do `menu_texture` legado.
-- **`castlevania-dos-recomp\`:**
-  - `recomplauncher.json`, `tools/package_recomplauncher.py`, `tools/prepare_media_assets.py`, `tests/test_recomplauncher.py`, `docs/RECOMPLAUNCHER.md`.
-  - `launcher/launcher_win32.cpp`, `launcher/app_icon.rc`, `tests/test_launcher.py` (compila `CastlevaniaDawnOfSorrow.exe` e embute `assets/recomplauncher/icon.ico` tanto em `CastlevaniaDawnOfSorrow.exe` quanto em `runtime/nds_runner.exe` ao final de `tools/build.py build`).
-  - `assets/recomplauncher/{icon.png,icon.ico,cover.png,cover.jpg,hero.png,hero.jpg,logo.png,wallpaper.png,artwork.png,catalog-entry.json}` e `assets/screenshots/{gameplay-dx12-pip.png,imgui-menu-f1.png,vulkan-spirv-ptbr.png}`.
-  - `mods/ptbr/dos-ptbr.dospatch`, `tools/build_ptbr_patch.py`, `tests/test_ptbr_patch.py`.
-  - `CMakePresets.json`, `tools/build_linux.sh`, `android/`, `.github/dependabot.yml`, `.github/workflows/ci.yml`, `.gitattributes`, `.gitignore`, `docs/MULTIPLATFORM.md`.
-  - `tools/build.py`, `play.bat`, `game.toml`, `patches/ndsrecomp-local.patch`, `docs/DECISIONS.md` (`ADR-001`..`ADR-010`), `docs/rom-analysis.md`, `README.md`, `ROADMAP.md`, `NOTAS.md`.
-
-### Verificações Executadas
-- `ctest --test-dir generated/build-runner -R "screen_layout_test|frontend_config_test|dos_enhancements_test" --output-on-failure`: **3/3 passaram** (`0.21s`).
-- `python tools/prepare_media_assets.py --check-only`: **OK** (`8` imagens RecompLauncher + `icon.ico` + `catalog-entry.json` + `3` capturas reais validadas).
-- `python -m unittest discover -s tests -v`: **29/29 passaram** (`prepare_rom`, `promote_banks`, `ptbr_patch`, `recomplauncher` e `launcher` incluindo padrão mouse em combate + `Q`/`R`, padrão EN principal com PT-BR secundário, checagem de recursos PE `RT_ICON`/`RT_GROUP_ICON`, validação `ACVE`/CRC32 no setup, instalação local em `game/` e criação de atalho `.lnk` via COM).
-- `python tools/package_recomplauncher.py --validate-only`: **OK** (todas as 30 chaves INI + `inputs[game]` + dump verificado `CRC32: 135737f6` + caminhos `{install}`/`{data}` + kit de mídia validados).
-- **Simulação ponta a ponta do RecompLauncher (`cwd = {install}/runtime`, `RECOMPLAUNCHER=1`, `RECOMPLAUNCHER_DATA={data}`):** inicia sem erro a partir do zip empacotado, carrega `{install}/game.toml` e `{install}/mods/ptbr/dos-ptbr.dospatch`, ativa `dx12-gpu` + `DXIL ps_6_0`, grava BIOS/firmware/save apenas em `{data}` e não cria nenhum arquivo em `{install}/runtime`.
-- `python tools/build.py smoke`: **PASS** (`724` vblanks em `run/smoke/report.json`).
-- **Benchmark limpo `dx12-gpu` PT-BR (`420` quadros em INI isolado, `NDS_FRONTEND_AUDIO_MUTE=1`):** **`59.86 FPS`**, `emu_mean=3.72ms`, `pres_mean=0.78ms`, `rb_max=0.000ms`, `underruns=0`.
-- **Captura visual `vulkan-gpu` SPIR-V PT-BR (`1920x1080`):** `[sdl] render driver: vulkan-gpu (vsync=0)`, `[dos-gpu] HLSL shader active (SPIR-V Vulkan)`, HUD completo `FPS:60.0 EMU:2.0MS PRES:0.3MS T3:0.0K VULKAN-GPU XBR2X SIDE-BY-SIDE PT-BR`.
-
-### Limites Conhecidos
-- O build Windows (`dx12-gpu` e `vulkan-gpu`) foi compilado e testado localmente; os arquivos Linux/Steam Deck e Android ARM64 estão prontos para compilação em ambiente Linux/Android NDK (não compilados nesta máquina Windows).
-- `saves/dos.sav` e `saves/dos-settings.ini` do usuário foram preservados sem alteração.
+### Estado Técnico Atual (`v1.4.0` — Diagnóstico de Overlays `#67`, UI em Cards `#65`, Cheat Manager `#37` & Interop `.sav`/`.dsv` `#72`)
+- **Última fatia (P1 Detector Avançado de Conflitos de Mods e Overlays `#67`, `MODS-008`):**
+  - **Motor Estrutural C++ (`ndsrecomp/runner/src/dos_nds_rom_audit.{h,cpp}` + `dos_mod_registry.cpp`):** Valida cabeçalho NDS/CRC-16, seções ARM9/ARM7/FNT/FAT e tabelas de overlays ARM9/ARM7 em streaming; detecta overlays adicionados/realocados/colidentes e bloqueia composições `structurally_incompatible` antes do boot preservando ROM e saves isolados (`dos_nds_rom_audit_test` + `dos_enhancements_test` CTest).
+  - **Cards no `F1 -> Mods` & CLI (`tools/mod_audit.py`):** Exibe indicadores separados (Importação, Permissão do Autor, Status Testado e Diagnóstico Estrutural ao vivo) e gera relatórios JSON/Markdown reproduzíveis testados na ROM USA `ACVE` real e em fixtures clean-room (`tests/test_mod_audit.py`), documentados em `docs/MOD_COMPATIBILITY_AUDIT.md`.
+- **Fatia Anterior (P1 Piloto Design System `#65` + Glifos Vetoriais de Controle + Gerenciador de Cheats `#37` — PR #83):**
+  - **Componentes UI & Glifos Gráficos (Piloto `#65`, `INPUT-005`):** Adicionado `ndsrecomp/runner/src/dos_ui_widgets.{h,cpp}` (cards de status/seleção/seções, colunas responsivas e glifos vetoriais `ImDrawList` para PlayStation, Xbox, Nintendo e Teclado), integrado em `Início`, `Tela & Layout`, `Controles`, `Cheats` e no rodapé (`dos_enhancements_test` CTest).
+  - **Cheat Manager (`#37`, `CHEAT-001..003`):** Motor em RAM Principal USA (`ACVE`) em `dos_cheats.{h,cpp}` + aba `Cheats` + JSON atômico em `{data}/saves/dos-cheats.json` (`recomplauncher.json`), 9 cheats verificados com guarda de estado e restauração limpa ao desligar, 3 perfis rápidos e editor customizado 8/16/32-bit (`dos_cheats_test` CTest).
+  - **`SEC-003` Verificado:** `0` alertas Dependabot e `0` alertas CodeQL/`zizmor` na `main` (`0162a160`) após o PR #82.
+- **Fatia Anterior (P0 Interop `.sav`/`.dsv` `#72` + Remediação de Segurança CI + Auditoria de Release):**
+  - **Importar/Exportar Saves (`.sav` / `.dsv`, `#72`):** Implementados `nds_battery_save_parse_import`, `nds_battery_save_load_import_file` e `nds_battery_save_format_dsv` (`ndsrecomp/runner/src/battery_save.{h,cpp}`), `nds_io_replace_cartridge_save` (`io.{h,cpp}`), botões/diálogos SDL3 no `F1 -> Início` (`dos_i18n`, `dos_imgui_menu`, `frontend.cpp` com backup obrigatório em `{data}/backups/` antes de substituir + soft reset ao vivo) e CLI offline `tools/save_interop.py`. Verificado via `battery_save_test` (CTest) e `tests/test_save_interop.py`.
+  - **Segurança & Auditoria (`QA-003`, `SEC-003`, `SEC-004`, `#73`):** Corrigidos todos os 5 alertas `zizmor` do CodeQL (`.github/workflows/{ci,feature-status}.yml` `persist-credentials: false`, `.github/dependabot.yml` `cooldown: default-days: 7`), validado ZIP `v1.3.1` via `tools/rbs_artifact.py`, `recomplauncher.json` (`50` opções / `36` chaves INI) e kit de mídia, atualizando `quality/features.json` e o painel SVG (`node tools/quality/generate-dashboard.mjs`).
+- **Release Anterior (`v1.3.1` — Estabilização Widescreen & UX do Minimapa: Issues `#62`, `#64`, `#68`, `#69`, `#72`):**
+- **Última fatia (Correções P0 Widescreen + Auto-Ocultar Menus & Minimapa com Zoom P1):**
+  - **Widescreen 2D Nativo `342×192` (`#64`, `#69`, `#72`):** `nds_gpu2d_set_adaptive_dos_mode` em `gpu2d.{h,cpp}` + `title_patches.cpp` (HUD `OAM[0..29]` ancorado/centralizado, diálogos/UI `OAM[30..63]` contíguos sem rasgo de `+86`, combate/dano `OAM[64..127]` no espaço `0..341` com tratamento `>=384`, e `BG1`/`BG3` contíguos), trava de proporção para `342×192`, fallback para arenas travadas em 1 tela (`0x020F7094` vs `0x020F7098`) e patches de culling + água/ondas em `ov000` (`0x021A7C9C`, `0x021A94A0`, `0x021AA604`, `0x021BECA8`, `0x021BEDAC`, e limiar `>=4 px` em `GPU3D.cpp`/`native_3d_raster.cpp`).
+  - **Auto-Ocultar Tela Superior nos Menus (`#62`):** Chave `dos_auto_hide_top_in_menus` (`display.auto_hide_top_in_menus`) + `nds_title_patches_dos_in_game_menu()` (`g_state[0x08] == 0x0Au`), escondendo apenas o inset superior durante menus sem alterar configurações ou área de toque.
+  - **Minimapa com Zoom Seguindo o Jogador (`#68`):** Chave `dos_minimap_zoom` (`1..4`, `display.minimap_zoom`), `nds_minimap_crop_rect()` (recorte dentro da borda de 8 px) e `nds_normalized_crop_to_tex_rect()` em `screen_layout.h`, `nds_title_patches_dos_minimap_focus()` (`0x020C5991 == 3` & `B_OAM[40]` affine double-size 16x16 com centro `+16` e cache anti-pisca), consulta da dimensão real da textura (`SDL_GetTextureSize` com `dos_antialiasing`/`sample_scale > 1`) em `DosGpuShaderState::render_multipass()` + `render_screen()`, e ativação automática do zoom `3x` / auto-ocultar no layout `MinimapHud` e no preset *HUD Metroidvania 16:9* (`dos_imgui_menu.cpp`).
+- **Release anterior (`v1.3.0` Release — Composição Modular Empilhável de Patches & Refresh da Homepage):**
+- **Última fatia (Fatia 2 — Add-Ons Modulares Combináveis & Refresh do README):**
+  - `mods/registry.json` separado em `"addons"` empilháveis (**Tradução PT-BR v1.1**, **Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**) e `"campaigns"` exclusivas.
+  - Implementado merger 3-way byte-diff em memória sobre a `base_rom` USA limpa + recálculo do CRC-16/MODBUS do cabeçalho NDS (`0x15E..0x15F`) em `dos_mod_registry.cpp`, checkboxes em `F1 -> Mods & Campanhas`, persistência `dos_active_addons` em INI, saves isolados por combinação (`modular-stack`) e paridade completa em `tools/mod_resolver.py` + testes C++/Python.
+  - `README.md` atualizado (EN e PT-BR) com *Principais Recursos em Destaque* e tabelas de status atualizadas.
+- **Release anterior (`v1.2.2` — Fatia 1 — Issues #50, #51, #44 & `cdos-traducao-ptbr#1`):**
+  - `runtime/xdelta3.exe` (Xdelta 3.1.0, Apache-2.0) incluído em `tools/build.py`, `tools/package_recomplauncher.py` e `tools/rbs_artifact.py` para suportar `.xdelta` DJW/FGK/LZMA direto na release (Issue #50).
+  - Bônus clean-room de Slot-2 GBA *Aria of Sorrow* (`A2CE`) em `bus.cpp` (`dos_gba_slot2_aria` no `F1 -> Mods` e `recomplauncher.json`), liberando **Rare Ring** e **Mina's Doll** (Issue #51).
+  - Adicionado painel de **Detalhes e Prévia do Mod** no `F1 -> Mods` (Issue #44), PT-BR v1.1 atualizado para **Autorizado** (`leomontenegro6/cdos-traducao-ptbr#1`), 4 slots modulares `manual_import` (**Dawn of Dignity**, **No Magic Seals**, **Fixed Luck**, **Voice Restore Project**), créditos ao `cdos-patcher-tool` e link do Discord (`https://discord.gg/s7CWbpZJ`).
+- **Release anterior (`v1.2.1`):**
+- **Última fatia (Botões Rápidos de Patch por Mod, Slots PT-BR v1.1 & Créditos/Permissões):**
+  - Adicionados botões inline **`Aplicar Patch...`** (`dos_mod_import_patch_file(..., target_profile_id)` instalando o `.xdelta`/`.ips`/`.dospatch` direto no slot do mod escolhido e limpando extensões antigas) e **`Site Oficial`** (`SDL_OpenURL` restrito a `https://`) ao lado de cada mod no `F1 -> Mods & Campanhas`.
+  - Adicionados slots clean-room `manual_import: true` em `mods/registry.json` (zero arquivos embutidos; mods de `@OerstedLAL` mantidos fora conforme #43) para **Tradução PT-BR v1.1 (Vanilla & DE)**, **Definitive Edition+**, **Eternity of Sorrow** (autorizado #44), **Alucard's Requiem (SOTN/CV3)** e **Dracula's Curse**, com créditos completos em `docs/CREDITS.md` (incluindo `leomontenegro6/cdos-traducao-ptbr` e João13 Traduções) e pedidos prontos de permissão em `docs/CREATOR_OUTREACH.md`.
+- **Fatia anterior (Importador In-Game, Slot Autorizado Eternity of Sorrow & Minimap HUD 16:9 — PR #47):**
+  - Adicionados botões nativos SDL3 **`Importar Patch (.xdelta / .ips / .dospatch)...`** e **`Abrir Pasta de Mods`** em `F1 -> Mods & Campanhas` (`dos_mod_import_patch_file` valida magic bytes VCDIFF/IPS/DOSPATCH, gera slug de nomes reais de criadores, bloqueia IDs reservados e instala atomicamente em `{data}/mods/profiles/` com rescan e toast ao vivo).
+  - Adicionado slot autorizado `manual_import: true` de **Eternity of Sorrow** (`@Wet-Band-Aid`, Issue #44, zero arquivos embutidos/baixados, crédito completo em `docs/CREDITS.md`), casando automaticamente `.xdelta`/`.ips`/`.dospatch` importados pelo usuário.
+  - Adicionado layout **`NdsScreenLayout::MinimapHud`** (`minimap-hud`, minimapa translúcido `24%` no canto superior direito com margem `4 px`, tamanho `16..50%`) + preset **1 Clique: HUD Metroidvania 16:9** em `F1 -> Tela & Layout`, atalho `F2` e `recomplauncher.json`.
+- **Fatia anterior (Decodificadores `.xdelta`/`.ips` & VSync Exato 60Hz — PR #46, Issues #30, #39):**
+  - Decodificadores RFC 3284 VCDIFF (com fallback `xdelta3.exe`) e IPS nativos em `dos_rom_patch.cpp`, mais `DosVsyncMode::Sync60Hz` (`sync60`) com micro-splicer WSOLA de janela Hann (`DosPitchPreservingAudioSync`, 0 crackles, 0,00% mudança de tom).
+- **Fatia anterior (Suporte Genérico a Mods Locais & Respeito aos Criadores — PR #45, Issues #43, #44):**
+  - Removidos todos os `.dospatch` de terceiros embutidos (`mods/ptbr/`, `mods/definitive/`), `mods/catalog.json`, `mods/reports/definitive-*.json`, `tools/fetch_community_mods.py` e todas as entradas de mods de terceiros em `mods/registry.json`.
+  - Generalizada a auto-descoberta em `ndsrecomp/runner/src/dos_mod_registry.cpp` e `tools/mod_resolver.py` para carregar qualquer `*.dospatch` colocado pelo próprio jogador em `{data}/mods/profiles/` com saves isolados (`saves/profiles/<id>-v<ver>-<hash8>/dos.sav`), adicionado importador offline [`tools/import_local_mod.py`](tools/import_local_mod.py) (zero URLs/downloads), alterado padrão para `Original USA`, movidos os argumentos opcionais de patches em `recomplauncher.json` para `{data}/mods/...` e travados `tools/package_recomplauncher.py` + `tools/rbs_artifact.py` contra `.dospatch`/`.xdelta`/`.ips`/`.bps` no ZIP.
+  - PR #35 (`@Xarishark`) mergeado na `main` (`43d81e1`) e Issue #7 (Widescreen) fechada como concluída na `v1.2.0`.
+- **Última fatia gráfica (Escaladores 2D Modernos & Pipeline Multi-Passe HD-2D — `ADR-018`):**
+  - Implementado pipeline multi-passe SDL3 GPU (`DosGpuShaderState::render_multipass` em `dos_gpu_shader.{h,cpp}`, pool de 20 `SDL_GPURenderState*` + render targets em cache por tela) via ubershader único compacto (`dos_postprocess.frag.hlsl` -> `uint32_t` DXIL `ps_6_0` `56.272 B` + SPIR-V `-Os` `91.884 B`, mantendo `patches/ndsrecomp-local.patch` em `1,55 MiB < 2,00 MiB`).
+  - Adicionados **MMPX 2×** (NVIDIA), **OmniScale**, **ScaleFX-Hybrid 3×**, **Anti-Dither Seletivo (GDAPT, `dos_anti_dither`)**, **Bloom HD-2D Dual Kawase (5 passes)** com composição aditiva alinhada à curvatura CRT, e perfis **Remaster HD-2D** / **Vetor HD (ScaleFX)** no `F1 -> Gráficos HD` e `recomplauncher.json`, validados ao vivo em `0,6..0,8 ms` na RTX 3060 em `dx12-gpu` e `vulkan-gpu`.
+- **Fatia anterior (Widescreen 2D Nativo Sem Cortes & Upscalers Curados — `ADR-017`, PR #34):**
+  - Corrigidos o corte preto em `x = 256` de fundos `1×N` (`256 px`) em `BG2` de hardware (`title_patches.cpp` + wrap módulo 256 em `gpu2d.cpp`) e a emenda vertical de brilho da névoa em `x = 271` (expansão de quads atmosféricos 3D sem textura em `native_3d_raster.cpp` + `GPU3D.cpp`, validado com `delta = (0,0,0)` na Ponte `0x022DD9F8` e Praça `0x022DFCF8` da Lost Village).
+  - Atualizado `dos_postprocess.frag.hlsl` (`DXIL ps_6_0` `20.940 B` + `Vulkan 1.1 SPIR-V` `38.284 B`, validado ao vivo na RTX 3060 em `dx12-gpu` e `vulkan-gpu`) com **`Pixellate`** (novo padrão), **`Pixel-AA`** e **`Bandlimited Pixel`** (TheMaister) em sRGB linear IEC 61966-2-1, `Scanlines`/`CRT`/`LCD` analíticos sem moiré, `Sharpen` corrigido (`Off` padrão) e dropdown curado de 5 filtros no `F1 -> Gráficos HD`, `game.toml` e `recomplauncher.json`.
+- **Fatia anterior (Suíte Expandida de Gráficos e Display — `ADR-016`, PR #33):**
+  - `dos_postprocess.frag.hlsl` expandido (`DosShaderParams` `80 B`, compilado em DXIL `ps_6_0` `16.496 B` + Vulkan 1.1 SPIR-V `33.420 B`) com Gama (`70..150%`), Temperatura de Cor (`-30..+30`), Bloom Suave (`0..50%`), Intensidade da Máscara (`0..100%`) e Curvatura CRT com bezel (`0..30%`), validado ao vivo na RTX 3060 em `dx12-gpu` e `vulkan-gpu`.
+  - Adicionados seletor de monitor SDL3 (`dos_display_index`), presets de escala em janela (`2x..6x`), aspecto `Ultrawide 21:9`, margem segura / overscan (`0..10%` mantendo toque exato), alinhamento de HUD widescreen (`Bordas 16:9` vs `Centralizado 4:3`), VSync 3 modos (`Desligado`/`Ligado`/`Adaptativo`), Interpolação `120 Hz` ao vivo, `3D MSAA` (`Off/2x/4x/8x`) persistente e 4 Perfis Visuais de 1 clique (*HD Moderno Nítido*, *Pixel Purista*, *CRT Clássico*, *Portátil DS*) no menu `F1` e em `recomplauncher.json`.
+- **Fatias anteriores (PRs #31 e #32 — Sharp Scaling + Widescreen 2D Nativo `342×192`):**
+  - Shaders GPU atualizados em `dos_postprocess.frag.hlsl` e recompilados para DXIL `ps_6_0` (`14.776 B`) e Vulkan 1.1 SPIR-V (`28.840 B`): **Sharp Bilinear** com prescale inteiro automático por eixo + **Bandlimited Pixel** (`filter_mode = 5u`, degrau quíntico C2 anti-cintilação com blend gama 2.0), validados ao vivo em `dx12-gpu` e `vulkan-gpu`.
+  - Modo opt-in **Widescreen 2D Nativo `16:9` (`342×192`, Experimental)** (`dos_true_widescreen`, padrão `false`, alternável ao vivo em `F1 -> Tela & Layout` e `recomplauncher.json`): 14 ganchos ARM9 com preflight (`title_patches.cpp`) + amostragem direta de BG2 `512px` (`gpu2d.cpp`) + HUD HP/MP coeso sem corte (`center_width = 8`) + pillarbox `256×192` automático em menus, prólogo e salas de 1 tela (`g_state[0x08] == 0x02` e `width_screens >= 2`).
+- **Release anterior (`v1.1.2`, VirusTotal `0/65`):** `CastlevaniaDawnOfSorrow.exe` compilado nativamente com MSVC 2022 (`443 KB`, sem stub MinGW `-static`, com `RT_MANIFEST` `asInvoker`+`UTF-8`), allowlist explícita de 4 arquivos em `runtime/` (`tools/package_recomplauncher.py`), SHA-256 travado para `dsd.exe` (`tools/setup_toolchains.py`) e `-march=x86-64 -mtune=generic` em `CMakePresets.json`.
+- **Patch `v1.1.1`:** Build portátil `-march=x86-64 -mtune=generic`, manifesto Windows `app.manifest` (`asInvoker`, `supportedOS`, `PerMonitorV2`, `activeCodePage=UTF-8`) embutido em `CastlevaniaDawnOfSorrow.exe` e `runtime/nds_runner.exe`, leitura UTF-8 em `main.cpp` e mensagens claras de erro de ROM.
+- **PRs integrados na `main`:** `#22` (pipeline RBS e validação de artefatos), `#15` (P0/P1/P2 Definitive Edition + PT-BR + player nativo de abertura), `#17` (16A–16D campanhas, packs de personagens, `ConflictEngine` 3 estados, Seed Mutator C++ nativo) e `#21` (Issues #16 Música Customizada + Seletor Visual no F1 + Jukebox Global + assistente Explorer, e #7 modos Widescreen 2D).
+- **Release `v1.1.0`:** pacote padrão RecompLauncher Windows x64 (`CastlevaniaDawnOfSorrowRecomp-v1.1.0-Windows-x64.zip` + `.sha256`), validado por `tools/package_recomplauncher.py` (`35` chaves INI, guarda `{data}` de saves, zero ROM/BIOS/vídeo protegido) e `tools/rbs_artifact.py` (allowlist estrita + CRC + header MZ + SHA-256).
+- **Recursos Verificados:**
+  - Definitive Edition (EN e PT-BR) e Original USA (EN e PT-BR) a ~60 FPS (`0` dispatch misses, saves isolados).
+  - Motor nativo de Música Customizada (`.wav`, `.mp3`, `.ogg` — sem DLLs externas) com mute seletivo validado ao vivo (`BGM DS = 0`, `SFX DS = 100%`), Seletor Visual por Estágio no `F1 -> Áudio`, Modo Jukebox / Playlist Global e assistente duplo-clique com Windows Explorer (`mods/music/Configurar_Musica.bat`).
+  - Modos Widescreen 2D (`Widescreen Teatro`, `16:9 Smart Crop` com offset vertical `-24..+24 px`, `16:10 Equilibrado`) com mapeamento de toque exato.
+- **Recursos Experimentais / Não Verificados (sinalizados no `README.md`, `CHANGELOG.md` e release `v1.1.0`):**
+  - *Eternity of Sorrow 1.2* (`unverified`, boot e ~60 FPS validados, campanha completa pendente).
+  - *Albus Mode* (`unverified`, bug conhecido de movimento invertido na [Issue #19](https://github.com/Neguchads/cdos-nintendods-recomp/issues/19)).
+  - *Model ZX* / *Model Omega* (`unverified`, boot testado, campanha completa pendente).
+  - Mutador Nativo por Seed C++ (`unverified`, apenas stats/drops fora da progressão; randomizer completo via `tools/import_dsvrandom.py`).
+  - Widescreen 2D Nativo `16:9` (`342×192`, opt-in Beta: wrap de `BG2` e expansão de névoa validados na Ponte/Praça da Lost Village; auditoria completa de salas em andamento).
 
 ### Próximos Passos
-1. Executar `.\CastlevaniaDawnOfSorrow.exe` (ou `.\play.bat` como alternativa) para jogar em **Inglês (`en`)** por padrão ou alternar para **PT-BR** ao vivo no menu Dear ImGui (**`F1`**).
-2. Publicar a GitHub Release **`v1.0.1`** (`--latest`) com `dist/CastlevaniaDawnOfSorrowRecomp-v1.0.1-Windows-x64.zip` + `.sha256` para o RecompLauncher atualizar os jogadores automaticamente.
-
-[Voltar ao topo / Back to top](#handoff--castlevania-dawn-of-sorrow-recompiled-acve)
-
-
-## P0 governance follow-up — 2026-11-29
-
-The [baseline audit](docs/DEVELOPMENT_BASELINE_AUDIT.md) records all five previously exclusive commits and explicitly rejects blind legacy integration. [Governance proposal](GOVERNANCE.md) and English issue/PR templates are staged on legacy development; public defaults and branch protection are unchanged. Main's creator-respect policy and package guards must be preserved. Next: obtain explicit approval for clean-source adoption, then apply the reviewed documentation/templates and enable non-release quality gates on the reconciled baseline. No runtime or release changes.
+1. Avaliar publicação de nova GitHub Release (`v1.2.3` ou `v1.3.0`) com a Fatia 2 (add-ons modulares empilháveis) e `nds_runner.exe` atualizado.
+2. Avaliar épicos de roadmap da comunidade: Texturas HD ([Issue #36](https://github.com/Neguchads/cdos-nintendods-recomp/issues/36)), Gerenciador de Cheats ([Issue #37](https://github.com/Neguchads/cdos-nintendods-recomp/issues/37)), Gerenciador Avançado de Música ([Issue #38](https://github.com/Neguchads/cdos-nintendods-recomp/issues/38)) e multi-idioma Europeu ([Issue #40](https://github.com/Neguchads/cdos-nintendods-recomp/issues/40)).
+3. Auditoria de campanha completa para *Widescreen 2D Nativo `342×192`* (Beta -> Verificado) e builds Linux/Steam Deck e Android.

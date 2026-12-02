@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, development ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, development ]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
         os: [ ubuntu-latest, windows-latest ]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
@@ -39,12 +41,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Clean-room guard (no ROMs, saves, binaries, secrets or oversized files)
         run: |
           set -euo pipefail
           fail=0
           while IFS= read -r -d '' f; do
-            if [[ "$f" =~ \.(nds|rom|gba|cia|3ds|sav|state|exe|dll|zip|7z|apk|aab)$ ]]; then
+            if [[ "${f,,}" =~ \.(nds|rom|gba|cia|3ds|sav|state|exe|dll|zip|7z|apk|aab|dospatch|xdelta|xdelta3|vcdiff|ips|bps)$ ]]; then
               echo "::error file=$f::Forbidden binary or ROM asset tracked in git"
               fail=1
             fi
