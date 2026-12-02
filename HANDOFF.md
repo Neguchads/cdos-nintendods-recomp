@@ -90,10 +90,11 @@
 ```powershell
 python tools/build.py build
 $env:PATH = "$PWD\toolchains\llvm-mingw\x86_64-w64-mingw32\bin;$PWD\toolchains\sdl3\x86_64-w64-mingw32\bin;$PWD\runtime;$env:PATH"
-G:\Recomps` e` Mods\_Arsenal\.venv\Lib\site-packages\cmake\data\bin\ctest.exe --test-dir generated/build-runner -R "^(frontend_config_test|dos_enhancements_test|dos_cheats_test|dos_nds_rom_audit_test|screen_layout_test|title_patches_test|battery_save_test|gpu2d_window_test)$" --output-on-failure
+ctest --test-dir generated/build-runner -R "^(frontend_config_test|dos_enhancements_test|dos_cheats_test|dos_nds_rom_audit_test|screen_layout_test|title_patches_test|battery_save_test|gpu2d_window_test)$" --output-on-failure
 python -m unittest discover -s tests -v
 python tools/package_recomplauncher.py --validate-only
-node tools/quality/validate-features.mjs
+python tools/prepare_media_assets.py --check-only
+node tools/quality/generate-dashboard.mjs --check
 ```
 
 ### Consolidated Pending Work (Next Steps)
