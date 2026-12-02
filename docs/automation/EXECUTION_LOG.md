@@ -32,3 +32,9 @@ Date/time | task/issue | head/base | operation | actual checks and links | resul
 
 - PR #90 previous head `9f1f719fb87c3af755c710157d94fcaa7f0b3a9b` passed five workflows, but development advanced to `3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4` with #97 licensing sync. Reconciliation preserves current tree except twelve governance paths. Current release v1.4.1; main `d771d43f4dfeab401b91ad5b697795b2cbbe363f`. Branches protected=true; detailed administration reads previously returned 403. No permissions changed.
 - State lease acquired and read back; task slot 1 durably reserved before reconciliation. Fresh CI and review required. No gameplay acceptance inferred.
+
+## 2026-12-02 — verified v1.1 maintenance cycle and v1.2 candidate
+
+- #90 reconciled at `39f9c5ffd7dc60483a532258b07890c306d305a1`, base `3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4`; all five workflows passed (CI 46991030038). Maintainer-assisted review recorded; merge `8c0cf49490b2657c217e545efd5f4b72ba9c672c` tree `71ec42098024d5856d8853535749031bba29e889` verified. Post-merge CI 46991446171, CodeQL 46991446187, Feature Status 46991446186, Advanced Quality 46991447238 all succeeded.
+- Live state cycle acquired lease, reserved three tasks, persisted task receipts, updated observed v1.4.1 asset metadata, and released lease at `9ab392d539c8a69418646e878b0b5efb363e0fab`. Circuit closed; no interrupted task. This was a maintainer session, not a scheduled autonomous execution.
+- Prepared v1.2 source-only candidate in a separate authorized maintenance phase with a reserved task. CI/activation pending. No permission, main, game or release modification.

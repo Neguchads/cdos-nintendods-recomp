@@ -45,3 +45,10 @@ Treat scheduled task and connector capabilities as actual limits. No local game 
 ## v1.1 control priority
 
 Before any mutation, acquire the cooperative lease and reserve a persisted task slot. Dynamic queue and idempotency use live evidence, not stale PR numbers or SHAs. Main is now an ancestor of development following #97; re-read live drift before writes. Main remains read-only. Do not merge main or certify runtime retroactively. Follow circuit breaker and recovery protocol; no scope expansion.
+
+## v1.2 dependency order
+
+1. #90 integrated and post-merge CI verified; three-task maintenance lifecycle and baseline sync recorded in state commit `9ab392d539c8a69418646e878b0b5efb363e0fab`.
+2. Review the source-only v1.2 candidate, run existing CI including deterministic engine tests, merge to development only when eligible, then verify post-merge checks.
+3. Initialize the backward-compatible engine extension under a reserved CAS state task; update the existing scheduled automation only after verification. If connector cannot run the reviewed engine, use read-only mode for gated writes until the limitation is resolved.
+4. Prioritize eligible #73 v1.4.1 archive integrity (metadata is not byte-level evidence), #81 physical controller, #80 interactive intro and #72 campaign. Do not close or promote on synthetic evidence. No main/release changes.
