@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "repository": "Neguchads/cdos-nintendods-recomp",
+  "policy": "1.1",
+  "mode": "adaptive",
+  "max_tasks": 3,
+  "lease": null,
+  "run": null,
+  "modules": {
+    "pr_consolidation": null,
+    "issue_intelligence": null,
+    "security_license": null,
+    "native_regression": null,
+    "release_assurance": null,
+    "branch_governance": null,
+    "documentation_sync": null,
+    "community_report": null
+  },
+  "weekly_report": null,
+  "tasks": {},
+  "circuit": {
+    "status": "closed",
+    "failures": 0,
+    "reason": null
+  },
+  "baseline": {
+    "development": "88d68c3bd63a0405d25be76003edc6e9f220acac",
+    "main": "2c3e61dcd1cac635f84cde6f1fdc67a48928bd60",
+    "release": "v1.4.0"
+  },
+  "last_completed_run": null
+}
