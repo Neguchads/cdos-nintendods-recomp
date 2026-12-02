@@ -5,7 +5,7 @@
 - Repository: Neguchads/cdos-nintendods-recomp.
 - Mode: adaptive; scheduled every 60 minutes; maximum three eligible bounded tasks per invocation (zero when none).
 - Single coordinator; sequential promotions. GitHub Actions executes technical checks; the scheduled ChatGPT agent orchestrates using available connector capabilities. No promise of continuous execution, local Windows access, or unlimited runs.
-- All eight modules enabled. No feature expansion; public release v1.4.0 observed; main may advance independently and is read-only.
+- All eight modules enabled. No feature expansion; public release v1.4.1 observed; main may advance independently and is read-only.
 
 | Module | Cadence | Operation |
 | --- | --- | --- |
@@ -44,4 +44,4 @@ Treat scheduled task and connector capabilities as actual limits. No local game 
 
 ## v1.1 control priority
 
-Before any mutation, acquire the cooperative lease and reserve a persisted task slot. Dynamic queue and idempotency use live evidence, not stale PR numbers or SHAs. Main currently has a separate release-planning commit; report divergence only. Do not merge main or certify runtime retroactively. Follow circuit breaker and recovery protocol; no scope expansion.
+Before any mutation, acquire the cooperative lease and reserve a persisted task slot. Dynamic queue and idempotency use live evidence, not stale PR numbers or SHAs. Main is now an ancestor of development following #97; re-read live drift before writes. Main remains read-only. Do not merge main or certify runtime retroactively. Follow circuit breaker and recovery protocol; no scope expansion.

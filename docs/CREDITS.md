@@ -68,7 +68,7 @@
 - **melonDS** (Arisotura & contributors) — Hardware accuracy reference for Nintendo DS 2D/3D GPU, SPU, and cartridge I/O.
 - **FreeBIOS** (BSD-2-Clause) — Open-source ARM9/ARM7 BIOS reimplementation enabling BIOS-dump-free execution.
 - **ds-decomp (`dsd`)** — Nintendo DS binary analysis and overlay inspection.
-- **xdelta3 (`jmacd/xdelta-gpl` v3.1.0, Apache-2.0)** by Joshua MacDonald — Optional local VCDIFF secondary-compressor decoder (`toolchains/xdelta3/xdelta3.exe`, gitignored) used for DJW/LZMA `.xdelta` patches alongside our built-in RFC 3284 VCDIFF & IPS decoders.
+- **xdelta3 (`jmacd/xdelta-gpl` v3.1.0 source, GPL-2.0-or-later)** by Joshua MacDonald — Optional local VCDIFF secondary-compressor decoder (`toolchains/xdelta3/xdelta3.exe`, gitignored) used for DJW/LZMA `.xdelta` patches alongside our built-in RFC 3284 VCDIFF & IPS decoders.
 - **`dr_mp3` (`mackron/dr_libs`, MIT-0 / Public Domain)** by David Reid & **`stb_vorbis` (`nothings/stb`, MIT / Public Domain)** by Sean Barrett — Single-header native `.mp3` and `.ogg` (Vorbis) decoders powering `{data}/mods/music/` Custom Music replacement alongside the built-in RIFF/WAVE decoder.
 - **RecompLauncher** — Standardized PC recompilation launcher manifest format (`recomplauncher.json`).
 

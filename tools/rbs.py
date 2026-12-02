@@ -135,6 +135,7 @@ def main():
         if (ROOT / "mods/intro/opening.mp4").exists():
             p.error("remove optional private video before packaging")
     check_workspace()
+    original_cmake_args = build.cmake_common_args
     configure_local(a.profile)
     cache = PhaseCache(CACHE)
     force = a.profile == "rebuild"
@@ -171,11 +172,13 @@ def main():
     cache.run("promote", promote_key, [G/"banks-promoted", G/"inputs-promoted", G/"promoted_summary.json"],
               lambda: clean_phase("promote", [G/"seeds/runtime"]), force)
     command("build")
+    build.cmake_common_args = original_cmake_args
     py("tools/package_recomplauncher.py", "--validate-only")
     if a.profile != "fast":
         # Existing test modules may still use legacy ROM paths; test_prepare_rom
         # receives the local path in this process.
         import unittest
+        sys.path.insert(0, str(ROOT))
         result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.discover(str(ROOT/"tests")))
         if not result.wasSuccessful():
             raise SystemExit("Python tests failed")

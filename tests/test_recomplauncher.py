@@ -224,6 +224,8 @@ class TestRecompLauncher(unittest.TestCase):
                 "README.md",
                 "mods/registry.json",
                 "docs/RECOMPLAUNCHER.md",
+                "docs/LICENSE_REVIEW.md",
+                *pr.RELEASE_NOTICES,
             ):
                 dst = fake_root / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)

@@ -10,11 +10,7 @@
 
 ### Autonomous maintainer v1.1 — 2026-12-02
 
-Same hourly task, eight modules, adaptive, maximum three tasks. [Operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md) and [persistent state](docs/automation/STATE.md) cover cooperative lease, task budget, dynamic queue, idempotency, circuit breaker, recovery and evidence gates. [Branch protection](docs/automation/BRANCH_PROTECTION_PROPOSAL.md) is a proposal only; no administrative change. #90 is the governance integration candidate; #89/#87 merged, human QA remains for #73/#81/#80/#72. Main release-planning divergence is read-only. Do not expand features or retroactively certify gameplay.
-
-### Autonomous maintainer v1.0 — 2026-12-02
-
-Maintainer-authorized adaptive consolidation, maximum three eligible tasks per run, development only. See [Governance](GOVERNANCE.md), [Master Plan](docs/automation/MASTER_PLAN.md), [Quality Gates](docs/automation/QUALITY_GATES.md) and [Execution Log](docs/automation/EXECUTION_LOG.md). #89 and #87 are already merged; #81 physical controller acceptance remains outstanding despite reported Windows build/CTest success. #80 headless evidence does not replace live gameplay acceptance. Prioritize governance integration, #73 launcher QA, #81 physical controls, #80 live intro and #72 campaign. No feature expansion or release/main promotion. Existing runtime changes are not retroactively certified by this documentation.
+The maintainer-authorized hourly adaptive task preserves eight modules, at most three bounded tasks, and development-only integration. [Governance](GOVERNANCE.md), [operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md), [state](docs/automation/STATE.md), [quality gates](docs/automation/QUALITY_GATES.md) and [execution log](docs/automation/EXECUTION_LOG.md) govern all cooperating agents. PR #90 is reconciled with the latest development, including #97 release license notices. Public v1.4.1 is observed; its reported ZIP digest is metadata, not a fresh independent archive verification. #73/#81/#80/#72 human QA remains open. No administrative changes; branch protection is now reported enabled, detailed rules inaccessible. v1.2 requires verified v1.1 cycle and current gates first. No feature expansion or main promotion.
 
 ### Consolidation & Post-v1.4.0 Fixes — 2026-12-02
 

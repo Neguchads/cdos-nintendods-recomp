@@ -27,3 +27,8 @@ Date/time | task/issue | head/base | operation | actual checks and links | resul
 - #90 reconciled head `2e1cb028429714d4e3ca3792b238ed92365da51f` passed five workflows; new v1.1 head requires fresh CI. #89/#87 already merged; #81/#73/#80/#72 human QA remains open. No retroactive certification.
 - State initialized at `e52a280964c3d1db27b41854ffeb0a6ea2bacf48`; bootstrap lease acquired at `03c727dfb5b00ea4a299fd4b0ab442d777f7cc23`. A stale competing write errored and read-back confirmed unchanged acquired ref. Cooperative protocol only; no administrative protection changed.
 - Existing scheduled task updated successfully, same ID and hourly schedule. Added source-only state validator and budget tests, operational protocol, persistent state and branch protection proposal. Await candidate CI; no new game functionality.
+
+## 2026-12-02 — v1.1 consolidation
+
+- PR #90 previous head `9f1f719fb87c3af755c710157d94fcaa7f0b3a9b` passed five workflows, but development advanced to `3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4` with #97 licensing sync. Reconciliation preserves current tree except twelve governance paths. Current release v1.4.1; main `d771d43f4dfeab401b91ad5b697795b2cbbe363f`. Branches protected=true; detailed administration reads previously returned 403. No permissions changed.
+- State lease acquired and read back; task slot 1 durably reserved before reconciliation. Fresh CI and review required. No gameplay acceptance inferred.

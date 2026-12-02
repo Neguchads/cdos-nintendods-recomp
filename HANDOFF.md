@@ -10,21 +10,18 @@
 
 ### Autonomous maintainer v1.1 — 2026-12-02
 
-Same hourly task, eight modules, adaptive, maximum three tasks. [Operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md) and [persistent state](docs/automation/STATE.md) cover cooperative lease, task budget, dynamic queue, idempotency, circuit breaker, recovery and evidence gates. [Branch protection](docs/automation/BRANCH_PROTECTION_PROPOSAL.md) is a proposal only; no administrative change. #90 is the governance integration candidate; #89/#87 merged, human QA remains for #73/#81/#80/#72. Main release-planning divergence is read-only. Do not expand features or retroactively certify gameplay.
+The maintainer-authorized hourly adaptive task preserves eight modules, at most three bounded tasks, and development-only integration. [Governance](GOVERNANCE.md), [operational protocol](docs/automation/OPERATIONAL_PROTOCOL.md), [state](docs/automation/STATE.md), [quality gates](docs/automation/QUALITY_GATES.md) and [execution log](docs/automation/EXECUTION_LOG.md) govern all cooperating agents. PR #90 is reconciled with the latest development, including #97 release license notices. Public v1.4.1 is observed; its reported ZIP digest is metadata, not a fresh independent archive verification. #73/#81/#80/#72 human QA remains open. No administrative changes; branch protection is now reported enabled, detailed rules inaccessible. v1.2 requires verified v1.1 cycle and current gates first. No feature expansion or main promotion.
 
-### Autonomous maintainer v1.0 — 2026-12-02
+### Active Release Baseline (`v1.4.1`) & Post-`v1.4.0` Consolidation — 2026-12-02
 
-Maintainer-authorized adaptive consolidation, maximum three eligible tasks per run, development only. See [Governance](GOVERNANCE.md), [Master Plan](docs/automation/MASTER_PLAN.md), [Quality Gates](docs/automation/QUALITY_GATES.md) and [Execution Log](docs/automation/EXECUTION_LOG.md). #89 and #87 are already merged; #81 physical controller acceptance remains outstanding despite reported Windows build/CTest success. #80 headless evidence does not replace live gameplay acceptance. Prioritize governance integration, #73 launcher QA, #81 physical controls, #80 live intro and #72 campaign. No feature expansion or release/main promotion. Existing runtime changes are not retroactively certified by this documentation.
-
-### Post-`v1.4.0` Consolidation State — 2026-12-02
-
-- **Public Release Baseline (`v1.4.0`):** `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`, Windows ZIP (`76,174,571 B`, SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`, archive integrity audited in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)).
-- **Integrated Post-`v1.4.0` Work:**
+- **Release `v1.4.1` (target):** Packages PRs `#87` (`#81` controller screen-swap `F3`), `#88` (ROM-free native C++ CI), `#89` (`#73` `v1.4.0` ZIP integrity audit in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)), `#91` (`#80` Prologue Story Crawl fix + `#65` all 8 `F1` tabs on shared cards + dashboard/docs sync), and `#92` (`development` <-> `main` alignment) with `1.4.1.0` launcher/PE metadata.
+- **Previous Release (`v1.4.0`):** `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`, Windows ZIP (`76,174,571 B`, SHA-256 `7e236f6c703be6ab79eb6659e796508a03fee802f84cdcd6eeb695420524764d`, audited in [`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`](docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md)).
+- **Integrated Work:**
   - **PR #88 (`2213cca`) & PR #89 (`855334b`):** ROM-free native C++ CI gate (`tools/test_native_source.sh`) + prologue native fallback assertions + `#73` archive audit.
   - **PR #87 (`03f49c4`, `#81`):** Opt-in controller screen-swap (`F1 > Controls > Swap screens (F3)`, `dos_map_switch_button`) built and tested on CI + Windows CTest (`dos_enhancements_test`, `title_patches_test`).
   - **#80 (Prologue Story Crawl 342px Fix):** Added priority gate `nds_gpu2d_adaptive_wide_bg_eligible` in `ndsrecomp/runner/src/gpu2d_window.h` + `gpu2d.cpp` keeping priority-0 `BG2` (`0x4E08 < prio3d=1`) centered inside `WIN0`, covered by `gpu2d_window_test` and verified via headless 342x192 capture.
-  - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
-  - **`v1.4.0` Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.0"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
+  - **#65 (Shared Native UI Cards Complete Across All 8 F1 Tabs):** Migrated all remaining 20 sections (`Graphics`, `Audio`, `Controls`, `Mods`, `Performance`) in `dos_imgui_menu.cpp` onto `dos_ui_begin_card`/`dos_ui_end_card` with responsive `same_line_if_fits` / `same_line_if_button_fits` / `responsive_w` wrapping (`29` balanced cards, `0` legacy `begin_section` calls).
+  - **Dashboard & Docs Sync:** Updated `quality/features.json` (`baseline_release: "v1.4.1"`), regenerated `assets/dashboard/*.svg`, fixed `README` (`8 tabs`), `docs/UI_DESIGN_SYSTEM.md`, `ROADMAP.md`, and `NOTAS.md`.
 - **Patch Headroom:** `patches/ndsrecomp-local.patch` is `1,969,338 B` vs the `2,097,152 B` (2 MiB) CI cap (`127,814 B` remaining) — monitor/modularize before adding large C++ assets or features.
 
 ### Current Technical State (`v1.4.0` — Mod Overlay Diagnostics `#67`, UI Cards `#65`, Cheat Manager `#37` & `.sav`/`.dsv` Interop `#72`)
