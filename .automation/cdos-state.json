@@ -4,30 +4,10 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": {
-    "owner": "maintainer-v1.1-validation-20261202T230152Z",
-    "acquired_at": "2026-12-02T23:01:52Z",
-    "expires_at": "2026-12-03T00:01:52Z"
-  },
-  "run": {
-    "id": "maintainer-v1.1-validation-20261202T230152Z",
-    "kind": "maintenance",
-    "used": 3,
-    "limit": 3,
-    "started_at": "2026-12-02T23:01:52Z",
-    "in_flight": {
-      "key": "pr:90:merge:39f9c5ffd7dc60483a532258b07890c306d305a1:3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
-      "module": "pr_consolidation",
-      "target": "PR #90",
-      "head": "39f9c5ffd7dc60483a532258b07890c306d305a1",
-      "base": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
-      "started_at": "2026-12-02T23:04:08Z",
-      "expected_outcome": "Governance-only merge after current CI and reviews; no bypass",
-      "rollback": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4"
-    }
-  },
+  "lease": null,
+  "run": null,
   "modules": {
-    "pr_consolidation": "2026-12-02T23:04:00Z",
+    "pr_consolidation": "2026-12-02T23:05:00Z",
     "issue_intelligence": null,
     "security_license": null,
     "native_regression": null,
@@ -75,6 +55,21 @@
       "url": "https://github.com/Neguchads/cdos-nintendods-recomp/releases/tag/v1.4.1",
       "reason": "Observed GitHub metadata; development ahead 19, behind 0; no independent archive verification",
       "retries": 0
+    },
+    "pr:90:merge:39f9c5ffd7dc60483a532258b07890c306d305a1:3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4": {
+      "key": "pr:90:merge:39f9c5ffd7dc60483a532258b07890c306d305a1:3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "module": "pr_consolidation",
+      "target": "PR #90",
+      "head": "39f9c5ffd7dc60483a532258b07890c306d305a1",
+      "base": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "started_at": "2026-12-02T23:04:08Z",
+      "expected_outcome": "Governance-only merge after current CI and reviews; no bypass",
+      "rollback": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+      "outcome": "done",
+      "sha": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/90",
+      "reason": "Merge and resulting tree verified; post-merge checks still required before next promotion",
+      "retries": 0
     }
   },
   "circuit": {
@@ -83,7 +78,7 @@
     "reason": null
   },
   "baseline": {
-    "development": "3dcc914af4a3ccabf8e33f4f47dd6aa165b96ed4",
+    "development": "8c0cf49490b2657c217e545efd5f4b72ba9c672c",
     "main": "d771d43f4dfeab401b91ad5b697795b2cbbe363f",
     "release": "v1.4.1",
     "release_assets": [
@@ -107,15 +102,15 @@
     "observed_at": "2026-12-02T23:04:08Z"
   },
   "last_completed_run": {
-    "id": "maintainer-v1.1-bootstrap-20261202",
+    "id": "maintainer-v1.1-validation-20261202T230152Z",
     "kind": "maintenance",
-    "used": 0,
-    "outcome": "bootstrap_complete",
-    "completed_at": "2026-12-02T22:09:56Z",
+    "used": 3,
+    "outcome": "three_tasks_completed",
+    "completed_at": "2026-12-02T23:05:00Z",
     "pending": [
-      "PR #90 exact-head CI and integration",
-      "human QA #73/#81/#80/#72",
-      "branch protection approval"
+      "Verify post-merge checks",
+      "v1.2 candidate",
+      "human QA #73/#81/#80/#72"
     ]
   }
 }
