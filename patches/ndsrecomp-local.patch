@@ -2822,10 +2822,10 @@ index 0000000..0127d17
 +DosCustomMusicStatus dos_custom_music_status();
 diff --git a/runner/src/dos_enhancements.cpp b/runner/src/dos_enhancements.cpp
 new file mode 100644
-index 0000000..74e9772
+index 0000000..12ebab3
 --- /dev/null
 +++ b/runner/src/dos_enhancements.cpp
-@@ -0,0 +1,1591 @@
+@@ -0,0 +1,1600 @@
 +#include "dos_enhancements.h"
 +
 +#include <algorithm>
@@ -3691,6 +3691,11 @@ index 0000000..74e9772
 +    }
 +}
 +
++bool dos_map_switch_button_available(int code, const NdsButtonBindings& guest_bindings) {
++    return (code == 5 || code == 8 || code == 9) &&
++           nds_binding_mask(guest_bindings, code) == 0;
++}
++
 +std::string dos_gamepad_binding_display_name(int code) {
 +    if (code <= 0) return "None";
 +    switch (code) {
@@ -4168,6 +4173,9 @@ index 0000000..74e9772
 +        else if (key == "dos_pip_size" && parse_int_range(val, 16, 50, &tmp)) dos->pip_size_pct = static_cast<uint8_t>(tmp);
 +        else if (key == "dos_auto_hide_top_in_menus" && parse_bool_ini(val, &btmp)) dos->auto_hide_top_in_menus = btmp;
 +        else if (key == "dos_minimap_zoom" && parse_int_range(val, 1, 4, &tmp)) dos->minimap_zoom = static_cast<uint8_t>(tmp);
++        else if (key == "dos_map_switch_button" && parse_int_range(val, 0, 9, &tmp) &&
++                 (tmp == 0 || tmp == 5 || tmp == 8 || tmp == 9))
++            dos->map_switch_button = static_cast<uint8_t>(tmp);
 +        else if (key == "dos_brightness" && parse_int_range(val, 80, 130, &tmp)) dos->brightness_pct = static_cast<uint8_t>(tmp);
 +        else if (key == "dos_contrast" && parse_int_range(val, 80, 130, &tmp)) dos->contrast_pct = static_cast<uint8_t>(tmp);
 +        else if (key == "dos_saturation" && parse_int_range(val, 70, 140, &tmp)) dos->saturation_pct = static_cast<uint8_t>(tmp);
@@ -4278,7 +4286,7 @@ index 0000000..74e9772
 +        (dos.vsync_mode != DosVsyncMode::Off)
 +            ? dos.vsync_mode
 +            : (dos.vsync ? DosVsyncMode::On : DosVsyncMode::Off);
-+    const std::array<std::pair<const char*, std::string>, 61> kv = {{
++    const std::array<std::pair<const char*, std::string>, 62> kv = {{
 +        {"dos_layout", layout_to_ini_name(layout)},
 +        {"dos_pip_corner", corner_to_ini_name(pip_corner)},
 +        {"dos_pip_main", pip_main == NdsPipMainScreen::Bottom ? "bottom" : "top"},
@@ -4309,6 +4317,7 @@ index 0000000..74e9772
 +        {"dos_pip_size", std::to_string(dos.pip_size_pct)},
 +        {"dos_auto_hide_top_in_menus", dos.auto_hide_top_in_menus ? "1" : "0"},
 +        {"dos_minimap_zoom", std::to_string(dos.minimap_zoom)},
++        {"dos_map_switch_button", std::to_string(dos.map_switch_button)},
 +        {"dos_brightness", std::to_string(dos.brightness_pct)},
 +        {"dos_contrast", std::to_string(dos.contrast_pct)},
 +        {"dos_saturation", std::to_string(dos.saturation_pct)},
@@ -4419,10 +4428,10 @@ index 0000000..74e9772
 +}
 diff --git a/runner/src/dos_enhancements.h b/runner/src/dos_enhancements.h
 new file mode 100644
-index 0000000..2e01280
+index 0000000..aaf84ed
 --- /dev/null
 +++ b/runner/src/dos_enhancements.h
-@@ -0,0 +1,359 @@
+@@ -0,0 +1,361 @@
 +#pragma once
 +
 +#include <cstdint>
@@ -4560,6 +4569,7 @@ index 0000000..2e01280
 +    uint8_t pip_size_pct = 37;     // 20..50%
 +    bool auto_hide_top_in_menus = false;
 +    uint8_t minimap_zoom = 1;      // 1=Full (256x192), 2..4=follow-player crop
++    uint8_t map_switch_button = 0;  // F3 host action: 0=off, 5=Back, 8=L3, 9=R3
 +    uint8_t brightness_pct = 100;  // 80..130%
 +    uint8_t contrast_pct = 100;    // 80..130%
 +    uint8_t saturation_pct = 100;  // 70..140%
@@ -4664,6 +4674,7 @@ index 0000000..2e01280
 +// Readable names for Dev Menu remap labels (no SDL header dependency).
 +std::string dos_scancode_display_name(int scancode);
 +std::string dos_gamepad_binding_display_name(int code);
++bool dos_map_switch_button_available(int code, const NdsButtonBindings& guest_bindings);
 +
 +// 2D HD CPU frame enhancer with reusable scratch buffers and unchanged-frame cache.
 +struct DosFrameProcessor {
@@ -9907,10 +9918,10 @@ index 0000000..b928924
 +bool dos_i18n_self_check();
 diff --git a/runner/src/dos_imgui_menu.cpp b/runner/src/dos_imgui_menu.cpp
 new file mode 100644
-index 0000000..e3f3a3f
+index 0000000..8973a9c
 --- /dev/null
 +++ b/runner/src/dos_imgui_menu.cpp
-@@ -0,0 +1,2330 @@
+@@ -0,0 +1,2365 @@
 +#include "dos_imgui_menu.h"
 +
 +#if defined(NDS_HAVE_SDL3)
@@ -11108,6 +11119,7 @@ index 0000000..e3f3a3f
 +                                 &opt->dos.secondary_keyboard_bindings,
 +                                 &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
 +        mark_dirty(ctx, false);
++        opt->dos.map_switch_button = 0;
 +        self.push_toast(dos_tr(lang, DosStrId::ToastDefaultsRestored));
 +    }
 +    ImGui::SameLine();
@@ -11116,6 +11128,7 @@ index 0000000..e3f3a3f
 +                                   &opt->dos.secondary_keyboard_bindings,
 +                                   &opt->gamepad_bindings, &opt->custom_gamepad_bindings);
 +        mark_dirty(ctx, false);
++        opt->dos.map_switch_button = 0;
 +        self.push_toast(dos_tr(lang, DosStrId::ToastControlsCleared));
 +    }
 +
@@ -11133,6 +11146,39 @@ index 0000000..e3f3a3f
 +    }
 +    const DosButtonPrompts active_family = resolved_prompts(ctx);
 +    const bool pt_ctrl = (lang == DosLanguage::PtBr);
++    // Host-only screen focus action. Never steal a guest control binding.
++    const auto& guest_pad = opt->custom_gamepad_bindings
++        ? opt->gamepad_bindings : kNdsDefaultPad;
++    const auto map_label = [&](int code) -> std::string {
++        if (code == 0) return pt_ctrl ? "Desativado" : "Off";
++        return dos_gamepad_binding_display_name(code);
++    };
++    const std::string selected_map_button = map_label(opt->dos.map_switch_button);
++    if (ImGui::BeginCombo(pt_ctrl ? "Alternar telas (F3)##mapSwitch"
++                                  : "Swap screens (F3)##mapSwitch",
++                          selected_map_button.c_str())) {
++        for (const int code : std::array<int, 4>{0, 5, 8, 9}) {
++            const bool allowed = code == 0 || dos_map_switch_button_available(code, guest_pad);
++            ImGui::BeginDisabled(!allowed);
++            const std::string name = map_label(code);
++            if (ImGui::Selectable(name.c_str(), opt->dos.map_switch_button == code)) {
++                opt->dos.map_switch_button = static_cast<uint8_t>(code);
++                mark_dirty(ctx, false);
++            }
++            ImGui::EndDisabled();
++        }
++        ImGui::EndCombo();
++    }
++    if (opt->dos.map_switch_button != 0 &&
++        !dos_map_switch_button_available(opt->dos.map_switch_button, guest_pad)) {
++        ImGui::TextWrapped("%s", pt_ctrl
++            ? "Atalho suspenso: botao atribuido ao jogo."
++            : "Shortcut suspended: button is bound to the game.");
++    }
++    ImGui::TextWrapped("%s", pt_ctrl
++        ? "Use um botao livre. SELECT do jogo e controles de toque tem prioridade."
++        : "Use an unused button. Guest SELECT and touch controls take priority.");
++
 +    if (dos_ui_begin_card("##CardPromptGlyphs", dos_tr(lang, DosStrId::SecPromptPreview),
 +                          ctx.gamepad_connected ? (pt_ctrl ? "Controle" : "Gamepad")
 +                                                : (pt_ctrl ? "Teclado" : "Keyboard"),
@@ -17735,7 +17781,7 @@ index 0000000..52f47cb
 +
 +void dos_ui_draw_footer_bar(DosButtonPrompts family, DosLanguage lang);
 diff --git a/runner/src/frontend.cpp b/runner/src/frontend.cpp
-index 7ff4316..b1afb86 100644
+index 7ff4316..8eff0cc 100644
 --- a/runner/src/frontend.cpp
 +++ b/runner/src/frontend.cpp
 @@ -14,18 +14,28 @@
@@ -20736,7 +20782,7 @@ index 7ff4316..b1afb86 100644
          mph_prime_pressed = 0;
          mph_prime_pad_engaged = false;
          mph_pad_trigger_left_held = false;
-@@ -3079,15 +5087,58 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3079,15 +5087,69 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          nds_set_touch(0, 0, false);
          publish_keys();
      };
@@ -20767,6 +20813,17 @@ index 7ff4316..b1afb86 100644
 +            (options.dos.game_language == DosLanguage::PtBr && g_ptbr_patch_available);
 +        ++hud_metrics.revision;
 +    };
++    auto swap_live_main_screen = [&]() {
++        options.pip_main_screen =
++            options.pip_main_screen == NdsPipMainScreen::Bottom
++                ? NdsPipMainScreen::Top
++                : NdsPipMainScreen::Bottom;
++        sync_live_display();
++        save_all_runtime_settings(runtime_menu_state);
++        show_dos_toast("Main Screen",
++            options.pip_main_screen == NdsPipMainScreen::Bottom
++                ? "Bottom (Action)" : "Top (Map)");
++    };
      auto finish_runtime_menu_input = [&](bool was_open) {
          if (runtime_menu_state.close_requested) {
              runtime_menu_state.close_requested = false;
@@ -20795,7 +20852,7 @@ index 7ff4316..b1afb86 100644
      uint32_t audio_min_queue = std::numeric_limits<uint32_t>::max();
      uint32_t audio_max_queue = 0;
      uint64_t host_key_presses = 0;
-@@ -3183,6 +5234,36 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3183,6 +5245,36 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          NdsSavestateSlotResult completed{};
          if (nds_savestate_slot_poll_save(&completed)) show_savestate_result(completed);
      };
@@ -20832,7 +20889,7 @@ index 7ff4316..b1afb86 100644
  
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
      // Captured producer data must outlive the handoff's exception-path drain.
-@@ -3216,6 +5297,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3216,6 +5308,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      }
  #endif
      g_frontend_paused = options.start_paused;
@@ -20858,7 +20915,7 @@ index 7ff4316..b1afb86 100644
      bool audio_review_paused = false;
      while (running) {
          finish_pending_save(false);
-@@ -3237,7 +5337,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3237,7 +5348,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // client is connected). See debug_server.h.
          publish_input_debug();
          debug_pump();
@@ -20869,7 +20926,7 @@ index 7ff4316..b1afb86 100644
              // Every previous producer was joined before this safe point.
              // Drop wall-clock audio backlog, then resume through the ordinary
              // short prebuffer rather than playing catch-up after a long pause.
-@@ -3247,7 +5349,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3247,7 +5360,8 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
              audio_pace_floor = kAudioQueueFrames;
@@ -20879,7 +20936,7 @@ index 7ff4316..b1afb86 100644
              fps_frames = 0;
              fps_start = SDL_GetPerformanceCounter();
              g_pacing_previous_counter = 0;
-@@ -3259,6 +5362,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3259,6 +5373,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // short steady-state prebuffer to restart from restored guest time.
              pause_audio(audio, true);
              clear_audio_queue(audio, audio_queue);
@@ -20887,7 +20944,7 @@ index 7ff4316..b1afb86 100644
              audio_queue.started.store(false, std::memory_order_relaxed);
              audio_started = false;
              audio_start_threshold = kAudioQueueFrames;
-@@ -3461,6 +5565,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3461,6 +5576,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  compute_failed=true;running=false;break;
              }
  #endif
@@ -20895,7 +20952,7 @@ index 7ff4316..b1afb86 100644
              convert_mouse_event_to_logical_coordinates(event, presentation);
              if (event.type == SDL_QUIT) {
                  release_relative_mouse();
-@@ -3491,6 +5596,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3491,6 +5607,73 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      presentation_window_focused[index] = true;
                  focus_release_pending = false;
              }
@@ -20969,7 +21026,7 @@ index 7ff4316..b1afb86 100644
              // NDS_DEBUG_KEYEV=1: trace every polled keyboard event to stderr.
              // Exists because an injected key that vanishes between
              // SDL_PushEvent (debug pump, counted) and this loop is otherwise
-@@ -3507,10 +5679,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3507,10 +5690,37 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                               (int)sdl_event_scancode(event),
                               (int)event.key.repeat);
              }
@@ -21008,7 +21065,7 @@ index 7ff4316..b1afb86 100644
                  const bool known = runtime_menu_key_input(
                      scancode, &menu_input);
                  if (known && runtime_ui &&
-@@ -3524,118 +5723,143 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3524,118 +5734,135 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      finish_runtime_menu_input(was_open);
                      continue;
                  }
@@ -21092,15 +21149,7 @@ index 7ff4316..b1afb86 100644
 +                        show_dos_toast("Layout", "Separate window active");
 +                    }
 +                } else if (scancode == SDL_SCANCODE_F3 && !shift) {
-+                    options.pip_main_screen =
-+                        options.pip_main_screen == NdsPipMainScreen::Bottom
-+                            ? NdsPipMainScreen::Top
-+                            : NdsPipMainScreen::Bottom;
-+                    sync_live_display();
-+                    save_all_runtime_settings(runtime_menu_state);
-+                    show_dos_toast("Main Screen",
-+                        options.pip_main_screen == NdsPipMainScreen::Bottom
-+                            ? "Bottom (Action)" : "Top (Map)");
++                    swap_live_main_screen();
 +                } else if (scancode == SDL_SCANCODE_F4 && !shift) {
 +                    options.dos.dev_hud = !options.dos.dev_hud;
 +                    options.dos.hud_mode =
@@ -21244,7 +21293,24 @@ index 7ff4316..b1afb86 100644
                  if (runtime_menu_controller_input(button, &menu_input) &&
                      runtime_ui &&
                      recomp_runtime_ui_handle_input(
-@@ -3685,6 +5909,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3658,6 +5885,16 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+                 } else if (process_mph_prime_pad(MphPadInputKind::Button, button,
+                                           true)) {
+                     // Consumed by Prime Controls.
++                } else if (controller && !runtime_menu_open() &&
++#if defined(NDS_HAVE_SDL3)
++                           event.gbutton.which == controller_id &&
++#else
++                           event.cbutton.which == controller_id &&
++#endif
++                           options.dos.map_switch_button == static_cast<int>(button) + 1 &&
++                           dos_map_switch_button_available(options.dos.map_switch_button,
++                               options.custom_gamepad_bindings ? options.gamepad_bindings : kNdsDefaultPad)) {
++                    swap_live_main_screen();
+                 } else if (const uint16_t bit = options.custom_gamepad_bindings
+                         ? nds_binding_mask(options.gamepad_bindings, button + 1)
+                         : controller_bit(button)) {
+@@ -3685,6 +5922,25 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (event.type == SDL_MOUSEBUTTONDOWN ||
                   event.type == SDL_MOUSEBUTTONUP ||
                   event.type == SDL_MOUSEMOTION)) {
@@ -21270,7 +21336,7 @@ index 7ff4316..b1afb86 100644
                  continue;
              }
              const bool primary_left_down =
-@@ -3701,7 +5944,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3701,7 +5957,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  (bottom_left_down && mph_prime_unified_window_focus);
              const NdsStackedRelativeMouseRoute stacked_left_route =
                  primary_left_down && !presentation.separate
@@ -21279,7 +21345,7 @@ index 7ff4316..b1afb86 100644
                         nds_screen_touch_position(touch_placement,presentation.screen_widths[1],event.button.x,event.button.y,nullptr,nullptr)
                          ? NdsStackedRelativeMouseRoute::Touchscreen : nds_route_stacked_relative_mouse_button(
                          options.relative_mouse_touch,
-@@ -3816,6 +6059,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3816,6 +6072,21 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      set_touch_from_mouse(event.button.x, event.button.y, false,
                                           touch_placement, presentation.screen_widths[1]);
              }
@@ -21301,7 +21367,7 @@ index 7ff4316..b1afb86 100644
              if (event.type == SDL_MOUSEMOTION && mouse_down &&
                  event.motion.windowID == presentation.window_ids[1])
                  set_touch_from_mouse(event.motion.x, event.motion.y, true,
-@@ -3878,6 +6136,673 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3878,6 +6149,673 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              }
              focus_release_pending = false;
          }
@@ -21975,7 +22041,7 @@ index 7ff4316..b1afb86 100644
  
          // ── Gamepad dual-stick poll (once per shown frame) ───────────────
          mph_pad_frame_x = 0;
-@@ -3889,45 +6814,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3889,45 +6827,50 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  controller, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
              const float ly = SDL_GameControllerGetAxis(
                  controller, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
@@ -22057,7 +22123,7 @@ index 7ff4316..b1afb86 100644
                  }
              } else {
                  runtime_stick_held = false;
-@@ -3935,7 +6865,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -3935,7 +6878,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  auto stick_dir = [&](float value, uint16_t bit, bool positive) {
                      const float v = positive ? value : -value;
                      const bool held = (stick_pressed & bit) != 0;
@@ -22066,7 +22132,7 @@ index 7ff4316..b1afb86 100644
                      if (next != held) {
                          if (next) stick_pressed |= bit;
                          else stick_pressed &= static_cast<uint16_t>(~bit);
-@@ -4171,6 +7101,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4171,6 +7114,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // Button events handle digital bindings; poll signed axes here.
              // Each row has one source, so clearing an axis row cannot release
              // a different row's button. Keep host pointer/menu ownership.
@@ -22076,7 +22142,7 @@ index 7ff4316..b1afb86 100644
              uint16_t axis_rows = 0, axis_pressed = 0;
              for (size_t row = 0; row < options.gamepad_bindings.size(); ++row) {
                  const int binding = options.gamepad_bindings[row];
-@@ -4180,7 +7113,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4180,7 +7126,7 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                      mph_prime_controls_available) continue;
                  const int value = SDL_GameControllerGetAxis(controller,
                      static_cast<decltype(SDL_CONTROLLER_AXIS_LEFTX)>((binding - 100) / 2));
@@ -22085,7 +22151,7 @@ index 7ff4316..b1afb86 100644
                      axis_pressed |= kNdsButtonMasks[row];
              }
              const uint16_t next = (controller_pressed & ~axis_rows) | axis_pressed;
-@@ -4194,7 +7127,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4194,7 +7140,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // Quit/control requests are resolved while the producer is joined.
          // Never start another guest transaction after SDL_QUIT/window close.
          if (!running) break;
@@ -22096,7 +22162,7 @@ index 7ff4316..b1afb86 100644
              // SDL events (including F-slot load/save) and the TCP pump remain
              // active. Re-present the joined current image so resize/expose and
              // state loads work while both guest CPUs/device clocks are frozen.
-@@ -4213,16 +7148,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4213,16 +7161,28 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              {
                  for (unsigned screen = 0; screen < 2; ++screen) {
                      pixels[screen] = nds_gpu2d_framebuffer(screen);
@@ -22128,7 +22194,7 @@ index 7ff4316..b1afb86 100644
              if (!ticks.ok) { compute_failed = true; break; }
              SDL_Delay(16);
              continue;
-@@ -4233,6 +7180,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4233,6 +7193,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                  presentation.screen_widths[0],presentation.screen_widths[1]);
          }
  #endif
@@ -22138,7 +22204,7 @@ index 7ff4316..b1afb86 100644
          const uint64_t phase0 = SDL_GetPerformanceCounter();
          uint64_t latency_cycles_emu = latency_trace ? nds_frontend_latency::cycles() : 0;
          uint64_t worker_emu_begin=phase0, worker_emu_end=phase0;
-@@ -4393,7 +7343,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4393,7 +7356,9 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              if (((options.adaptive_screens & NDS_ADAPTIVE_TOP) || native_hd) && !direct_present)
                  top_pixels=nds_gpu2d_adaptive_framebuffer(0,&top_width);
              else if (direct_present) top_width=nds_gpu3d_output_width();
@@ -22149,7 +22215,7 @@ index 7ff4316..b1afb86 100644
                  bottom_pixels=nds_gpu2d_adaptive_framebuffer(1,&bottom_width);
              phase_adaptive_ticks+=SDL_GetPerformanceCounter()-adaptive_start;
              observe_top_black_bands(native_top,shown_frames);
-@@ -4417,12 +7369,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4417,12 +7382,18 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
                         blend_cache.blended[1].data(),
                         blend_cache.previous[1].size());
              const PresentationTicks synthetic_ticks = present_screens(
@@ -22170,7 +22236,7 @@ index 7ff4316..b1afb86 100644
              if (!synthetic_ticks.ok) {
                  compute_failed = true;
                  running = false;
-@@ -4440,18 +7398,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4440,18 +7411,32 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
              // extra present.
              SDL_PumpEvents();
          }
@@ -22205,7 +22271,7 @@ index 7ff4316..b1afb86 100644
  #if defined(NDS_HAVE_COMPUTE_RENDERER)
          if (cpu_handoff) {
              if (producer_pending) {
-@@ -4532,23 +7504,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4532,23 +7517,82 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          // fixed step per frame from the prebuffer level down to the steady
          // 63 ms target, shedding the extra startup latency over a couple of
          // seconds without ever forcing the queue down during a slow stretch.
@@ -22292,7 +22358,7 @@ index 7ff4316..b1afb86 100644
          }
          const uint64_t frame_drain_ticks =
              SDL_GetPerformanceCounter() - phase2;
-@@ -4620,17 +7651,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4620,17 +7664,54 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
          g_live_stats.now_ticks = counter;
          g_live_stats.freq = frequency;
          nds_diagnostics_maybe_write_performance_sample(g_live_stats);
@@ -22350,7 +22416,7 @@ index 7ff4316..b1afb86 100644
              SDL_SetWindowTitle(presentation.windows[0],
                                 top_title.c_str());
              if (presentation.separate) {
-@@ -4690,12 +7758,34 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
+@@ -4690,12 +7771,34 @@ int nds_run_interactive_frontend(const NdsFrontendOptions& initial_options) {
      nds_gpu2d_set_direct_present(false);
      nds_compute_host_stop();
  #endif
@@ -22385,7 +22451,7 @@ index 7ff4316..b1afb86 100644
      destroy_presentation(presentation);
      SDL_Quit();
      std::fprintf(stderr, "[sdl] closed after %llu presented frames\n",
-@@ -5053,3 +8143,46 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
+@@ -5053,3 +8156,46 @@ uint32_t nds_frontend_frame_digests(uint64_t from, uint32_t max,
      if (after - from > kFrameDigestRing) return 0;
      return copied;
  }
@@ -24932,10 +24998,10 @@ index 0000000..c8ad1dd
 +}
 diff --git a/runner/tests/dos_enhancements_test.cpp b/runner/tests/dos_enhancements_test.cpp
 new file mode 100644
-index 0000000..d325196
+index 0000000..13cabd8
 --- /dev/null
 +++ b/runner/tests/dos_enhancements_test.cpp
-@@ -0,0 +1,1553 @@
+@@ -0,0 +1,1573 @@
 +#undef NDEBUG
 +#include "dos_custom_music.h"
 +#include "dos_enhancements.h"
@@ -25173,6 +25239,15 @@ index 0000000..d325196
 +    assert(dos_scancode_display_name(kDosMouseBindMiddle) == "Mouse Mid");
 +    assert(dos_scancode_display_name(kDosMouseBindRight) == "Mouse Right");
 +    assert(dos_gamepad_binding_display_name(1) == "Pad South (A)");
++    assert(!dos_map_switch_button_available(0, kNdsDefaultPad));
++    assert(!dos_map_switch_button_available(5, kNdsDefaultPad)); // preserve SELECT
++    assert(dos_map_switch_button_available(8, kNdsDefaultPad));
++    assert(dos_map_switch_button_available(9, kNdsDefaultPad));
++    assert(!dos_map_switch_button_available(6, kNdsDefaultPad)); // GUIDE reserved
++    auto custom_pad = kNdsDefaultPad;
++    custom_pad[11] = 9;
++    assert(!dos_map_switch_button_available(9, custom_pad));
++    assert(dos_map_switch_button_available(5, custom_pad));
 +
 +    dos_clear_control_bindings(&p, &s, &g, &cg);
 +    assert(cg);
@@ -25231,6 +25306,7 @@ index 0000000..d325196
 +    out_set.ui_language = DosLanguage::PtBr;
 +    out_set.game_language = DosLanguage::PtBr;
 +    out_set.button_prompts = DosButtonPrompts::PlayStation;
++    out_set.map_switch_button = 9;
 +    NdsButtonBindings k1{}, k2{}, gp{};
 +    bool cg = false;
 +    dos_apply_control_preset(DosControlPreset::ModernWasd, &k1, &k2, &gp, &cg);
@@ -25292,8 +25368,18 @@ index 0000000..d325196
 +    assert(in_set.ui_language == DosLanguage::PtBr &&
 +           in_set.game_language == DosLanguage::PtBr);
 +    assert(in_set.button_prompts == DosButtonPrompts::PlayStation);
++    assert(in_set.map_switch_button == 9);
 +    assert(in_set.secondary_keyboard_bindings == k2);
 +
++    {
++        std::ofstream invalid(ini_path, std::ios::trunc);
++        invalid << "dos_map_switch_button=6\n";
++    }
++    DosEnhancementSettings invalid_set{};
++    assert(dos_load_settings_ini(ini_path.string(), nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
++                                 &invalid_set));
++    assert(invalid_set.map_switch_button == 0);
 +    std::filesystem::remove(ini_path);
 +}
 +

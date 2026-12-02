@@ -34,13 +34,18 @@ The old mod deltas must never return to the active tree or packages. No history 
 
 Enable existing non-release CI, feature-status and CodeQL on development PR/push, plus Advanced Quality on development pushes; retain action pins, minimal permissions and existing main-only release planning. Extend source clean-room guard to reject known ROM patch formats, case-insensitively. No new dependencies or workflows. Candidate CI and runtime tests are not yet executed in this audit; GitHub clone unavailable in this environment. No gameplay fixes or release publication. Review and record candidate results before merge.
 
-## 2026-12-02 evidence update
+## Reconciliation result
 
-### Consolidation evidence — 2026-12-02
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc` after CI, CodeQL, zizmor, Feature Status and Advanced Quality passed. The merge tree equals the reviewed candidate tree. Post-merge CI [46786983953](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983953), CodeQL [46786983200](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983200), Feature Status [46786983046](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983046) and Advanced Quality [46786983836](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983836) succeeded. No main commits missing. Main unchanged.
+
+## #81 candidate acceptance
+
+Use F1 > Controls > Swap screens (F3). Default Off; Back is unavailable while assigned to guest SELECT. L3/R3 are selectable only when free. Existing guest bindings, menu capture, and touch/Prime input take precedence. Only the connected primary controller's button-down dispatch can trigger the same action as F3. Test Xbox/PlayStation/Nintendo controllers, hold/release, remap conflict, reconnect, native layouts, full map return, and INI persistence. Windows runner compilation and 8/8 DoS CTest targets passed locally; physical gamepad QA stays open on #81.
+
+## Consolidation evidence — 2026-12-02
 
 - [x] PR #88 merged to development at `2213cca1c0932640b3b2b8524911471e9a134482`. Five ROM-free C++ source targets passed on the pinned upstream; all PR workflows and four post-merge workflows passed. [Native test evidence](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46856671759/job/143374928687).
-- [x] #73: independently recomputed SHA-256 of the published v1.4.0 ZIP and compared the sidecar, validated package allowlist, CRC, internal payload checksums, Windows binary headers, launcher startup paths, and exact tag manifest equality using the original release validator. [Read-only audit](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46857260587/job/143376937376). This does not prove reproducible build provenance, malware absence or a working launcher session.
-- [ ] PR #87 at `280eee53126d38b3240b99de55900d3d68e7d79a` passed all five workflows including the new C++ source gate ([CI](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46857057648)); keep draft until full Windows runner compilation and physical controller QA. #81 stays open.
-- [ ] #80/#72: real v1.4.0 intro reproduction and start-to-credits campaign QA remain open; synthetic fallback tests pass, but no runtime visual correction or Beta promotion is claimed.
+- [x] #73: independently recomputed SHA-256 of the published v1.4.0 ZIP and compared the sidecar, validated package allowlist, CRC, internal payload checksums, Windows binary headers, launcher startup paths, and exact tag manifest equality using the original release validator (`docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`, merged in PR #89).
+- [ ] PR #87 (`#81`) passed all five workflows including the new C++ source gate ([CI](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46857057648)) plus local Windows `nds_runner.exe` build and 8/8 DoS CTest targets; physical Xbox/PlayStation/Nintendo controller QA stays open on #81.
+- [ ] #80/#72: real v1.4.0 intro reproduction and start-to-credits campaign QA remain open; synthetic fallback tests pass, but no runtime visual correction or Beta promotion is claimed yet.
 - [ ] #73: perform clean Windows RecompLauncher installation, update/rollback and settings/save persistence checks on an authorized local ROM. No new release authorized.
-
