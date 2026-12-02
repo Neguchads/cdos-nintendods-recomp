@@ -2,7 +2,7 @@
 
 Generated from [quality/features.json](../quality/features.json). Do not edit this report directly.
 
-Baseline: `v1.4.0` / `f2e8f8a7d7531af1f17e0155ff5e68ac129dfbe2`. Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.
+Baseline: `v1.4.1` / `a31ef196b4e0958b110a3a092cda89c06253bd00`. Documentary inventory; no new runtime or CI test results claimed. Equal weight per registered requirement, not estimated effort.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/dashboard/project-status-dark.svg">

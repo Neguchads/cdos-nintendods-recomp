@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 (2026-12-02)
+
+### Fixed & Improved (PRs #87, #88, #89, #91, #92 — Issues #65, #73, #80, #81)
+- **Prologue Story Text Crawl 342×192 Widescreen Fix (#80):** added `nds_gpu2d_adaptive_wide_bg_eligible` in `gpu2d_window.h` + `gpu2d.cpp` so foreground overlay BGs with `(bgcnt & 3u) < prio3d` (`bgcnt[2] = 0x4E08 < prio3d = 1` inside `WIN0`) stay centered in native `256×192` composition without text clipping or right-margin VRAM artifacts, verified by `gpu2d_window_test` and live headless `342×192` captures (`DISPLAY-004` remains `beta` pending full Lost Village initial spawn audit & campaign playtest).
+- **Opt-In Controller Screen-Swap Shortcut (`Swap screens (F3)`, #81):** added `dos_map_switch_button` (`Off` / `Back` / `L3` / `R3`) under `F1 -> Controls`, invoking `swap_live_main_screen()` (`!runtime_menu_open()`, primary controller, conflict & hold guarded, keeping guest `SELECT` untouched when already assigned).
+- **Complete 8-Tab Responsive UI Card Migration (#65):** migrated all remaining 20 legacy `begin_section` blocks across **HD Graphics**, **Audio**, **Controls**, **Mods & Campaigns**, and **Performance & Dev** in `dos_imgui_menu.cpp` onto `dos_ui_begin_card` / `dos_ui_end_card` (`29` balanced cards across all `8` tabs, `0` legacy `begin_section` calls) with `same_line_if_fits`, dynamic text-width `same_line_if_button_fits`, and `responsive_w`.
+- **Release Integrity Audit, ROM-Free C++ CI & Docs Sync (#73):** added `tools/test_native_source.sh` on GitHub Actions CI, published `docs/qa/V1_4_0_DISTRIBUTION_AUDIT.md`, synchronized the homepage status SVG baseline (`quality/features.json` + `assets/dashboard/*.svg`), and updated `README` (`8` tabs), `ROADMAP.md`, `HANDOFF.md`, and `NOTAS.md`.
+
 ## 1.4.0 (2026-12-01)
 
 ### Added & Improved (PRs #82, #83, #84 — Issues #37, #65, #67, #72, #73)
