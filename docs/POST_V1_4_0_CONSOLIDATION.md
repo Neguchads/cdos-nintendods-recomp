@@ -33,3 +33,11 @@ The old mod deltas must never return to the active tree or packages. No history 
 ## CI and limitations
 
 Enable existing non-release CI, feature-status and CodeQL on development PR/push, plus Advanced Quality on development pushes; retain action pins, minimal permissions and existing main-only release planning. Extend source clean-room guard to reject known ROM patch formats, case-insensitively. No new dependencies or workflows. Candidate CI and runtime tests are not yet executed in this audit; GitHub clone unavailable in this environment. No gameplay fixes or release publication. Review and record candidate results before merge.
+
+## Reconciliation result
+
+PR #86 merged into development at `853ff9189d705d801fa25b089e9d6538483761fc` after CI, CodeQL, zizmor, Feature Status and Advanced Quality passed. The merge tree equals the reviewed candidate tree. Post-merge CI [46786983953](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983953), CodeQL [46786983200](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983200), Feature Status [46786983046](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983046) and Advanced Quality [46786983836](https://github.com/Neguchads/cdos-nintendods-recomp/actions/runs/46786983836) succeeded. No main commits missing. Main unchanged.
+
+## #81 candidate acceptance
+
+Use F1 > Controls > Swap screens (F3). Default Off; Back is unavailable while assigned to guest SELECT. L3/R3 are selectable only when free. Existing guest bindings, menu capture, and touch/Prime input take precedence. Only the connected primary controller's button-down dispatch can trigger the same action as F3. Test Xbox/PlayStation/Nintendo controllers, hold/release, remap conflict, reconnect, native layouts, full map return, and INI persistence. C++ tests are added but not executed here; the unified patch was checked structurally and applied in memory against the pinned frontend source. No runtime verification or release claim.

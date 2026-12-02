@@ -11,7 +11,7 @@
 ### Post-v1.4.0 consolidation — 2026-12-01 (proposed integration)
 
 - [x] Confirm the public v1.4.0 release, tag/main identity, published ZIP and GitHub asset SHA-256 metadata. Independent archive hashing and clean-install smoke testing remain open (#73).
-- [ ] Review the history-preserving reconciliation PR, validate its clean tree and CI, then merge into development only after approval. See [reconciliation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No direct main updates or force pushes.
+- [x] PR #86 merged into development (`853ff9189d705d801fa25b089e9d6538483761fc`) after all five PR workflows and four post-merge development workflows passed; no missing main commits. See [reconciliation audit](docs/POST_V1_4_0_CONSOLIDATION.md). No direct main updates or force pushes.
 - [ ] #80: reproduce the intro presentation defect on v1.4.0; retain native framing for scripted scenes and trace remaining enemy activation separately (#72).
 - [ ] #81: reuse the existing screen-focus action for an opt-in configurable controller binding; preserve guest SELECT and existing bindings, menu capture, persistence and F3 behavior. Test one action per press, conflict handling, reconnect and layout transitions.
 - [ ] #72: validate the campaign regression matrix (original aspect vs true widescreen, DX12/Vulkan, USA and authorized local PT-BR), including entities, HUD, dialogues, bosses, backgrounds and save interoperability. Keep widescreen Beta until evidence supports promotion.
