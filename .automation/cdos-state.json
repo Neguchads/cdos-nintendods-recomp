@@ -193,7 +193,7 @@
         "attempts": 1
       },
       "pr:prepare:save-guardian:835b47691271e4245f7cc8284913066aeb25a475": {
-        "status": "running",
+        "status": "verifying",
         "attempts": 1
       }
     },
