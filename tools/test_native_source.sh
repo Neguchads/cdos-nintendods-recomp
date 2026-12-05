@@ -31,7 +31,7 @@ run_test() {
   "$out/$name"
   printf 'PASS %s\n' "$name"
 }
-run_test title_patches_test "$src/title_patches.cpp"
+run_test title_patches_test "$src/title_patches.cpp" "$src/dos_wide_logger.cpp"
 run_test screen_layout_test
 run_test battery_save_test "$src/battery_save.cpp"
 run_test dos_nds_rom_audit_test "$src/dos_nds_rom_audit.cpp"
