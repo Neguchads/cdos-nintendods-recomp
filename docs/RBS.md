@@ -22,7 +22,7 @@ Release Please manages version/changelog PRs only; no empty stable release is cr
 After reviewing the ZIP, source, dependencies, licenses, and local test results:
 ```powershell
 gh auth login
-.\.venv\Scripts\python.exe tools/rbs_publish.py "dist/NAME-Windows-x64.zip" --confirm-draft
+.\.venv\Scripts\python.exe tools/rbs_publish.py "dist/NAME-Windows-x64.zip" --confirm-draft --save-qa "LOCAL-REVIEWED-SAVE-QA.json"
 ```
 This explicitly creates a draft, not a published release. Check notes, tag, ZIP/checksum, and mark test versions pre-release. Publish manually. The receipt is local evidence, not a cryptographic attestation or malware scan. The binary is baseline x86-64 at the runner CMake flag level; test on other CPUs and clean Windows before a stable release.
 
@@ -33,3 +33,7 @@ Public GitHub Actions run Python/manifest/clean-room checks and the synthetic RB
 
 ## Recommended branch governance
 Require existing CI checks after they succeed on the infrastructure PR, require review, prohibit force pushes, use a maintainer-only release process. Configure in repository Settings > Rules > Rulesets. Never run public fork PRs on a personal runner.
+
+## Save compatibility release gate (candidate)
+
+The publisher requires a local reviewed save QA receipt bound to the candidate commit, version, exact ZIP SHA-256 and latest published stable version. Use [the receipt example](../quality/save_compatibility_receipt.example.json) and [acceptance contract](SAVE_COMPATIBILITY.md); pending template values cannot pass. Human verification and the existing release approval remain mandatory; never upload player saves or publish manually to circumvent the gate.
