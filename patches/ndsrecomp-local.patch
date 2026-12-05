@@ -6605,10 +6605,10 @@ index 0000000000000000000000000000000000000000..0127d17c0a82467a1edfd576cb368c01
 +DosCustomMusicStatus dos_custom_music_status();
 diff --git a/runner/src/dos_debug_capture.cpp b/runner/src/dos_debug_capture.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..25ec1f295c0b46ffe52358408a5dda9ab50554b2
+index 0000000000000000000000000000000000000000..e36d7eb9784e87dd9e2313a2a5697d99c357252a
 --- /dev/null
 +++ b/runner/src/dos_debug_capture.cpp
-@@ -0,0 +1,456 @@
+@@ -0,0 +1,457 @@
 +#include "dos_debug_capture.h"
 +
 +#include "dos_wide_logger.h"
@@ -6712,6 +6712,7 @@ index 0000000000000000000000000000000000000000..25ec1f295c0b46ffe52358408a5dda9a
 +    FLAG(want_wide);
 +    FLAG(wide_active);
 +    FLAG(wide_ui);
++    FLAG(stretch_native);
 +    FLAG(centered_native);
 +    FLAG(bg2_wrap_256);
 +    FIELD(forced_wrap_mask);
@@ -22265,10 +22266,10 @@ index 0000000000000000000000000000000000000000..52f47cbff9cd267476a887ff611e7954
 +void dos_ui_draw_footer_bar(DosButtonPrompts family, DosLanguage lang);
 diff --git a/runner/src/dos_wide_logger.cpp b/runner/src/dos_wide_logger.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..0572b5e0940fc0fe0446c7e189db411e668a6b85
+index 0000000000000000000000000000000000000000..d4ff9601c6e41666b56708364c2e149e0f47abd0
 --- /dev/null
 +++ b/runner/src/dos_wide_logger.cpp
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,198 @@
 +#include "dos_wide_logger.h"
 +#include <filesystem>
 +#include <iomanip>
@@ -22328,7 +22329,7 @@ index 0000000000000000000000000000000000000000..0572b5e0940fc0fe0446c7e189db411e
 +void DosWideLogger::write_csv_header() {
 +    csv_ << "frame,timestamp_ms,game_mode,room_ptr,room_width_screens,"
 +         << "cam_min_x,cam_max_x,wide_enabled,preflight_ok,ov000_preflight_ok,"
-+         << "want_wide,wide_active,wide_ui,centered_native,bg2_wrap_256,forced_wrap_mask,"
++         << "want_wide,wide_active,wide_ui,stretch_native,centered_native,bg2_wrap_256,forced_wrap_mask,"
 +         << "ov000_cull1,ov000_cull2,ov000_cull3,ov000_water_fill,ov000_water_wave,"
 +         << "arm9_ortho_left,arm9_ortho_right,arm9_aspect,"
 +         << "anom_preflight,anom_culling,anom_camera,anom_prologue,anom_water\n";
@@ -22367,6 +22368,7 @@ index 0000000000000000000000000000000000000000..0572b5e0940fc0fe0446c7e189db411e
 +         << (entry.want_wide ? 1 : 0) << ","
 +         << (entry.wide_active ? 1 : 0) << ","
 +         << (entry.wide_ui ? 1 : 0) << ","
++         << (entry.stretch_native ? 1 : 0) << ","
 +         << (entry.centered_native ? 1 : 0) << ","
 +         << (entry.bg2_wrap_256 ? 1 : 0) << ","
 +         << static_cast<unsigned>(entry.forced_wrap_mask) << ","
@@ -22404,7 +22406,7 @@ index 0000000000000000000000000000000000000000..0572b5e0940fc0fe0446c7e189db411e
 +        write_anomaly(e.frame, e.game_mode, type, detail);
 +        return true;
 +    };
-+    const bool wide_room = e.want_wide && !e.wide_ui;
++    const bool wide_room = e.want_wide && !e.stretch_native;
 +    if (e.wide_enabled && !e.preflight_ok && !e.anomaly_preflight_fail) {
 +        e.anomaly_preflight_fail = report("PREFLIGHT_FAIL", "ARM9 preflight mismatch while wide enabled");
 +    }
@@ -22469,10 +22471,10 @@ index 0000000000000000000000000000000000000000..0572b5e0940fc0fe0446c7e189db411e
 \ No newline at end of file
 diff --git a/runner/src/dos_wide_logger.h b/runner/src/dos_wide_logger.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..15644315857cd827226824d9159a5f97fe7750f5
+index 0000000000000000000000000000000000000000..166da927c71b65d7ed8958e2087a39400949cf2b
 --- /dev/null
 +++ b/runner/src/dos_wide_logger.h
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,94 @@
 +#pragma once
 +
 +#include <cstdint>
@@ -22498,6 +22500,7 @@ index 0000000000000000000000000000000000000000..15644315857cd827226824d9159a5f97
 +    bool ov000_preflight_ok;
 +    bool want_wide;
 +    bool wide_ui;
++    bool stretch_native;
 +    bool wide_active;
 +    bool centered_native;
 +    bool bg2_wrap_256;
@@ -22568,7 +22571,7 @@ index 0000000000000000000000000000000000000000..15644315857cd827226824d9159a5f97
 +}
 \ No newline at end of file
 diff --git a/runner/src/frontend.cpp b/runner/src/frontend.cpp
-index 7ff4316ef3d85cb23b5dc706d74920c6f437c96f..ae9c0b6688e33c388b3116969f1b3a260e0d31bb 100644
+index 7ff4316ef3d85cb23b5dc706d74920c6f437c96f..22c4f4dacc614d4261f64fc95a97e6e8d89c84a9 100644
 --- a/runner/src/frontend.cpp
 +++ b/runner/src/frontend.cpp
 @@ -14,18 +14,29 @@
@@ -23961,7 +23964,7 @@ index 7ff4316ef3d85cb23b5dc706d74920c6f437c96f..ae9c0b6688e33c388b3116969f1b3a26
 +}
 +
 +int bottom_touch_source_width(const FrontendPresentation& presentation) {
-+    return nds_title_patches_dos_wide_ui() ? kScreenWidth : presentation.screen_widths[1];
++    return nds_title_patches_dos_stretch_native() ? kScreenWidth : presentation.screen_widths[1];
 +}
 +
 +void sync_touch_geometry(const FrontendPresentation& presentation,
@@ -30039,7 +30042,7 @@ index 1762e250cac130d4f9da1290c76c63365982caad..b0920536e91264473d5c917ab1ebd051
 +    return true;
 +}
 diff --git a/runner/src/gpu2d.cpp b/runner/src/gpu2d.cpp
-index 07f4fdb9e86cba61588a5d4094a95e3cb99a14ac..dff672f958413aa41f4a984af47f4e20e3a718e5 100644
+index 07f4fdb9e86cba61588a5d4094a95e3cb99a14ac..94d3c23c3ba28818c1cc89aca29b32f445923b2f 100644
 --- a/runner/src/gpu2d.cpp
 +++ b/runner/src/gpu2d.cpp
 @@ -8,6 +8,7 @@
@@ -30339,7 +30342,7 @@ index 07f4fdb9e86cba61588a5d4094a95e3cb99a14ac..dff672f958413aa41f4a984af47f4e20
                          adaptive.data() + y * output_width + extra);
          return adaptive.data();
      };
-+    if (output_width > 256 && nds_title_patches_dos_wide_ui()) {
++    if (output_width > 256 && nds_title_patches_dos_stretch_native()) {
 +        for (int y = 0; y < 192; ++y) {
 +            for (int x = 0; x < output_width; ++x) {
 +                adaptive[y * output_width + x] =
@@ -30434,7 +30437,7 @@ index 088a6ea3418a573960bb9a5d575bb863e1349d71..e0d573aa9cb6d3d132ea9d9050fa03b6
  // source columns or scrolls fall back to the seam stretch / live scroll.
  struct NdsGpu2dHudGap;
 diff --git a/runner/src/gpu2d_window.h b/runner/src/gpu2d_window.h
-index c302bea3199a478e9f1fdc0f7c2a196c0d959ced..4443062553dc194dada46ccb398f53cefcdedd04 100644
+index c302bea3199a478e9f1fdc0f7c2a196c0d959ced..46e0d64e8238ee9e2068575a79a5bd3e3cdd6ca3 100644
 --- a/runner/src/gpu2d_window.h
 +++ b/runner/src/gpu2d_window.h
 @@ -157,3 +157,22 @@ constexpr uint32_t nds_gpu2d_hd_window_metadata(uint8_t mask) {
@@ -30456,7 +30459,7 @@ index c302bea3199a478e9f1fdc0f7c2a196c0d959ced..4443062553dc194dada46ccb398f53ce
 +    return wrap_256 || ((bgcnt & 0x4000u) != 0u);
 +}
 +
-+// Inverse horizontal mapping for a fully composed 256-pixel menu.
++// Inverse horizontal mapping for a fully composed 256-pixel scene.
 +constexpr int nds_gpu2d_wide_ui_source_x(int x, int width) {
 +    return ((2 * x + 1) * 256) / (2 * width);
 +}
@@ -36345,10 +36348,10 @@ index ada4dd1b501f373b212ac4d321a202d29ca783e9..af2214c9f5b2f55e2c6dd3f116f6a0d8
  
  struct BusRegion {
 diff --git a/runner/src/title_patches.cpp b/runner/src/title_patches.cpp
-index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec182cb32c 100644
+index fa8d947b623c1788142d0f51bd1a6f4d2316e084..902e3c49e10cc099e12fd1009c29a4dadefcabff 100644
 --- a/runner/src/title_patches.cpp
 +++ b/runner/src/title_patches.cpp
-@@ -1,625 +1,1074 @@
+@@ -1,625 +1,1106 @@
 -#include "title_patches.h"
 -
 -#include <cmath>
@@ -37108,6 +37111,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +constexpr uint32_t kDosStatePtrAddr = 0x0208AC20u;
 +constexpr uint32_t kDosExpectedStatePtr = 0x020C07E0u;
 +constexpr uint32_t kDosGameModeAddr = 0x020C07E8u;  // 0x01=prologue, 0x02=live gameplay, 0x0A=pause/submenus
++constexpr uint32_t kDosCurrentRoomMetadataAddr = 0x020F6E14u;
 +constexpr uint32_t kDosRoomHeaderPtrAddr = 0x020F75A8u;
 +constexpr uint32_t kDosBgLayerStride = 0x70u;
 +constexpr uint32_t kDosBgLayerWrapXOffset = 0x51u;
@@ -37124,7 +37128,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +bool g_dos_wide_active = false;
 +bool g_dos_wide_hud_edge_anchored = true;
 +bool g_dos_adaptive_centered_native = false;
-+std::atomic<bool> g_dos_wide_ui{false};
++std::atomic<bool> g_dos_stretch_native{false};
 +bool g_logged_dos_wide_active = false;
 +bool g_logged_dos_wide_preflight_fail = false;
 +uint8_t g_dos_forced_wrap_mask = 0u;
@@ -37239,6 +37243,37 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +    return true;
 +}
 +
++// ACVE room metadata points to the layer list (+8) and entity list (+20).
++// Validate the layer against the compositor's room pointer before classifying
++// the entities. A stale room pointer or incomplete list keeps the native mode.
++bool dos_narrow_room_can_fill_wide(uint32_t layer_header) {
++    uint32_t metadata = 0, layers = 0, primary_layer = 0, entities = 0;
++    constexpr uint32_t kMainRamEnd = 0x02400000u;
++    if (!read_main_ram_word(kDosCurrentRoomMetadataAddr, &metadata) ||
++        metadata < kMainRamBase || metadata > kMainRamEnd - 24u ||
++        !read_main_ram_word(metadata + 8u, &layers) ||
++        layers < kMainRamBase || layers > kMainRamEnd - 16u ||
++        !read_main_ram_word(layers + 12u, &primary_layer) || primary_layer != layer_header ||
++        !read_main_ram_word(metadata + 20u, &entities) ||
++        entities < kMainRamBase || entities >= kMainRamEnd) return false;
++
++    constexpr uint32_t kEntitySize = 12u;
++    constexpr uint32_t kMaxRoomEntities = 256u;
++    constexpr uint8_t kEnemyEntityType = 1u;
++    for (uint32_t i = 0; i < kMaxRoomEntities; ++i, entities += kEntitySize) {
++        int16_t x = 0;
++        uint8_t type = 0, subtype = 0;
++        if (entities > kMainRamEnd - kEntitySize || !read_main_ram16(entities, &x))
++            return false;
++        if (x == 0x7FFF) return true;
++        if (!read_main_ram8(entities + 5u, &type) || !read_main_ram8(entities + 6u, &subtype))
++            return false;
++        if (type == kEnemyEntityType && subtype >= 0x65u && subtype <= 0x75u)
++            return false;
++    }
++    return false;
++}
++
 +void patch_dos_true_widescreen() {
 +    uint32_t state_ptr = 0;
 +    uint8_t game_mode = 0;
@@ -37286,18 +37321,17 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +        }
 +    }
 +
-+    // Widescreen ativo em:
-+    // - Gameplay (0x02): só em sala multi-screen (comportamento original)
-+    // - Menu (0x0A): sempre, sem precisar de room
-+    // - Title/File Select (outros modes): sempre, sem room
-+    // - Prólogo (0x01): NUNCA (centralizado nativo)
-+    const bool want_wide =
-+        g_dos_wide_enabled && preflight_ok && nds_gpu3d_output_width() == kDosWideWidth &&
-+        (in_menu || in_title_or_file_select || (live_gameplay && multi_screen_room));
-+
-+    // Compose menu layers on the native LCD grid before expanding the image.
-+    const bool wide_ui = want_wide && (in_menu || in_title_or_file_select);
-+    const bool wide_room = want_wide && !wide_ui;
++    const bool wide_enabled =
++        g_dos_wide_enabled && preflight_ok && nds_gpu3d_output_width() == kDosWideWidth;
++    const bool wide_ui = wide_enabled && (in_menu || in_title_or_file_select);
++    const bool wide_room = wide_enabled && live_gameplay && multi_screen_room;
++    // Ordinary rooms one LCD wide, including save rooms, keep native guest
++    // coordinates and fill the output with the composed image.
++    const bool wide_narrow_room =
++        wide_enabled && live_gameplay && has_room && width_screens == 1u &&
++        dos_narrow_room_can_fill_wide(room_ptr);
++    const bool stretch_native = wide_ui || wide_narrow_room;
++    const bool want_wide = wide_room || stretch_native;
 +
 +    if (preflight_ok) {
 +        for (size_t i = 0; i < kSiteCount; ++i) {
@@ -37405,7 +37439,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +    }
 +
 +    g_dos_wide_active = want_wide;
-+    g_dos_wide_ui = wide_ui;
++    g_dos_stretch_native = stretch_native;
 +    g_dos_adaptive_centered_native =
 +        !want_wide && nds_gpu3d_output_width() == kDosWideWidth;
 +    nds_gpu3d_set_guest_wide_projection(wide_room);
@@ -37456,6 +37490,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +    log_entry.ov000_preflight_ok = ov_preflight_ok;
 +    log_entry.want_wide = want_wide;
 +    log_entry.wide_ui = wide_ui;
++    log_entry.stretch_native = stretch_native;
 +    log_entry.wide_active = g_dos_wide_active;
 +    log_entry.centered_native = g_dos_adaptive_centered_native;
 +    log_entry.bg2_wrap_256 = bg2_wrap_256;
@@ -37872,7 +37907,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +                                               uint16_t adaptive_width,
 +                                               bool matching_title) {
 +    g_dos_wide_title = matching_title;
-+    if (!matching_title) g_dos_wide_ui = false;
++    if (!matching_title) g_dos_stretch_native = false;
 +    g_dos_wide_enabled = enabled && matching_title && adaptive_width == kDosWideWidth;
 +    if (!g_dos_wide_enabled) {
 +        g_dos_wide_active = false;
@@ -37886,13 +37921,13 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +    }
 +}
 +
-+bool nds_title_patches_dos_wide_ui() {
-+    return g_dos_wide_ui;
++bool nds_title_patches_dos_stretch_native() {
++    return g_dos_stretch_native;
 +}
 +
 +void nds_title_patches_set_dos_wide_hud_mode(bool edge_anchored) {
 +    g_dos_wide_hud_edge_anchored = edge_anchored;
-+    if (g_dos_wide_active && !g_dos_wide_ui) {
++    if (g_dos_wide_active && !g_dos_stretch_native) {
 +        nds_gpu2d_set_adaptive_dos_mode(true, g_dos_wide_hud_edge_anchored);
 +    }
 +}
@@ -38049,7 +38084,7 @@ index fa8d947b623c1788142d0f51bd1a6f4d2316e084..a08ad219bbf47912d0bbaf87fa5292ec
 +    if (g_dos_wide_title) patch_dos_true_widescreen();
 +}
 diff --git a/runner/src/title_patches.h b/runner/src/title_patches.h
-index 1fa436299e063870bd1a47fec48de4bb98cb024e..95cc023c6683b525f2ac17f80fde08a57c150343 100644
+index 1fa436299e063870bd1a47fec48de4bb98cb024e..029a9f6188e56938bdd64670a8df2393c70ad74b 100644
 --- a/runner/src/title_patches.h
 +++ b/runner/src/title_patches.h
 @@ -37,5 +37,17 @@ bool nds_title_patches_mph_local_morph_ball();
@@ -38064,7 +38099,7 @@ index 1fa436299e063870bd1a47fec48de4bb98cb024e..95cc023c6683b525f2ac17f80fde08a5
 +                                               bool matching_title = true);
 +void nds_title_patches_set_dos_wide_hud_mode(bool edge_anchored);
 +bool nds_title_patches_dos_adaptive_centered_native();
-+bool nds_title_patches_dos_wide_ui();
++bool nds_title_patches_dos_stretch_native();
 +bool nds_title_patches_dos_true_widescreen_active();
 +bool nds_title_patches_dos_in_game_menu();
 +bool nds_title_patches_dos_minimap_focus(int* out_x, int* out_y);
@@ -40220,7 +40255,7 @@ index cb1958900f958d5278e21c677515e2993494e042..b14c3eeb0ebff0b61338fee123601f29
      return 0;
  }
 diff --git a/runner/tests/gpu2d_window_test.cpp b/runner/tests/gpu2d_window_test.cpp
-index 518939543f6bc266e6064b5d738a1d817b75a565..a1b56f062175749c6ae05a570835a0aa197a6b7f 100644
+index 518939543f6bc266e6064b5d738a1d817b75a565..7a984c84b9e2c061e01cdc5bfb2fb3cefa6f01a1 100644
 --- a/runner/tests/gpu2d_window_test.cpp
 +++ b/runner/tests/gpu2d_window_test.cpp
 @@ -5,6 +5,7 @@
@@ -40252,7 +40287,7 @@ index 518939543f6bc266e6064b5d738a1d817b75a565..a1b56f062175749c6ae05a570835a0aa
  }
  bool nds_title_patches_mph_adaptive_centered_native() { return false; }
 +bool nds_title_patches_dos_adaptive_centered_native() { return false; }
-+bool nds_title_patches_dos_wide_ui() { return false; }
++bool nds_title_patches_dos_stretch_native() { return false; }
  void nds_gpu3d_set_render_xpos(uint16_t) {}
  
  bool test_direct_window_scanline_latch() {
@@ -40444,7 +40479,7 @@ index 9b27be2b6be3e1973b36f10d87141bdaab109cce..a998fb79ad1472bab3beb621b276c4b0
 +    assert(std::fabs(scaled_c3.h - 256.0f) < 0.01f);
  }
 diff --git a/runner/tests/title_patches_test.cpp b/runner/tests/title_patches_test.cpp
-index bf18ccb83fb7e361ab5427155c4edf2a5a808034..b9ce8da54d945d23a22c58aa3cf6cf9f2078681b 100644
+index bf18ccb83fb7e361ab5427155c4edf2a5a808034..6a878a6e989f9af673ca23cf1f101cfea0109101 100644
 --- a/runner/tests/title_patches_test.cpp
 +++ b/runner/tests/title_patches_test.cpp
 @@ -66,11 +66,21 @@ bool unchanged(uint32_t addr) {
@@ -40486,7 +40521,7 @@ index bf18ccb83fb7e361ab5427155c4edf2a5a808034..b9ce8da54d945d23a22c58aa3cf6cf9f
  bool test_mkds_object_clipping() {
      constexpr uint32_t camera = 0x02300000u;
      constexpr uint32_t planes = 0x0217B550u;
-@@ -619,5 +635,151 @@ int main() {
+@@ -619,5 +635,180 @@ int main() {
          }
      }
  
@@ -40620,10 +40655,39 @@ index bf18ccb83fb7e361ab5427155c4edf2a5a808034..b9ce8da54d945d23a22c58aa3cf6cf9f
 +                 read32(0x021BECA8u) == 0xE3A03C01u &&
 +                 read32(0x021BEDACu) == 0xE354000Au))
 +        return 61;
++    // A save entity in an ordinary one-screen room keeps guest rendering
++    // native while the finished pixels fill the wide viewport.
++    write32(0x020F6E14u, 0x02100100u);
++    write32(0x02100108u, 0x02100200u);
++    write32(0x0210020Cu, 0x02100000u);
++    write32(0x02100114u, 0x02100300u);
++    write8(0x02100000u, 1u);
++    write8(0x02100305u, 2u);
++    write8(0x02100306u, 0x30u);
++    write16(0x0210030Cu, 0x7FFFu);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_true_widescreen_active()) ||
++        !require(read32(0x020083ECu) == kArm9Native[0].second)) return 70;
++
++    // The same one-screen bounds can belong to a real boss room.
++    write8(0x02100305u, 1u);
++    write8(0x02100306u, 0x65u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native())) return 71;
++
++    // An unknown room must never inherit the previous room's classification.
++    write32(0x0210020Cu, 0x02104000u);
++    write8(0x02100305u, 2u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native())) return 72;
++
 +    // Pause may retain a camera-locked room. Its 2D menu still fills wide.
 +    write8(0x020C07E8u, 0x0Au);
 +    nds_title_patches_start_frame();
-+    if (!require(nds_title_patches_dos_wide_ui()) ||
++    if (!require(nds_title_patches_dos_stretch_native()) ||
 +        !require(!nds_title_patches_dos_adaptive_centered_native())) return 66;
 +    for (const auto& [addr, word] : kArm9Native)
 +        if (!require(read32(addr) == word)) return 67;
@@ -40632,14 +40696,14 @@ index bf18ccb83fb7e361ab5427155c4edf2a5a808034..b9ce8da54d945d23a22c58aa3cf6cf9f
 +    write8(0x020C07E8u, 0x03u);
 +    write32(0x020F75A8u, 0u);
 +    nds_title_patches_start_frame();
-+    if (!require(nds_title_patches_dos_wide_ui())) return 68;
++    if (!require(nds_title_patches_dos_stretch_native())) return 68;
 +    nds_title_patches_set_dos_true_widescreen(false, 256u, false);
-+    if (!require(!nds_title_patches_dos_wide_ui())) return 69;
++    if (!require(!nds_title_patches_dos_stretch_native())) return 69;
 +
      return 0;
  }
 diff --git a/runner/tests/video_savestate_test_stubs.cpp b/runner/tests/video_savestate_test_stubs.cpp
-index 0fe77fde65321f7616b6b8b9e38e5e35d44999cd..58ae1e634591e1e7a7b15296e3acc36b228b8c0f 100644
+index 0fe77fde65321f7616b6b8b9e38e5e35d44999cd..7b8211eeed00588fad9abf57122552cc4aed1ad7 100644
 --- a/runner/tests/video_savestate_test_stubs.cpp
 +++ b/runner/tests/video_savestate_test_stubs.cpp
 @@ -21,6 +21,8 @@ void nds_dma_trigger(int, unsigned) {}
@@ -40647,7 +40711,7 @@ index 0fe77fde65321f7616b6b8b9e38e5e35d44999cd..58ae1e634591e1e7a7b15296e3acc36b
  void scheduler_terminal_halt_all(const char*) {}
  bool nds_title_patches_mph_adaptive_centered_native() { return false; }
 +bool nds_title_patches_dos_adaptive_centered_native() { return false; }
-+bool nds_title_patches_dos_wide_ui() { return false; }
++bool nds_title_patches_dos_stretch_native() { return false; }
  void nds_title_patches_projection_begin() {}
  // This fixture renders synchronously and has no frontend producer thread.
  bool nds_cpu_render_on_worker() { return false; }
