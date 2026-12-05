@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "version": "",
+  "commit": "",
+  "archive_sha256": "",
+  "previous_release": "v1.4.1",
+  "reviewer": "",
+  "date": "",
+  "checks": {
+    "previous_stable_battery_saves": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "oldest_supported_direct_upgrade": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "standalone_same_folder": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "standalone_new_folder": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "launcher_update": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "profile_isolation": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "invalid_save_preserved": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "savestate_safe_rejection": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    },
+    "backup_restore_rollback": {
+      "result": "pending",
+      "environment": "",
+      "procedure": "",
+      "observed": "",
+      "evidence": ""
+    }
+  }
+}

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from rbs_artifact import validate
+from save_release_guard import verify_release_evidence
 
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "Neguchads/cdos-nintendods-recomp"
@@ -50,6 +51,7 @@ def main():
     p.add_argument("--confirm-draft", action="store_true", required=True)
     p.add_argument("--autoverify-core", type=Path, help="Reviewed NAVI Core checkout for optional final stable package lookup")
     p.add_argument("--confirm-public-noncommercial", action="store_true", help="Authorize public non-commercial hash lookup only")
+    p.add_argument("--save-qa", type=Path, required=True, help="Human-reviewed exact-archive save compatibility receipt")
     a = p.parse_args()
     if bool(a.autoverify_core) != a.confirm_public_noncommercial:
         p.error("Both AutoVerify opt-in flags are required together")
@@ -80,6 +82,14 @@ def main():
             p.error("stable draft requires current official main")
         if json.loads((ROOT/".release-please-manifest.json").read_text())["."] != tag[1:]:
             p.error("stable version must match the merged Release Please manifest")
+    try:
+        save_qa = json.loads(a.save_qa.read_text(encoding="utf-8"))
+        verify_release_evidence(save_qa, tag, commit, actual)
+        previous = out("gh", "api", "repos/" + REPO + "/releases/latest", "--jq", ".tag_name")
+        if save_qa["previous_release"] != previous:
+            raise ValueError("receipt does not cover the current published stable release")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:
+        p.error("Save compatibility gate blocked draft: " + str(exc))
     # GitHub verifies the target SHA when publishing the draft.
     checksum = archive.with_name(archive.name+".sha256")
     checksum.write_text(f"{actual}  {archive.name}\n",encoding="ascii")

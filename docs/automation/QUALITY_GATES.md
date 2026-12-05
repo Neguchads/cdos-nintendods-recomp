@@ -18,3 +18,7 @@ Every promotion targets development only. Record the exact candidate head, lates
 ## v1.1 evidence and execution gates
 
 Require live state lease ownership, unexpired lease, closed circuit, reserved slot (used <= 3), unique task key, and current target base/head before mutations. Require successful exact-head checks and applicable merge candidate evidence; missing results are not green. Human QA evidence must identify reviewer, exact tested SHA or artifact digest, environment, date, test procedure and result. Existing #87 merge predates verified physical acceptance and is a documented deviation, not a waiver; do not revert automatically or promote. A stale or ambiguous write stops promotions and enters recovery. [Operational protocol](OPERATIONAL_PROTOCOL.md).
+
+## Save compatibility gate (candidate; required on adoption)
+
+Before every release draft/publication, verify stable battery-save and profile paths, retention declarations, the 8192-byte EEPROM contract, ROM-free regression results and actual human-tested upgrade/rollback matrix tied to exact candidate SHA and ZIP SHA-256. Missing, failed or stale evidence blocks publication; preserve old data and no automatic savestate compatibility claims. Require the existing Automata lease, reservation, independent-review/human acceptance and security/licensing gates. Do not use real player save files in CI or commit them. Existing main and release permissions are unchanged. See [Save Compatibility Guardian](../SAVE_COMPATIBILITY.md).
