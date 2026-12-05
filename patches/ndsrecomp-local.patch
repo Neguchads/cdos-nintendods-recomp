@@ -17827,10 +17827,10 @@ index ada4dd1..af2214c 100644
  
  struct BusRegion {
 diff --git a/runner/src/title_patches.cpp b/runner/src/title_patches.cpp
-index fa8d947..5ea16a3 100644
+index fa8d947..3c6fc8c 100644
 --- a/runner/src/title_patches.cpp
 +++ b/runner/src/title_patches.cpp
-@@ -1,625 +1,1053 @@
+@@ -1,625 +1,1060 @@
 -#include "title_patches.h"
 -
 -#include <cmath>
@@ -18727,13 +18727,14 @@ index fa8d947..5ea16a3 100644
 +        state_ptr == kDosExpectedStatePtr &&
 +        read_main_ram8(kDosGameModeAddr, &game_mode);
 +    const bool live_gameplay = state_ok && (game_mode == 0x02u);
-+    const bool in_room_or_pause =
-+        state_ok && (game_mode == 0x02u || game_mode == 0x0Au);
++    const bool in_menu = state_ok && (game_mode == 0x0Au);
++    const bool in_gameplay_or_menu = state_ok && (game_mode == 0x02u || game_mode == 0x0Au);
++    const bool in_title_or_file_select = state_ok && (game_mode != 0x01u && game_mode != 0x02u && game_mode != 0x0Au);
 +
 +    uint32_t room_ptr = 0;
 +    uint8_t width_screens = 0;
 +    const bool has_room =
-+        in_room_or_pause &&
++        in_gameplay_or_menu &&
 +        read_main_ram_word(kDosRoomHeaderPtrAddr, &room_ptr) &&
 +        room_ptr >= kMainRamBase && room_ptr < 0x02400000u &&
 +        read_main_ram8(room_ptr, &width_screens) &&
@@ -18741,10 +18742,10 @@ index fa8d947..5ea16a3 100644
 +    int16_t cur_min_x = 0;
 +    int16_t cur_max_x = 0;
 +    const bool cam_bounds_ok =
-+        in_room_or_pause &&
++        in_gameplay_or_menu &&
 +        read_main_ram16(kDosCamMinXAddr, &cur_min_x) &&
 +        read_main_ram16(kDosCamMaxXAddr, &cur_max_x);
-+    // Salas de chefe travadas em 1 tela têm cam_max_x <= cam_min_x mesmo dentro de salas 2+ telas.
++    // Salas de chefe travadas em 1 tela têm cam_max_x <= cur_min_x mesmo dentro de salas 2+ telas.
 +    const bool camera_locked_one_screen =
 +        cam_bounds_ok && (cur_max_x <= cur_min_x);
 +    const bool multi_screen_room =
@@ -18765,9 +18766,14 @@ index fa8d947..5ea16a3 100644
 +        }
 +    }
 +
++    // Widescreen ativo em:
++    // - Gameplay (0x02): só em sala multi-screen (comportamento original)
++    // - Menu (0x0A): sempre, sem precisar de room
++    // - Title/File Select (outros modes): sempre, sem room
++    // - Prólogo (0x01): NUNCA (centralizado nativo)
 +    const bool want_wide =
-+        g_dos_wide_enabled && preflight_ok && live_gameplay &&
-+        multi_screen_room && nds_gpu3d_output_width() == kDosWideWidth;
++        g_dos_wide_enabled && preflight_ok && nds_gpu3d_output_width() == kDosWideWidth &&
++        (in_menu || in_title_or_file_select || (live_gameplay && multi_screen_room));
 +
 +    if (preflight_ok) {
 +        for (size_t i = 0; i < kSiteCount; ++i) {
@@ -18886,7 +18892,8 @@ index fa8d947..5ea16a3 100644
 +
 +    if (want_wide && !g_logged_dos_wide_active) {
 +        std::fprintf(stderr,
-+                     "[dos-wide] true 2D widescreen 342x192 active (room width=%u screens)\n",
++                     "[dos-wide] true 2D widescreen 342x192 active (mode=0x%02X room width=%u screens)\n",
++                     static_cast<unsigned>(game_mode),
 +                     static_cast<unsigned>(width_screens));
 +        g_logged_dos_wide_active = true;
 +    }
