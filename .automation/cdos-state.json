@@ -4,37 +4,10 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": {
-    "owner": "maintainer-save-guardian-20261205T160748Z",
-    "acquired_at": "2026-12-05T16:07:48Z",
-    "expires_at": "2026-12-05T17:07:48Z"
-  },
-  "run": {
-    "id": "maintainer-save-guardian-20261205T160748Z",
-    "kind": "maintenance",
-    "used": 1,
-    "limit": 3,
-    "started_at": "2026-12-05T16:07:48Z",
-    "in_flight": {
-      "key": "pr:prepare:save-guardian:835b47691271e4245f7cc8284913066aeb25a475",
-      "repository": "Neguchads/cdos-nintendods-recomp",
-      "module": "pr_consolidation",
-      "kind": "reconcile",
-      "risk": "distribution",
-      "priority": 1,
-      "dependencies": [],
-      "target": "Prepare Save Compatibility Guardian draft PR only",
-      "branch": "development",
-      "head": "835b47691271e4245f7cc8284913066aeb25a475",
-      "base": "835b47691271e4245f7cc8284913066aeb25a475",
-      "due_at": "2026-12-05T16:07:48Z",
-      "started_at": "2026-12-05T16:08:26Z",
-      "expected_outcome": "reconcile",
-      "rollback": "835b47691271e4245f7cc8284913066aeb25a475"
-    }
-  },
+  "lease": null,
+  "run": null,
   "modules": {
-    "pr_consolidation": "2026-12-02T23:16:00Z",
+    "pr_consolidation": "2026-12-05T16:14:55Z",
     "issue_intelligence": null,
     "security_license": null,
     "native_regression": null,
@@ -142,6 +115,15 @@
       "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
       "reason": "Post-merge checks green; compatible state initialized; existing scheduled task update verified. Bootstrap performed via v1.1 CAS, not a live scheduled Python engine run.",
       "retries": 0
+    },
+    "pr:prepare:save-guardian:835b47691271e4245f7cc8284913066aeb25a475": {
+      "module": "pr_consolidation",
+      "target": "Prepare Save Compatibility Guardian draft PR only",
+      "outcome": "done",
+      "sha": "83d4a5ef9367832f6fa8afc1497fdcf38d3cb10b",
+      "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/102",
+      "retries": 0,
+      "reason": "Draft PR #102 opened and exact head/base/diff verified; package source and tests match prepared blobs; 15 synthetic tests passed, 1 skipped; exact-head CI, independent review, real save QA and runtime work pending. Preparation only; no merge or release."
     }
   },
   "circuit": {
@@ -174,15 +156,14 @@
     "release_evidence": "github_asset_metadata_only"
   },
   "last_completed_run": {
-    "id": "maintainer-v1.2-preparation-20261202T230808Z",
+    "id": "maintainer-save-guardian-20261205T160748Z",
     "kind": "maintenance",
-    "used": 3,
-    "outcome": "v1.2_activated",
-    "completed_at": "2026-12-02T23:18:22Z",
+    "used": 1,
+    "outcome": "draft_prepared",
+    "completed_at": "2026-12-05T16:14:55Z",
     "pending": [
-      "First scheduled live engine execution",
-      "Independently verify v1.4.1 archive and launcher",
-      "Human QA #73/#81/#80/#72"
+      "PR #102 exact-head CI and independent review",
+      "Human save migration/rollback QA and runtime integration"
     ]
   },
   "engine": {
@@ -193,7 +174,7 @@
         "attempts": 1
       },
       "pr:prepare:save-guardian:835b47691271e4245f7cc8284913066aeb25a475": {
-        "status": "verifying",
+        "status": "done",
         "attempts": 1
       }
     },
@@ -204,6 +185,15 @@
         "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/98",
         "reason": "Post-merge checks green; compatible state initialized; existing scheduled task update verified. Bootstrap performed via v1.1 CAS, not a live scheduled Python engine run.",
         "recorded_at": "2026-12-02T23:18:22Z",
+        "head": "835b47691271e4245f7cc8284913066aeb25a475",
+        "base": "835b47691271e4245f7cc8284913066aeb25a475"
+      },
+      "pr:prepare:save-guardian:835b47691271e4245f7cc8284913066aeb25a475": {
+        "verified": true,
+        "sha": "83d4a5ef9367832f6fa8afc1497fdcf38d3cb10b",
+        "url": "https://github.com/Neguchads/cdos-nintendods-recomp/pull/102",
+        "reason": "Draft PR #102 opened and exact head/base/diff verified; package source and tests match prepared blobs; 15 synthetic tests passed, 1 skipped; exact-head CI, independent review, real save QA and runtime work pending. Preparation only; no merge or release.",
+        "recorded_at": "2026-12-05T16:14:55Z",
         "head": "835b47691271e4245f7cc8284913066aeb25a475",
         "base": "835b47691271e4245f7cc8284913066aeb25a475"
       }
