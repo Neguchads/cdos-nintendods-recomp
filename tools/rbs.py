@@ -112,7 +112,11 @@ def check_workspace():
     for directory, revision in ((FW, "e4a7f419"), (UI, "f3f99a96")):
         if not directory.is_dir() or not git("rev-parse", "HEAD", cwd=directory).startswith(revision):
             raise SystemExit(f"Missing or incorrect pinned framework: {directory} ({revision})")
-    run("git", "apply", "--reverse", "--check", ROOT / "patches/ndsrecomp-local.patch", cwd=FW)
+    patches = [
+        ROOT / "patches" / f"ndsrecomp-local{suffix}.patch"
+        for suffix in ("", "-display", "-tests", "-third-party")
+    ]
+    run("git", "apply", "--reverse", "--check", *reversed(patches), cwd=FW)
     if not (FW / "runner/third_party/imgui/imgui.cpp").is_file():
         raise SystemExit("Dear ImGui v1.92.9b missing.")
     for directory in (FW, UI):

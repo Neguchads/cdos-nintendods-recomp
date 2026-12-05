@@ -1,0 +1,2610 @@
+diff --git a/runner/tests/battery_save_test.cpp b/runner/tests/battery_save_test.cpp
+index 470562b6ca447bc15318cfcef6d0bab684dc323c..258dc58cdf8fe0abd9f3e3082dcb61be4bbd4644 100644
+--- a/runner/tests/battery_save_test.cpp
++++ b/runner/tests/battery_save_test.cpp
+@@ -6,6 +6,7 @@
+ #include <filesystem>
+ #include <fstream>
+ #include <string>
++#include <vector>
+ 
+ namespace {
+ 
+@@ -62,8 +63,60 @@ int main() {
+                  NdsBatterySaveLoadResult::InvalidSize))
+         return 6;
+ 
+-    fs::remove(save);
+-    fs::remove(save.parent_path());
+-    fs::remove(root);
++    // 8,192-byte EEPROM .sav / DeSmuME .dsv import & export round-trip.
++    constexpr size_t kEepromSize = 8192u;
++    std::vector<uint8_t> eeprom(kEepromSize);
++    for (size_t i = 0; i < eeprom.size(); ++i)
++        eeprom[i] = static_cast<uint8_t>((i * 13u + 5u) & 0xFFu);
++
++    const fs::path raw_path = root / "import_8k.sav";
++    if (!require(nds_battery_save_write_atomic(
++            raw_path.string(), eeprom.data(), eeprom.size(), &error)))
++        return 7;
++
++    std::vector<uint8_t> parsed;
++    NdsBatterySaveFormat fmt = NdsBatterySaveFormat::DesmumeDsv;
++    if (!require(nds_battery_save_load_import_file(
++            raw_path.string(), kEepromSize, &parsed, &fmt, &error)) ||
++        !require(fmt == NdsBatterySaveFormat::RawSav) ||
++        !require(parsed == eeprom))
++        return 8;
++
++    std::vector<uint8_t> dsv;
++    if (!require(nds_battery_save_format_dsv(
++            eeprom.data(), eeprom.size(), &dsv, &error)) ||
++        !require(dsv.size() == kEepromSize + kNdsDesmumeDsvFooterSize))
++        return 9;
++
++    const fs::path dsv_path = root / "import_8k.dsv";
++    if (!require(nds_battery_save_write_atomic(
++            dsv_path.string(), dsv.data(), dsv.size(), &error)))
++        return 10;
++
++    parsed.clear();
++    if (!require(nds_battery_save_load_import_file(
++            dsv_path.string(), kEepromSize, &parsed, &fmt, &error)) ||
++        !require(fmt == NdsBatterySaveFormat::DesmumeDsv) ||
++        !require(parsed == eeprom))
++        return 11;
++
++    // Corrupt trailing 16-byte DeSmuME cookie -> rejected.
++    std::vector<uint8_t> bad_dsv = dsv;
++    bad_dsv[bad_dsv.size() - 3u] ^= 0x55u;
++    parsed.clear();
++    if (!require(!nds_battery_save_parse_import(
++            bad_dsv.data(), bad_dsv.size(), kEepromSize, &parsed, &fmt, &error)))
++        return 12;
++
++    // Wrong sizes (512, 8191, 8193, 8315, 65536) -> rejected.
++    for (size_t bad_sz : {size_t{512}, size_t{8191}, size_t{8193},
++                          size_t{8315}, size_t{65536}}) {
++        std::vector<uint8_t> wrong(bad_sz, 0xFFu);
++        if (!require(!nds_battery_save_parse_import(
++                wrong.data(), wrong.size(), kEepromSize, &parsed, &fmt, &error)))
++            return 13;
++    }
++
++    fs::remove_all(root);
+     return 0;
+ }
+diff --git a/runner/tests/dos_cheats_test.cpp b/runner/tests/dos_cheats_test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8ad1ddbbedad8f6e12b07560bae05669b4429c3
+--- /dev/null
++++ b/runner/tests/dos_cheats_test.cpp
+@@ -0,0 +1,241 @@
++#include "dos_cheats.h"
++
++#include <chrono>
++#include <cstring>
++#include <filesystem>
++#include <string>
++#include <vector>
++
++namespace {
++
++struct FakeRam {
++    std::vector<uint8_t> mem;
++    FakeRam() : mem(0x400000u, 0u) {}
++
++    void write_raw(uint32_t addr, uint8_t width, uint32_t value) {
++        if (addr < 0x02000000u || addr >= 0x02400000u) return;
++        const uint32_t off = addr - 0x02000000u;
++        if (off + width > mem.size()) return;
++        for (uint8_t i = 0; i < width; ++i) {
++            mem[off + i] = static_cast<uint8_t>((value >> (i * 8u)) & 0xFFu);
++        }
++    }
++
++    uint32_t read_raw(uint32_t addr, uint8_t width) const {
++        if (addr < 0x02000000u || addr >= 0x02400000u) return 0u;
++        const uint32_t off = addr - 0x02000000u;
++        if (off + width > mem.size()) return 0u;
++        uint32_t val = 0u;
++        for (uint8_t i = 0; i < width; ++i) {
++            val |= static_cast<uint32_t>(mem[off + i]) << (i * 8u);
++        }
++        return val;
++    }
++
++    DosCheatMemoryOps ops() {
++        return {
++            [](void* ctx, uint32_t addr, uint8_t width) -> uint32_t {
++                return static_cast<FakeRam*>(ctx)->read_raw(addr, width);
++            },
++            [](void* ctx, uint32_t addr, uint8_t width, uint32_t value) {
++                static_cast<FakeRam*>(ctx)->write_raw(addr, width, value);
++            },
++            this,
++        };
++    }
++
++    void setup_gameplay_guard(uint8_t mode = 0x02u) {
++        write_raw(0x0208AC20u, 4u, 0x020C07E0u);
++        write_raw(0x020C07E8u, 1u, mode);
++    }
++};
++
++}  // namespace
++
++int main() {
++    FakeRam ram;
++    const DosCheatMemoryOps mem = ram.ops();
++
++    // Seed verified USA ACVE player state
++    ram.write_raw(0x020F7410u, 2u, 110u);  // HP cur
++    ram.write_raw(0x020F7412u, 2u, 144u);  // HP max
++    ram.write_raw(0x020F7414u, 2u, 61u);   // MP cur
++    ram.write_raw(0x020F7416u, 2u, 96u);   // MP max
++    ram.write_raw(0x020F7360u, 2u, 8u);    // base STR
++    ram.write_raw(0x020F7362u, 2u, 7u);    // base CON
++    ram.write_raw(0x020F7364u, 2u, 8u);    // base INT
++    ram.write_raw(0x020F7366u, 2u, 4u);    // base LCK
++    ram.write_raw(0x020F7370u, 2u, 8u);    // eff STR
++    ram.write_raw(0x020F7372u, 2u, 7u);    // eff CON
++    ram.write_raw(0x020F7374u, 2u, 8u);    // eff INT
++    ram.write_raw(0x020F7376u, 2u, 4u);    // eff LCK
++    ram.write_raw(0x020F7448u, 4u, 143u);  // EXP
++    ram.write_raw(0x020F744Cu, 4u, 62u);   // Gold
++
++    DosCheatManager mgr;
++    mgr.master_enabled = true;
++    mgr.set_builtin_enabled("infinite_hp", true);
++
++    // 1. State guard blocks writes on title screen / uninitialized state
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 110u) return 1;
++
++    ram.setup_gameplay_guard(0x00u);  // title mode
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 110u) return 2;
++
++    // 2. Gameplay mode enables Infinite HP
++    ram.setup_gameplay_guard(0x02u);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7410u, 2u) != 144u) return 3;
++
++    // 3. Max HP/MP/Luck/Power apply and cleanly restore original values on disable
++    mgr.set_builtin_enabled("max_hp_999", true);
++    mgr.set_builtin_enabled("max_mp_999", true);
++    mgr.set_builtin_enabled("max_luck_99", true);
++    mgr.set_builtin_enabled("power_boost", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 999u ||
++        ram.read_raw(0x020F7416u, 2u) != 999u ||
++        ram.read_raw(0x020F7366u, 2u) != 99u ||
++        ram.read_raw(0x020F7370u, 2u) != 99u) {
++        return 4;
++    }
++    mgr.disable_all();
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 144u ||
++        ram.read_raw(0x020F7410u, 2u) != 144u ||
++        ram.read_raw(0x020F7416u, 2u) != 96u ||
++        ram.read_raw(0x020F7414u, 2u) != 96u ||
++        ram.read_raw(0x020F7366u, 2u) != 4u ||
++        ram.read_raw(0x020F7370u, 2u) != 8u) {
++        return 5;
++    }
++
++    // 4. One-shot Gold & 2x EXP delta without runaway loop
++    mgr.trigger_one_shot("add_gold_10k");
++    mgr.set_builtin_enabled("exp_boost_2x", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F744Cu, 4u) != 10062u ||
++        mgr.is_builtin_enabled("add_gold_10k")) {
++        return 6;
++    }
++    ram.write_raw(0x020F7448u, 4u, 163u);  // +20 EXP earned in gameplay
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7448u, 4u) != 183u) return 7;
++    mgr.apply_frame(mem);  // second tick with no new EXP should NOT loop
++    if (ram.read_raw(0x020F7448u, 4u) != 183u) return 8;
++
++    // 5. Validation & custom cheats
++    std::string err;
++    DosCustomCheat bad{};
++    bad.name = "Out of range";
++    bad.address = 0x02400000u;
++    if (mgr.add_custom_cheat(bad, &err)) return 9;
++    bad.address = 0x020F7441u;  // unaligned u16
++    bad.width = DosCheatWidth::U16;
++    if (mgr.add_custom_cheat(bad, &err)) return 10;
++
++    DosCustomCheat c_min{};
++    c_min.name = "Min Gold Floor";
++    c_min.description = "Keep >= 25000 gold";
++    c_min.address = 0x020F744Cu;
++    c_min.width = DosCheatWidth::U32;
++    c_min.mode = DosCheatMode::MinClamp;
++    c_min.value = 25000u;
++    c_min.enabled = true;
++    if (!mgr.add_custom_cheat(c_min, &err)) return 11;
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F744Cu, 4u) != 25000u) return 12;
++
++    // 6. Presets & JSON round-trip
++    mgr.apply_preset(DosCheatPreset::SoulFarming);
++    if (!mgr.master_enabled || !mgr.is_builtin_enabled("max_luck_99") ||
++        !mgr.is_builtin_enabled("infinite_mp") || mgr.is_builtin_enabled("infinite_hp")) {
++        return 13;
++    }
++
++    namespace fs = std::filesystem;
++    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
++    const fs::path json_path = fs::temp_directory_path() / ("dos-cheats-test-" + std::to_string(stamp) + ".json");
++    if (!mgr.save_to_file(json_path.string(), &err)) return 14;
++
++    DosCheatManager loaded;
++    if (!loaded.load_from_file(json_path.string(), &err) ||
++        !loaded.master_enabled ||
++        !loaded.is_builtin_enabled("max_luck_99") ||
++        loaded.custom_cheats().size() != 1u ||
++        loaded.custom_cheats()[0].name != "Min Gold Floor") {
++        fs::remove(json_path);
++        return 15;
++    }
++    fs::remove(json_path);
++
++    if (loaded.deserialize_json("not json", &err)) return 16;
++
++    // 7. set_master_enabled(false) restores boosted stats and preserves clean state
++    mgr.apply_preset(DosCheatPreset::GodMode);
++    mgr.set_builtin_enabled("max_hp_999", true);
++    mgr.set_builtin_enabled("max_mp_999", true);
++    mgr.set_builtin_enabled("max_luck_99", true);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 999u ||
++        ram.read_raw(0x020F7416u, 2u) != 999u ||
++        ram.read_raw(0x020F7366u, 2u) != 99u ||
++        ram.read_raw(0x020F7370u, 2u) != 99u) {
++        return 17;
++    }
++    mgr.set_master_enabled(false);
++    if (!mgr.has_pending_work()) return 18;
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7412u, 2u) != 144u ||
++        ram.read_raw(0x020F7416u, 2u) != 96u ||
++        ram.read_raw(0x020F7366u, 2u) != 4u ||
++        ram.read_raw(0x020F7370u, 2u) != 8u) {
++        return 19;
++    }
++
++    // 8. Title-screen save swap clears exp tracking (no spurious 2x bonus)
++    mgr.disable_all();
++    mgr.set_master_enabled(true);
++    mgr.set_builtin_enabled("exp_boost_2x", true);
++    ram.write_raw(0x020F7448u, 4u, 200u);
++    mgr.apply_frame(mem);
++    ram.setup_gameplay_guard(0x00u);  // return to title screen
++    mgr.apply_frame(mem);
++    ram.write_raw(0x020F7448u, 4u, 900u);  // load higher-EXP slot
++    ram.setup_gameplay_guard(0x02u);
++    mgr.apply_frame(mem);
++    if (ram.read_raw(0x020F7448u, 4u) != 900u) return 20;
++
++    // 9. Strict 32-bit hex parser, truncated JSON rejection, and ID deduplication
++    uint32_t parsed_addr = 0u;
++    if (dos_cheat_parse_hex_address("0x1020F744C", &parsed_addr, &err)) return 21;
++    if (dos_cheat_parse_hex_address("-4261412864", &parsed_addr, &err)) return 22;
++    if (!dos_cheat_parse_hex_address("020F744C", &parsed_addr, &err) || parsed_addr != 0x020F744Cu) {
++        return 23;
++    }
++
++    if (loaded.deserialize_json("{\"master_enabled\": true", &err)) return 24;
++    if (!loaded.master_enabled || loaded.custom_cheats().empty()) return 25;  // unchanged on failure
++
++    const std::string dup_json =
++        "{\"master_enabled\":true,\"builtin\":{},\"custom\":["
++        "{\"id\":\"custom_1\",\"name\":\"A\",\"address\":\"0x020F744C\",\"width\":\"u32\",\"mode\":\"freeze\",\"value\":10,\"enabled\":true},"
++        "{\"id\":\"custom_1\",\"name\":\"B\",\"address\":\"0x020F7448\",\"width\":\"u32\",\"mode\":\"freeze\",\"value\":20,\"enabled\":true}"
++        "]}";
++    if (!loaded.deserialize_json(dup_json, &err) || loaded.custom_cheats().size() != 2u) return 26;
++    if (loaded.custom_cheats()[0].id == loaded.custom_cheats()[1].id) return 27;
++
++    DosCustomCheat c_next{};
++    c_next.name = "C";
++    c_next.address = 0x020F7410u;
++    c_next.width = DosCheatWidth::U16;
++    c_next.value = 50u;
++    if (!loaded.add_custom_cheat(c_next, &err) || loaded.custom_cheats().size() != 3u) return 28;
++    if (loaded.custom_cheats()[2].id == loaded.custom_cheats()[0].id ||
++        loaded.custom_cheats()[2].id == loaded.custom_cheats()[1].id) {
++        return 29;
++    }
++    return 0;
++}
+diff --git a/runner/tests/dos_enhancements_test.cpp b/runner/tests/dos_enhancements_test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..13cabd873d356769578da14f57a8d0f062db1e17
+--- /dev/null
++++ b/runner/tests/dos_enhancements_test.cpp
+@@ -0,0 +1,1573 @@
++#undef NDEBUG
++#include "dos_custom_music.h"
++#include "dos_enhancements.h"
++#include "dos_gpu_shader.h"
++#include "dos_i18n.h"
++#include "dos_intro_player.h"
++#include "dos_mod_profile.h"
++#include "dos_mod_registry.h"
++#include "dos_rom_patch.h"
++#include "dos_seed_mutator.h"
++#include "dos_ui_widgets.h"
++#include "sha1.h"
++
++#include <cassert>
++#include <cmath>
++#include <cstdio>
++#include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <string>
++#include <vector>
++
++namespace {
++
++void test_enum_roundtrips() {
++    DosAspectMode aspect{};
++    assert(dos_parse_aspect_mode("stretch", &aspect) && aspect == DosAspectMode::Stretch);
++    assert(dos_parse_aspect_mode("STRETCH_FULL", &aspect) && aspect == DosAspectMode::Stretch);
++    assert(dos_parse_aspect_mode("ultrawide-21x9", &aspect) && aspect == DosAspectMode::Ultrawide21x9);
++    assert(dos_parse_aspect_mode("21:9", &aspect) && aspect == DosAspectMode::Ultrawide21x9);
++    assert(dos_parse_aspect_mode(dos_aspect_mode_name(DosAspectMode::Letterbox), &aspect) &&
++           aspect == DosAspectMode::Letterbox);
++    assert(!dos_parse_aspect_mode("invalid-aspect", &aspect));
++
++    DosVsyncMode vsync{};
++    assert(dos_parse_vsync_mode("off", &vsync) && vsync == DosVsyncMode::Off);
++    assert(dos_parse_vsync_mode("0", &vsync) && vsync == DosVsyncMode::Off);
++    assert(dos_parse_vsync_mode("false", &vsync) && vsync == DosVsyncMode::Off);
++    assert(dos_parse_vsync_mode("on", &vsync) && vsync == DosVsyncMode::On);
++    assert(dos_parse_vsync_mode("1", &vsync) && vsync == DosVsyncMode::On);
++    assert(dos_parse_vsync_mode("true", &vsync) && vsync == DosVsyncMode::On);
++    assert(dos_parse_vsync_mode("adaptive", &vsync) && vsync == DosVsyncMode::Adaptive);
++    assert(dos_parse_vsync_mode("-1", &vsync) && vsync == DosVsyncMode::Adaptive);
++    assert(!dos_parse_vsync_mode("invalid-vsync", &vsync));
++
++    DosWideHudMode wide_hud{};
++    assert(dos_parse_wide_hud_mode("edge", &wide_hud) && wide_hud == DosWideHudMode::EdgeAnchored);
++    assert(dos_parse_wide_hud_mode("centered-4x3", &wide_hud) && wide_hud == DosWideHudMode::Centered4x3);
++    assert(dos_parse_wide_hud_mode("4:3", &wide_hud) && wide_hud == DosWideHudMode::Centered4x3);
++    assert(!dos_parse_wide_hud_mode("invalid-hud", &wide_hud));
++
++    DosEnhancementSettings defaults{};
++    assert(defaults.hd_filter == DosHdFilter::Pixellate);
++    assert(!defaults.anti_dither);
++    assert(defaults.sharpen == DosSharpenMode::Off);
++    assert(defaults.post_fx == DosPostFx::Off);
++
++    DosHdFilter filter{};
++    assert(dos_parse_hd_filter("pixellate", &filter) && filter == DosHdFilter::Pixellate);
++    assert(dos_parse_hd_filter("sharp-shimmerless", &filter) && filter == DosHdFilter::Pixellate);
++    assert(dos_parse_hd_filter("pixel-aa", &filter) && filter == DosHdFilter::PixelAa);
++    assert(dos_parse_hd_filter("pixelaa", &filter) && filter == DosHdFilter::PixelAa);
++    assert(dos_parse_hd_filter("omniscale", &filter) && filter == DosHdFilter::OmniScale);
++    assert(dos_parse_hd_filter("omni-scale", &filter) && filter == DosHdFilter::OmniScale);
++    assert(dos_parse_hd_filter("mmpx", &filter) && filter == DosHdFilter::Mmpx);
++    assert(dos_parse_hd_filter("nvidia-mmpx", &filter) && filter == DosHdFilter::Mmpx);
++    assert(dos_parse_hd_filter("scalefx-hybrid", &filter) && filter == DosHdFilter::ScaleFxHybrid);
++    assert(dos_parse_hd_filter("scalefx", &filter) && filter == DosHdFilter::ScaleFxHybrid);
++    assert(dos_parse_hd_filter("xbr2x", &filter) && filter == DosHdFilter::Xbr2x);
++    assert(dos_parse_hd_filter("bandlimited-pixel", &filter) &&
++           filter == DosHdFilter::BandlimitedPixel);
++    assert(dos_parse_hd_filter("shimmerless", &filter) &&
++           filter == DosHdFilter::BandlimitedPixel);
++    assert(std::string(dos_hd_filter_name(DosHdFilter::Pixellate)) == "pixellate");
++    assert(std::string(dos_hd_filter_name(DosHdFilter::PixelAa)) == "pixel-aa");
++    assert(std::string(dos_hd_filter_name(DosHdFilter::OmniScale)) == "omniscale");
++    assert(std::string(dos_hd_filter_name(DosHdFilter::Mmpx)) == "mmpx");
++    assert(std::string(dos_hd_filter_name(DosHdFilter::ScaleFxHybrid)) == "scalefx-hybrid");
++    assert(std::string(dos_hd_filter_name(DosHdFilter::BandlimitedPixel)) ==
++           "bandlimited-pixel");
++    assert(dos_hd_filter_scale(DosHdFilter::Pixellate) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::PixelAa) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::OmniScale) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::Mmpx) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::ScaleFxHybrid) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::Xbr2x) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::Scale2x) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::SharpBilinear) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::BandlimitedPixel) == 2);
++    assert(dos_hd_filter_scale(DosHdFilter::Nearest) == 1);
++    assert(dos_hd_filter_scale(DosHdFilter::Bilinear) == 1);
++    assert(!dos_hd_filter_linear_texture(DosHdFilter::Nearest));
++    assert(dos_hd_filter_linear_texture(DosHdFilter::Pixellate));
++    assert(dos_hd_filter_linear_texture(DosHdFilter::PixelAa));
++    assert(dos_hd_filter_linear_texture(DosHdFilter::BandlimitedPixel));
++    assert(dos_hd_filter_linear_texture(DosHdFilter::Xbr2x));
++
++    DosPostFx fx{};
++    assert(dos_parse_post_fx("crt", &fx) && fx == DosPostFx::Crt);
++    assert(dos_parse_post_fx("lcd-grid", &fx) && fx == DosPostFx::LcdGrid);
++    assert(dos_parse_post_fx(dos_post_fx_name(DosPostFx::ScanlinesLight), &fx) &&
++           fx == DosPostFx::ScanlinesLight);
++
++    DosColorMode color{};
++    assert(dos_parse_color_mode("vivid", &color) && color == DosColorMode::VividHd);
++    assert(dos_parse_color_mode("ds-authentic", &color) && color == DosColorMode::DsAuthentic);
++
++    DosSharpenMode sharpen{};
++    assert(dos_parse_sharpen_mode("subtle", &sharpen) && sharpen == DosSharpenMode::Subtle);
++    assert(dos_parse_sharpen_mode("strong", &sharpen) && sharpen == DosSharpenMode::Strong);
++
++    DosAudioMode audio{};
++    assert(dos_parse_audio_mode("warm-stereo", &audio) && audio == DosAudioMode::WarmStereoHd);
++    assert(dos_parse_audio_mode("gothic-reverb", &audio) && audio == DosAudioMode::GothicReverb);
++
++    DosRenderDriver drv{};
++    assert(dos_parse_render_driver("dx12", &drv) && drv == DosRenderDriver::Direct3D12);
++    assert(std::string(dos_render_driver_sdl_name(drv)) == "direct3d12");
++    assert(std::string(dos_render_driver_sdl_name(DosRenderDriver::Direct3D9)) == "direct3d");
++
++    DosControlPreset preset{};
++    assert(dos_parse_control_preset("modern-wasd", &preset) &&
++           preset == DosControlPreset::ModernWasd);
++}
++
++void test_frame_processor() {
++    std::vector<uint32_t> src(64 * 64, 0xFF102030u);
++    for (int y = 8; y < 56; ++y) {
++        src[y * 64 + y] = 0xFFF0D0A0u;
++        src[y * 64 + (63 - y)] = 0xFF40C0FFu;
++    }
++
++    DosFrameProcessor proc;
++    int ow = 0, oh = 0;
++
++    // Fast bypass returns exact source pointer.
++    const uint32_t* bypass = proc.process(src.data(), 64, 64,
++                                          DosHdFilter::Nearest, DosColorMode::Native,
++                                          DosSharpenMode::Off, DosPostFx::Off,
++                                          &ow, &oh);
++    assert(bypass == src.data() && ow == 64 && oh == 64);
++
++    for (DosHdFilter f : {DosHdFilter::Pixellate, DosHdFilter::PixelAa,
++                          DosHdFilter::SharpBilinear, DosHdFilter::BandlimitedPixel,
++                          DosHdFilter::OmniScale, DosHdFilter::Mmpx,
++                          DosHdFilter::ScaleFxHybrid, DosHdFilter::Scale2x,
++                          DosHdFilter::Xbr2x}) {
++        const uint32_t* out = proc.process(src.data(), 64, 64, f,
++                                           DosColorMode::VividHd, DosSharpenMode::Subtle,
++                                           DosPostFx::ScanlinesLight, &ow, &oh);
++        assert(out != nullptr && out != src.data());
++        assert(ow == 128 && oh == 128);
++        assert((out[0] & 0xFF000000u) == 0xFF000000u);
++        assert(out[10 * 128 + 10] != out[11 * 128 + 10]);  // scanlines modulate odd rows
++    }
++
++    // Tiny edge-case frame 1x1 must not crash.
++    uint32_t single = 0xFF804020u;
++    uint32_t* mut = proc.process_mutable(&single, 1, 1, DosHdFilter::Xbr2x,
++                                         DosColorMode::DsAuthentic, DosSharpenMode::Strong,
++                                         DosPostFx::Crt, &ow, &oh);
++    assert(mut != nullptr && ow == 2 && oh == 2);
++}
++
++void test_audio_processor() {
++    DosAudioProcessor dsp;
++    dsp.reset();
++
++    std::vector<int16_t> samples(512 * 2);
++    for (size_t i = 0; i < 512; ++i) {
++        samples[i * 2] = static_cast<int16_t>((i % 32 < 16) ? 12000 : -12000);
++        samples[i * 2 + 1] = static_cast<int16_t>((i % 16 < 8) ? 8000 : -8000);
++    }
++
++    auto muted = samples;
++    dsp.process(muted.data(), 512, DosAudioMode::WarmStereoHd, false, 100);
++    for (int16_t s : muted) assert(s == 0);
++
++    auto warm = samples;
++    dsp.reset();
++    dsp.process(warm.data(), 512, DosAudioMode::WarmStereoHd, true, 125);
++    bool nonzero = false;
++    for (int16_t s : warm) {
++        if (s != 0) nonzero = true;
++    }
++    assert(nonzero);
++
++    auto reverb = samples;
++    dsp.process(reverb.data(), 512, DosAudioMode::GothicReverb, true, 100, 140);
++    assert(reverb.back() != warm.back());
++
++    auto dry_fx = samples;
++    dsp.reset();
++    dsp.process(dry_fx.data(), 512, DosAudioMode::GothicReverb, true, 100, 0);
++    assert(dry_fx != reverb);
++}
++
++void test_hud_and_presets() {
++    std::vector<uint32_t> frame(256 * 192, 0xFF203040u);
++    DosHudMetrics m{};
++    m.fps = 60.0;
++    m.emu_ms = 2.4;
++    m.present_ms = 0.7;
++    m.tier3_kips = 1.2;
++    m.render_driver = "DX12";
++    m.hd_filter = "XBR2X";
++    m.layout = "PIP";
++    dos_draw_dev_hud(frame.data(), 256, 192, m);
++
++    bool drew_text = false;
++    for (int i = 0; i < 256 * 11; ++i) {
++        if (frame[i] == 0xFFE6FF80u) drew_text = true;
++    }
++    assert(drew_text);
++
++    NdsButtonBindings p{}, s{}, g{};
++    bool cg = false;
++    dos_apply_control_preset(DosControlPreset::ModernWasd, &p, &s, &g, &cg);
++    assert(p[4] == kDosMouseBindRight);   // Mouse Right = A (Special / Confirm)
++    assert(p[5] == 44 && s[5] == 44);     // Space = B (Jump) in both
++    assert(p[7] == kDosMouseBindLeft);    // Mouse Left = Y (Attack)
++    assert(p[8] == 20);                   // Q = L (Dash / Backdash)
++    assert(p[9] == 21);                   // R = R (Guardian Soul)
++    assert(s[8] == kDosMouseBindMiddle);  // Mouse Middle = L (Dash)
++    assert(cg && g[5] == 1 && g[7] == 3);
++    assert(dos_is_mouse_binding(kDosMouseBindLeft));
++    assert(dos_is_mouse_binding(kDosMouseBindMiddle));
++    assert(dos_is_mouse_binding(kDosMouseBindRight));
++    assert(!dos_is_mouse_binding(44));
++    assert(dos_mouse_button_to_binding(1) == kDosMouseBindLeft);
++    assert(dos_mouse_button_to_binding(2) == kDosMouseBindMiddle);
++    assert(dos_mouse_button_to_binding(3) == kDosMouseBindRight);
++    assert(dos_scancode_display_name(44) == "Space");
++    assert(dos_scancode_display_name(kDosMouseBindLeft) == "Mouse Left");
++    assert(dos_scancode_display_name(kDosMouseBindMiddle) == "Mouse Mid");
++    assert(dos_scancode_display_name(kDosMouseBindRight) == "Mouse Right");
++    assert(dos_gamepad_binding_display_name(1) == "Pad South (A)");
++    assert(!dos_map_switch_button_available(0, kNdsDefaultPad));
++    assert(!dos_map_switch_button_available(5, kNdsDefaultPad)); // preserve SELECT
++    assert(dos_map_switch_button_available(8, kNdsDefaultPad));
++    assert(dos_map_switch_button_available(9, kNdsDefaultPad));
++    assert(!dos_map_switch_button_available(6, kNdsDefaultPad)); // GUIDE reserved
++    auto custom_pad = kNdsDefaultPad;
++    custom_pad[11] = 9;
++    assert(!dos_map_switch_button_available(9, custom_pad));
++    assert(dos_map_switch_button_available(5, custom_pad));
++
++    dos_clear_control_bindings(&p, &s, &g, &cg);
++    assert(cg);
++    for (size_t i = 0; i < 12; ++i) {
++        assert(p[i] == 0 && s[i] == 0 && g[i] == 0);
++    }
++}
++
++void test_settings_ini_roundtrip() {
++    const std::filesystem::path ini_path =
++        std::filesystem::temp_directory_path() / "dos_enhancements_test.ini";
++    std::filesystem::remove(ini_path);
++    {
++        std::ofstream seed(ini_path);
++        seed << "rom_path=keep.nds\nmouse_sensitivity=42\n";
++    }
++
++    DosEnhancementSettings out_set{};
++    out_set.aspect_mode = DosAspectMode::Stretch;
++    out_set.render_driver = DosRenderDriver::Direct3D12;
++    out_set.hd_filter = DosHdFilter::Xbr2x;
++    out_set.post_fx = DosPostFx::Crt;
++    out_set.color_mode = DosColorMode::VividHd;
++    out_set.sharpen = DosSharpenMode::Strong;
++    out_set.audio_mode = DosAudioMode::GothicReverb;
++    out_set.audio_enabled = true;
++    out_set.audio_volume = 115;
++    out_set.audio_fx_pct = 135;
++    out_set.dev_hud = true;
++    out_set.hud_mode = DosHudMode::FpsOnly;
++    out_set.pip_opacity_pct = 85;
++    out_set.pip_size_pct = 28;
++    out_set.brightness_pct = 112;
++    out_set.contrast_pct = 94;
++    out_set.saturation_pct = 125;
++    out_set.vignette_pct = 18;
++    out_set.gamma_pct = 118;
++    out_set.color_temp = -12;
++    out_set.post_fx_intensity_pct = 75;
++    out_set.bloom_pct = 24;
++    out_set.crt_curvature_pct = 14;
++    out_set.antialiasing = 4;
++    out_set.anti_dither = true;
++    out_set.wide_hud_mode = DosWideHudMode::Centered4x3;
++    out_set.display_index = 1;
++    out_set.window_scale = 4;
++    out_set.safe_zone_pct = 6;
++    out_set.frame_interpolation = true;
++    out_set.stick_deadzone_pct = 30;
++    out_set.vsync = true;
++    out_set.vsync_mode = DosVsyncMode::Adaptive;
++    out_set.skip_launcher = false;
++    out_set.pause_on_menu = true;
++    out_set.pause_unfocused = true;
++    out_set.mute_unfocused = true;
++    out_set.ui_language = DosLanguage::PtBr;
++    out_set.game_language = DosLanguage::PtBr;
++    out_set.button_prompts = DosButtonPrompts::PlayStation;
++    out_set.map_switch_button = 9;
++    NdsButtonBindings k1{}, k2{}, gp{};
++    bool cg = false;
++    dos_apply_control_preset(DosControlPreset::ModernWasd, &k1, &k2, &gp, &cg);
++    out_set.secondary_keyboard_bindings = k2;
++
++    assert(dos_save_settings_ini(ini_path.string(),
++                                 NdsScreenLayout::SideBySideBig,
++                                 NdsPipCorner::TopLeft,
++                                 NdsPipMainScreen::Bottom,
++                                 1, k1, gp, true, 4, 4, out_set));
++
++    {
++        std::ifstream verify(ini_path);
++        const std::string content((std::istreambuf_iterator<char>(verify)), {});
++        assert(content.find("rom_path=keep.nds") != std::string::npos);
++        assert(content.find("mouse_sensitivity=42") != std::string::npos);
++    }
++
++    NdsScreenLayout in_layout = NdsScreenLayout::Stacked;
++    NdsPipCorner in_corner = NdsPipCorner::BottomRight;
++    NdsPipMainScreen in_main = NdsPipMainScreen::Top;
++    int in_fs = 0;
++    NdsButtonBindings in_k1{}, in_gp{};
++    bool in_cg = false;
++    uint8_t in_res = 1, in_tex = 1;
++    DosEnhancementSettings in_set{};
++    assert(dos_load_settings_ini(ini_path.string(), &in_layout, &in_corner,
++                                 &in_main, &in_fs, &in_k1, &in_gp, &in_cg,
++                                 &in_res, &in_tex, &in_set));
++    assert(in_layout == NdsScreenLayout::SideBySideBig);
++    assert(in_corner == NdsPipCorner::TopLeft);
++    assert(in_main == NdsPipMainScreen::Bottom);
++    assert(in_fs == 1);
++    assert(in_res == 4 && in_tex == 4);
++    assert(in_cg && in_k1 == k1 && in_gp == gp);
++    assert(in_set.aspect_mode == DosAspectMode::Stretch);
++    assert(in_set.render_driver == DosRenderDriver::Direct3D12);
++    assert(in_set.hd_filter == DosHdFilter::Xbr2x);
++    assert(in_set.anti_dither);
++    assert(in_set.post_fx == DosPostFx::Crt);
++    assert(in_set.color_mode == DosColorMode::VividHd);
++    assert(in_set.sharpen == DosSharpenMode::Strong);
++    assert(in_set.audio_mode == DosAudioMode::GothicReverb);
++    assert(in_set.audio_volume == 115 && in_set.audio_fx_pct == 135);
++    assert(in_set.dev_hud && in_set.hud_mode == DosHudMode::FpsOnly);
++    assert(in_set.pip_opacity_pct == 85 && in_set.pip_size_pct == 28);
++    assert(in_set.brightness_pct == 112 && in_set.contrast_pct == 94);
++    assert(in_set.saturation_pct == 125 && in_set.vignette_pct == 18);
++    assert(in_set.gamma_pct == 118 && in_set.color_temp == -12);
++    assert(in_set.post_fx_intensity_pct == 75 && in_set.bloom_pct == 24);
++    assert(in_set.crt_curvature_pct == 14 && in_set.antialiasing == 4);
++    assert(in_set.wide_hud_mode == DosWideHudMode::Centered4x3);
++    assert(in_set.display_index == 1 && in_set.window_scale == 4);
++    assert(in_set.safe_zone_pct == 6 && in_set.frame_interpolation);
++    assert(in_set.stick_deadzone_pct == 30 && in_set.vsync &&
++           in_set.vsync_mode == DosVsyncMode::Adaptive);
++    assert(!in_set.skip_launcher && in_set.pause_on_menu);
++    assert(in_set.pause_unfocused && in_set.mute_unfocused);
++    assert(in_set.ui_language == DosLanguage::PtBr &&
++           in_set.game_language == DosLanguage::PtBr);
++    assert(in_set.button_prompts == DosButtonPrompts::PlayStation);
++    assert(in_set.map_switch_button == 9);
++    assert(in_set.secondary_keyboard_bindings == k2);
++
++    {
++        std::ofstream invalid(ini_path, std::ios::trunc);
++        invalid << "dos_map_switch_button=6\n";
++    }
++    DosEnhancementSettings invalid_set{};
++    assert(dos_load_settings_ini(ini_path.string(), nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
++                                 &invalid_set));
++    assert(invalid_set.map_switch_button == 0);
++    std::filesystem::remove(ini_path);
++}
++
++void test_frame_cache_hud_and_gpu_shader() {
++    std::vector<uint32_t> frame_a(64 * 64, 0xFF204060u);
++    frame_a[10 * 64 + 12] = 0xFFE0A040u;
++    std::vector<uint32_t> frame_b = frame_a;
++
++    assert(dos_frame_identical(frame_a.data(), frame_b.data(), frame_a.size()));
++
++    DosFrameProcessor proc;
++    int ow = 0, oh = 0;
++    bool unchanged = true;
++
++    const uint32_t* out0 = proc.process(
++        frame_a.data(), 64, 64, DosHdFilter::Xbr2x,
++        DosColorMode::VividHd, DosSharpenMode::Subtle, DosPostFx::Off,
++        &ow, &oh, &unchanged);
++    assert(out0 != nullptr && ow == 128 && oh == 128 && !unchanged);
++
++    // Identical content and settings hit the unchanged-frame cache.
++    const uint32_t* out1 = proc.process(
++        frame_b.data(), 64, 64, DosHdFilter::Xbr2x,
++        DosColorMode::VividHd, DosSharpenMode::Subtle, DosPostFx::Off,
++        &ow, &oh, &unchanged);
++    assert(out1 == out0 && unchanged);
++
++    // Changing one pixel invalidates the cache hit.
++    frame_b[20 * 64 + 20] = 0xFF10FF20u;
++    assert(!dos_frame_identical(frame_a.data(), frame_b.data(), frame_a.size()));
++    const uint32_t* out2 = proc.process(
++        frame_b.data(), 64, 64, DosHdFilter::Xbr2x,
++        DosColorMode::VividHd, DosSharpenMode::Subtle, DosPostFx::Off,
++        &ow, &oh, &unchanged);
++    assert(out2 != nullptr && !unchanged);
++
++    // Changing filter or explicit invalidate_cache() must recompute.
++    proc.process(frame_b.data(), 64, 64, DosHdFilter::Scale2x,
++                 DosColorMode::VividHd, DosSharpenMode::Subtle, DosPostFx::Off,
++                 &ow, &oh, &unchanged);
++    assert(!unchanged);
++
++    proc.invalidate_cache();
++    proc.process(frame_b.data(), 64, 64, DosHdFilter::Scale2x,
++                 DosColorMode::VividHd, DosSharpenMode::Subtle, DosPostFx::Off,
++                 &ow, &oh, &unchanged);
++    assert(!unchanged);
++
++    // Transparent HUD surface (768x24) draws opaque/translucent bar at top and leaves rows 22..23 empty.
++    std::vector<uint32_t> hud_buf(768 * 24, 0xDEADBEEFu);
++    DosHudMetrics metrics{};
++    metrics.fps = 60.0;
++    metrics.emu_ms = 2.1;
++    metrics.present_ms = 0.6;
++    metrics.tier3_kips = 0.0;
++    metrics.render_driver = "DX12-GPU";
++    metrics.hd_filter = "XBR2X";
++    metrics.layout = "PIP";
++    metrics.hud_mode = DosHudMode::Full;
++    dos_draw_dev_hud_transparent(hud_buf.data(), 768, 24, metrics);
++
++    bool found_glyph = false;
++    bool found_bar = false;
++    for (int i = 0; i < 768 * 22; ++i) {
++        if (hud_buf[i] == 0xFFE6FF80u) found_glyph = true;
++        if (hud_buf[i] == 0xC00A0C12u) found_bar = true;
++    }
++    assert(found_glyph && found_bar);
++    for (int i = 768 * 22; i < 768 * 24; ++i) {
++        assert(hud_buf[i] == 0u);
++    }
++
++    // FpsOnly HUD draws narrower top strip cleanly without metadata columns.
++    std::vector<uint32_t> fps_buf(768 * 24, 0x0u);
++    metrics.hud_mode = DosHudMode::FpsOnly;
++    dos_draw_dev_hud_transparent(fps_buf.data(), 768, 24, metrics);
++    bool fps_has_glyph = false;
++    bool fps_tail_empty = true;
++    for (int y = 0; y < 22; ++y) {
++        for (int x = 0; x < 160; ++x) {
++            if (fps_buf[static_cast<size_t>(y) * 768u + static_cast<size_t>(x)] == 0xFFE6FF80u)
++                fps_has_glyph = true;
++        }
++    }
++    for (int y = 0; y < 22; ++y) {
++        if (fps_buf[y * 768 + 600] != 0u) fps_tail_empty = false;
++    }
++    assert(fps_has_glyph && fps_tail_empty);
++
++    const uint8_t* dxil_data = nullptr;
++    size_t dxil_size = 0;
++    assert(dos_gpu_postprocess_dxil_bytecode(&dxil_data, &dxil_size));
++    assert(dxil_data != nullptr && dxil_size > 64);
++    assert(std::memcmp(dxil_data, "DXBC", 4) == 0);
++    bool hash_nonzero = false;
++    for (size_t i = 4; i < 20; ++i) {
++        if (dxil_data[i] != 0u) hash_nonzero = true;
++    }
++    assert(hash_nonzero);
++    bool has_dxil_chunk = false;
++    for (size_t i = 0; i + 4 <= dxil_size; ++i) {
++        if (std::memcmp(dxil_data + i, "DXIL", 4) == 0) {
++            has_dxil_chunk = true;
++            break;
++        }
++    }
++    assert(has_dxil_chunk);
++
++    const uint8_t* spirv_data = nullptr;
++    size_t spirv_size = 0;
++    assert(dos_gpu_postprocess_spirv_bytecode(&spirv_data, &spirv_size));
++    assert(spirv_data != nullptr && spirv_size > 64 && (spirv_size % 4u) == 0u);
++    uint32_t spirv_magic = 0;
++    std::memcpy(&spirv_magic, spirv_data, sizeof(spirv_magic));
++    assert(spirv_magic == 0x07230203u);
++
++    assert(dos_i18n_self_check());
++    assert(std::strcmp(dos_tr(DosLanguage::English, DosStrId::TabDisplay),
++                       dos_tr(DosLanguage::PtBr, DosStrId::TabDisplay)) != 0);
++}
++
++uint32_t test_crc32(const uint8_t* data, size_t len) {
++    uint32_t crc = 0xFFFFFFFFu;
++    for (size_t i = 0; i < len; ++i) {
++        crc ^= data[i];
++        for (int b = 0; b < 8; ++b) {
++            crc = (crc >> 1) ^ ((crc & 1u) ? 0xEDB88320u : 0u);
++        }
++    }
++    return ~crc;
++}
++
++void push_le32(std::vector<uint8_t>& out, uint32_t v) {
++    out.push_back(static_cast<uint8_t>(v & 0xFFu));
++    out.push_back(static_cast<uint8_t>((v >> 8) & 0xFFu));
++    out.push_back(static_cast<uint8_t>((v >> 16) & 0xFFu));
++    out.push_back(static_cast<uint8_t>((v >> 24) & 0xFFu));
++}
++
++void test_rom_patch() {
++    std::vector<uint8_t> base(512, 0x20u);
++    std::vector<uint8_t> target = base;
++    const char* msg = "CASTLEVANIA-PTBR";
++    std::memcpy(target.data() + 128, msg, std::strlen(msg));
++
++    const auto src_sha1 = gba::sha1(base.data(), base.size()).bytes;
++    const auto dst_sha1 = gba::sha1(target.data(), target.size()).bytes;
++
++    std::vector<uint8_t> payload;
++    push_le32(payload, 128u);
++    push_le32(payload, static_cast<uint32_t>(std::strlen(msg)));
++    payload.insert(payload.end(), msg, msg + std::strlen(msg));
++    const uint32_t crc = test_crc32(payload.data(), payload.size());
++
++    std::vector<uint8_t> patch;
++    patch.insert(patch.end(), {'D', 'O', 'S', 'P', 'A', 'T', 'C', 'H'});
++    push_le32(patch, 1u);
++    push_le32(patch, static_cast<uint32_t>(target.size()));
++    patch.insert(patch.end(), src_sha1.begin(), src_sha1.end());
++    patch.insert(patch.end(), dst_sha1.begin(), dst_sha1.end());
++    push_le32(patch, 1u);
++    push_le32(patch, crc);
++    patch.insert(patch.end(), payload.begin(), payload.end());
++
++    std::vector<uint8_t> patched;
++    std::string err;
++    assert(dos_rom_patch_apply_bytes(base, patch.data(), patch.size(), &patched, &err));
++    assert(patched == target);
++
++    auto bad_magic = patch;
++    bad_magic[0] = 'X';
++    assert(!dos_rom_patch_apply_bytes(base, bad_magic.data(), bad_magic.size(), &patched, &err));
++
++    auto wrong_base = base;
++    wrong_base[0] ^= 1u;
++    assert(!dos_rom_patch_apply_bytes(wrong_base, patch.data(), patch.size(), &patched, &err));
++
++    auto bad_crc = patch;
++    bad_crc.back() ^= 0xFFu;
++    assert(!dos_rom_patch_apply_bytes(base, bad_crc.data(), bad_crc.size(), &patched, &err));
++
++    // Out-of-bounds offset/length must fail closed.
++    std::vector<uint8_t> oob_payload;
++    push_le32(oob_payload, 508u);
++    push_le32(oob_payload, 8u);
++    oob_payload.insert(oob_payload.end(), 8u, 0xAAu);
++    std::vector<uint8_t> oob_patch = patch;
++    oob_patch.resize(64);
++    const uint32_t oob_crc = test_crc32(oob_payload.data(), oob_payload.size());
++    oob_patch[60] = static_cast<uint8_t>(oob_crc & 0xFFu);
++    oob_patch[61] = static_cast<uint8_t>((oob_crc >> 8) & 0xFFu);
++    oob_patch[62] = static_cast<uint8_t>((oob_crc >> 16) & 0xFFu);
++    oob_patch[63] = static_cast<uint8_t>((oob_crc >> 24) & 0xFFu);
++    oob_patch.insert(oob_patch.end(), oob_payload.begin(), oob_payload.end());
++    assert(!dos_rom_patch_apply_bytes(base, oob_patch.data(), oob_patch.size(), &patched, &err));
++}
++
++void test_content_profiles_and_intro_validation() {
++    DosContentProfile prof{};
++    assert(dos_parse_content_profile("definitive", &prof) && prof == DosContentProfile::Definitive);
++    assert(dos_parse_content_profile("vanilla", &prof) && prof == DosContentProfile::Original);
++    assert(!dos_parse_content_profile("unknown", &prof));
++    assert(std::strcmp(dos_content_profile_name(DosContentProfile::Definitive), "definitive") == 0);
++    assert(std::strcmp(dos_content_profile_name(DosContentProfile::Original), "original") == 0);
++
++    // 4-way selection + fallback matrix
++    DosRomPatchSet set{};
++    set.rom_base = {1, 2, 3, 4};
++    set.rom_original_ptbr = {1, 2, 3, 5};
++    set.rom_definitive_en = {9, 9, 9, 1};
++    set.rom_definitive_ptbr = {9, 9, 9, 2};
++
++    std::vector<uint8_t> out;
++    DosActiveRomSelection sel{};
++    assert(dos_build_active_rom(set, DosContentProfile::Definitive, DosLanguage::English, &out, &sel));
++    assert(out == set.rom_definitive_en && sel.actual_profile == DosContentProfile::Definitive &&
++           sel.actual_language == DosLanguage::English && !sel.modset_hash.empty());
++
++    assert(dos_build_active_rom(set, DosContentProfile::Definitive, DosLanguage::PtBr, &out, &sel));
++    assert(out == set.rom_definitive_ptbr && sel.actual_profile == DosContentProfile::Definitive &&
++           sel.actual_language == DosLanguage::PtBr);
++
++    assert(dos_build_active_rom(set, DosContentProfile::Original, DosLanguage::PtBr, &out, &sel));
++    assert(out == set.rom_original_ptbr && sel.actual_profile == DosContentProfile::Original &&
++           sel.actual_language == DosLanguage::PtBr);
++
++    assert(dos_build_active_rom(set, DosContentProfile::Original, DosLanguage::English, &out, &sel));
++    assert(out == set.rom_base && sel.actual_profile == DosContentProfile::Original &&
++           sel.actual_language == DosLanguage::English);
++
++    // Missing Definitive falls back safely to Original without crashing.
++    DosRomPatchSet no_def{};
++    no_def.rom_base = {1, 2, 3, 4};
++    no_def.rom_original_ptbr = {1, 2, 3, 5};
++    assert(dos_build_active_rom(no_def, DosContentProfile::Definitive, DosLanguage::PtBr, &out, &sel));
++    assert(out == no_def.rom_original_ptbr && sel.actual_profile == DosContentProfile::Original);
++
++    // Profile save and savestate isolation
++    assert(dos_profile_savestate_dir("saves/states", DosContentProfile::Original) == "saves/states");
++    assert(dos_profile_savestate_dir("saves/states", DosContentProfile::Definitive).find("definitive") != std::string::npos);
++    assert(dos_profile_save_path("saves/dos.sav", DosContentProfile::Original) == "saves/dos.sav");
++    assert(dos_profile_save_path("saves/dos.sav", DosContentProfile::Definitive).find("definitive") != std::string::npos);
++
++    // INI persistence for dos_content_profile and dos_enhanced_intro
++    const auto tmp_dir = std::filesystem::temp_directory_path() / "dos_profile_ini_test";
++    std::error_code ec;
++    std::filesystem::create_directories(tmp_dir, ec);
++    const std::string ini_path = (tmp_dir / "settings.ini").string();
++    DosEnhancementSettings s_in{};
++    s_in.content_profile = DosContentProfile::Original;
++    s_in.enhanced_intro = false;
++    assert(dos_save_settings_ini(ini_path, NdsScreenLayout::PictureInPicture,
++                                 NdsPipCorner::TopRight, NdsPipMainScreen::Bottom,
++                                 0, kNdsDefaultKeys, kNdsDefaultPad, false, 1, 1, s_in));
++    DosEnhancementSettings s_out{};
++    assert(dos_load_settings_ini(ini_path, nullptr, nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, &s_out));
++    assert(s_out.content_profile == DosContentProfile::Original);
++    assert(s_out.enhanced_intro == false);
++
++    // MP4 box 'ftyp' validation
++    std::string mp4_err;
++    assert(!dos_intro_validate_mp4_file((tmp_dir / "missing.mp4").string(), &mp4_err));
++    const std::string bad_mp4 = (tmp_dir / "bad.mp4").string();
++    {
++        std::ofstream f(bad_mp4, std::ios::binary);
++        f.write("NOT_AN_MP4_FILE!", 16);
++    }
++    assert(!dos_intro_validate_mp4_file(bad_mp4, &mp4_err));
++
++    const std::string good_mp4 = (tmp_dir / "good.mp4").string();
++    {
++        std::ofstream f(good_mp4, std::ios::binary);
++        const uint8_t hdr[16] = {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 0};
++        f.write(reinterpret_cast<const char*>(hdr), sizeof(hdr));
++    }
++    assert(dos_intro_validate_mp4_file(good_mp4, &mp4_err));
++    std::filesystem::remove_all(tmp_dir, ec);
++}
++
++void test_mod_registry_and_conflict_engine() {
++    // Path traversal sanitization
++    assert(dos_mod_sanitize_id("sample-campaign") == "sample-campaign");
++    assert(dos_mod_sanitize_id("../evil").empty());
++    assert(dos_mod_sanitize_id("a/b").empty());
++    assert(dos_mod_sanitize_id("C:drive").empty());
++    assert(dos_mod_sanitize_seed("CDOS-2026!@#../ok") == "CDOS-2026ok");
++
++    // Isolated save paths preserve base paths for original/definitive and namespace custom mods
++    assert(dos_mod_isolated_save_path("saves/dos.sav", "original", "1.0", "abcd1234") == "saves/dos.sav");
++    assert(dos_mod_isolated_save_path("saves/dos.sav", "definitive", "1.0", "abcd1234").find("definitive") != std::string::npos);
++    const std::string custom_sav =
++        dos_mod_isolated_save_path("saves/dos.sav", "sample-campaign", "1.2", "deadbeef9999");
++    assert(custom_sav.find("sample-campaign-v1.2-deadbeef") != std::string::npos);
++
++    const auto tmp_dir = std::filesystem::temp_directory_path() / "dos_mod_reg_test";
++    std::error_code ec;
++    std::filesystem::remove_all(tmp_dir, ec);
++    std::filesystem::create_directories(tmp_dir / "data" / "profiles", ec);
++
++    const std::string reg_json = (tmp_dir / "registry.json").string();
++    const std::string reg_body = R"({
++      "schema": "cdos.mod-registry.v1",
++      "base_rom_sha1": "47530ff87e608f88105a314fdf36dc385f8dec94",
++      "runtime_compat": "cdos-recomp-v1",
++      "baselines": [
++        {"id": "original", "name": "Original", "version": "1.0", "builtin": true, "state": "verified", "validation_level": "full", "supports_ptbr": true},
++        {"id": "definitive", "name": "Optional Baseline", "version": "1.0", "builtin": true, "state": "verified", "validation_level": "full", "supports_ptbr": true}
++      ],
++      "campaigns": [
++        {"id": "dawn-of-sorrow", "name": "DoS", "version": "1.0", "builtin": true, "state": "verified", "validation_level": "full", "supports_ptbr": true, "definitive_compatible": true, "allowed_character_packs": ["default", "sample-char-pack"]},
++        {"id": "sample-campaign", "name": "Sample Campaign", "version": "1.2", "builtin": false, "state": "unverified", "validation_level": "boot_only", "profile_file": "sample-campaign.dospatch", "supports_ptbr": false, "definitive_compatible": false, "allowed_character_packs": ["default"]}
++      ],
++      "character_packs": [
++        {"id": "default", "name": "Native", "version": "1.0", "builtin": true, "state": "verified", "validation_level": "full", "compatible_campaigns": ["dawn-of-sorrow", "sample-campaign"], "supports_ptbr": true},
++        {"id": "sample-char-pack", "name": "Sample Pack", "version": "1.0", "builtin": false, "state": "unverified", "validation_level": "none", "profile_file": "sample-char-pack.dospatch", "compatible_campaigns": ["dawn-of-sorrow"], "supports_ptbr": false}
++      ],
++      "verified_combinations": [
++        {"campaign": "dawn-of-sorrow", "character_pack": "default", "baseline": "original", "language": "en", "validation_level": "full"},
++        {"campaign": "dawn-of-sorrow", "character_pack": "default", "baseline": "definitive", "language": "en", "validation_level": "full"}
++      ]
++    })";
++    assert(dos_write_text_atomic(reg_json, reg_body));
++    // Install dummy sample campaign profile file; leave sample-char-pack missing.
++    assert(dos_write_text_atomic((tmp_dir / "data" / "profiles" / "sample-campaign.dospatch").string(), "DOSPATCH"));
++
++    DosModRegistry reg{};
++    std::string err;
++    assert(dos_mod_registry_load(reg_json, (tmp_dir / "data").string(), &reg, &err));
++    assert(reg.loaded && reg.campaigns.size() == 2 && reg.character_packs.size() == 2);
++
++    DosRomPatchSet builtin{};
++    builtin.rom_base = {1, 2, 3, 4};
++    builtin.rom_definitive_en = {9, 9, 9, 1};
++    const std::string sha = "47530ff87e608f88105a314fdf36dc385f8dec94";
++
++    // 1. Verified combination (default is now Original USA)
++    DosModSelection s_ok{};
++    assert(s_ok.baseline_id == "original");
++    auto dec = dos_mod_resolve_conflict(reg, s_ok, sha, builtin);
++    assert(dec.state == DosCompatState::Verified && dec.allowed);
++
++    // 2. Unverified campaign: blocked without opt-in, allowed with opt-in, never promoted to Verified
++    DosModSelection s_unv{};
++    s_unv.campaign_id = "sample-campaign";
++    s_unv.baseline_id = "original";
++    s_unv.allow_unverified = false;
++    dec = dos_mod_resolve_conflict(reg, s_unv, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && !dec.allowed);
++    s_unv.allow_unverified = true;
++    dec = dos_mod_resolve_conflict(reg, s_unv, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++
++    // 3. Incompatible: Sample Campaign + Definitive, Sample Campaign + Sample Pack, Sample Campaign + PT-BR, missing Pack
++    DosModSelection s_bad = s_unv;
++    s_bad.baseline_id = "definitive";
++    assert(dos_mod_resolve_conflict(reg, s_bad, sha, builtin).state == DosCompatState::Incompatible);
++    s_bad = s_unv;
++    s_bad.character_pack_id = "sample-char-pack";
++    assert(dos_mod_resolve_conflict(reg, s_bad, sha, builtin).state == DosCompatState::Incompatible);
++    s_bad = s_unv;
++    s_bad.language = DosLanguage::PtBr;
++    assert(dos_mod_resolve_conflict(reg, s_bad, sha, builtin).state == DosCompatState::Incompatible);
++
++    DosModSelection s_missing{};
++    s_missing.character_pack_id = "sample-char-pack";
++    s_missing.baseline_id = "original";
++    assert(dos_mod_resolve_conflict(reg, s_missing, sha, builtin).state == DosCompatState::Incompatible);
++
++    // 4. Native C++ Seed Mutator conflict rules
++    DosModSelection s_seed{};
++    s_seed.randomizer_seed = "CASTLE2026";
++    s_seed.randomizer_preset = "standard";
++    s_seed.allow_unverified = false;
++    dec = dos_mod_resolve_conflict(reg, s_seed, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && !dec.allowed);
++    assert(dec.active_profile_id == "seed-castle2026");
++    assert(dec.active_version == "standard");
++
++    s_seed.allow_unverified = true;
++    dec = dos_mod_resolve_conflict(reg, s_seed, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++
++    // Seed Mutator cannot be stacked on an overhaul campaign
++    DosModSelection s_seed_bad = s_seed;
++    s_seed_bad.campaign_id = "sample-campaign";
++    s_seed_bad.baseline_id = "original";
++    assert(dos_mod_resolve_conflict(reg, s_seed_bad, sha, builtin).state == DosCompatState::Incompatible);
++
++    // 5. Dynamic discovery of externally generated randomizer AND generic user-supplied *.dospatch files
++    assert(dos_write_text_atomic((tmp_dir / "data" / "profiles" / "dsvrandom-demo2026.dospatch").string(), "DOSPATCH"));
++    assert(dos_write_text_atomic((tmp_dir / "data" / "profiles" / "my-local-mod.dospatch").string(), "DOSPATCH"));
++    dos_mod_registry_rescan_installed(&reg);
++    DosModSelection s_dsv{};
++    s_dsv.campaign_id = "dsvrandom-demo2026";
++    s_dsv.baseline_id = "original";
++    s_dsv.allow_unverified = true;
++    dec = dos_mod_resolve_conflict(reg, s_dsv, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++    assert(dec.validation_level == "external_randomizer");
++    // Must reject stacking dsvrandom over Definitive or PT-BR
++    s_dsv.baseline_id = "definitive";
++    assert(dos_mod_resolve_conflict(reg, s_dsv, sha, builtin).state == DosCompatState::Incompatible);
++
++    // 5b. Generic user-supplied local mod auto-discovery & reserved-ID save-isolation guard
++    assert(dos_write_text_atomic((tmp_dir / "data" / "profiles" / "original.dospatch").string(), "DOSPATCH"));
++    assert(dos_write_text_atomic((tmp_dir / "data" / "profiles" / "definitive.dospatch").string(), "DOSPATCH"));
++    dos_mod_registry_rescan_installed(&reg);
++    DosModSelection s_local{};
++    s_local.campaign_id = "my-local-mod";
++    s_local.baseline_id = "original";
++    s_local.allow_unverified = false;
++    dec = dos_mod_resolve_conflict(reg, s_local, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && !dec.allowed);
++    assert(dec.validation_level == "local_user_mod");
++    s_local.allow_unverified = true;
++    dec = dos_mod_resolve_conflict(reg, s_local, sha, builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++    assert(dec.patch_path.find("my-local-mod.dospatch") != std::string::npos);
++    // Reserved IDs must never auto-register as campaigns (protects retail saves/dos.sav)
++    DosModSelection s_reserved{};
++    s_reserved.campaign_id = "original";
++    s_reserved.baseline_id = "original";
++    s_reserved.allow_unverified = true;
++    assert(dos_mod_resolve_conflict(reg, s_reserved, sha, builtin).state == DosCompatState::Incompatible);
++    // PT-BR without user-supplied translation patch must report Incompatible
++    DosModSelection s_no_ptbr{};
++    s_no_ptbr.language = DosLanguage::PtBr;
++    assert(dos_mod_resolve_conflict(reg, s_no_ptbr, sha, builtin).state == DosCompatState::Incompatible);
++
++    // 6. Seed Mutator binary safety: reject wrong game code and altered table signature
++    std::vector<uint8_t> fake_rom(kDosEnemyDnaTableRomOffset + kDosEnemyDnaTableBytes + 64, 0);
++    std::string mut_err;
++    assert(!dos_seed_verify_enemy_table_signature(fake_rom, &mut_err));
++    assert(mut_err.find("ACVE") != std::string::npos);
++    fake_rom[0x0C] = 'A';
++    fake_rom[0x0D] = 'C';
++    fake_rom[0x0E] = 'V';
++    fake_rom[0x0F] = 'E';
++    mut_err.clear();
++    assert(!dos_seed_mutator_apply(&fake_rom, "CASTLE2026", "standard", "definitive", "", nullptr, &mut_err));
++    assert(mut_err.find("signature mismatch") != std::string::npos);
++
++    // 7. If local USA ACVE ROM is present via env or relative workspace path, verify determinism, boss invariance, and spoiler log
++    std::filesystem::path local_rom;
++    if (const char* env_rom = std::getenv("CDOS_USA_ROM"); env_rom && env_rom[0] != '\0') {
++        local_rom = env_rom;
++    } else {
++        for (const char* rel : {
++                 "../../../Roms/Castlevania - Dawn of Sorrow (USA).nds",
++                 "../../Roms/Castlevania - Dawn of Sorrow (USA).nds",
++                 "../Roms/Castlevania - Dawn of Sorrow (USA).nds",
++             }) {
++            if (std::filesystem::is_regular_file(rel, ec)) {
++                local_rom = rel;
++                break;
++            }
++        }
++    }
++    if (!local_rom.empty() && std::filesystem::is_regular_file(local_rom, ec)) {
++        const auto sz = std::filesystem::file_size(local_rom, ec);
++        std::vector<uint8_t> rom_a(static_cast<size_t>(sz));
++        {
++            std::ifstream rf(local_rom, std::ios::binary);
++            rf.read(reinterpret_cast<char*>(rom_a.data()), static_cast<std::streamsize>(rom_a.size()));
++            assert(rf.good());
++        }
++        std::vector<uint8_t> rom_b = rom_a;
++        std::vector<uint8_t> rom_c = rom_a;
++        const std::vector<uint8_t> bosses_before(
++            rom_a.begin() + kDosEnemyDnaTableRomOffset + kDosEnemyDnaRegularCount * kDosEnemyDnaEntryStride,
++            rom_a.begin() + kDosEnemyDnaTableRomOffset + kDosEnemyDnaTableBytes);
++
++        DosSeedMutatorResult res_a{}, res_b{}, res_c{};
++        assert(dos_seed_mutator_apply(&rom_a, "CASTLE2026", "standard", "definitive",
++                                      (tmp_dir / "data").string(), &res_a, &mut_err));
++        assert(dos_seed_mutator_apply(&rom_b, "CASTLE2026", "standard", "definitive",
++                                      "", &res_b, &mut_err));
++        assert(dos_seed_mutator_apply(&rom_c, "OTHERSEED9", "hard", "definitive",
++                                      "", &res_c, &mut_err));
++        assert(rom_a == rom_b);
++        assert(res_a.table_hash_after == res_b.table_hash_after);
++        assert(rom_a != rom_c);
++        assert(res_a.table_hash_after != res_c.table_hash_after);
++        assert(res_a.enemies_mutated > 80);
++        assert(!res_a.spoiler_path.empty() && std::filesystem::is_regular_file(res_a.spoiler_path, ec));
++
++        // Verify bosses (101..117) and regular enemy code pointers + soul_id are 100% untouched
++        const std::vector<uint8_t> bosses_after(
++            rom_a.begin() + kDosEnemyDnaTableRomOffset + kDosEnemyDnaRegularCount * kDosEnemyDnaEntryStride,
++            rom_a.begin() + kDosEnemyDnaTableRomOffset + kDosEnemyDnaTableBytes);
++        assert(bosses_before == bosses_after);
++    }
++
++    std::filesystem::remove_all(tmp_dir, ec);
++}
++
++void test_custom_music_and_widescreen_settings() {
++    // 1. Enum roundtrips for new Widescreen aspect modes and INI persistence
++    DosAspectMode am = DosAspectMode::Auto;
++    assert(dos_parse_aspect_mode("smart-crop-16x9", &am) && am == DosAspectMode::SmartCrop16x9);
++    assert(std::string(dos_aspect_mode_name(am)) == "smart-crop-16x9");
++    assert(dos_parse_aspect_mode("16:10", &am) && am == DosAspectMode::Balanced16x10);
++    assert(std::string(dos_aspect_mode_name(am)) == "balanced-16x10");
++
++    const auto tmp_dir = std::filesystem::temp_directory_path() / "dos_music_ws_test";
++    std::error_code ec;
++    std::filesystem::remove_all(tmp_dir, ec);
++    std::filesystem::create_directories(tmp_dir / "music", ec);
++
++    const std::string ini_path = (tmp_dir / "settings.ini").string();
++    DosEnhancementSettings s_in{};
++    s_in.aspect_mode = DosAspectMode::SmartCrop16x9;
++    s_in.widescreen_crop_offset_y = -12;
++    s_in.true_widescreen = true;
++    s_in.custom_music_enabled = true;
++    s_in.custom_music_volume = 125;
++    assert(dos_save_settings_ini(ini_path, NdsScreenLayout::WidescreenTheatre,
++                                 NdsPipCorner::TopLeft, NdsPipMainScreen::Bottom,
++                                 1, kNdsDefaultKeys, kNdsDefaultPad, false, 1, 1, s_in));
++    NdsScreenLayout out_layout = NdsScreenLayout::Stacked;
++    DosEnhancementSettings s_out{};
++    assert(dos_load_settings_ini(ini_path, &out_layout, nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, &s_out));
++    assert(out_layout == NdsScreenLayout::WidescreenTheatre);
++    assert(s_out.aspect_mode == DosAspectMode::SmartCrop16x9);
++    assert(s_out.widescreen_crop_offset_y == -12);
++    assert(s_out.true_widescreen == true);
++    assert(s_out.custom_music_enabled == true);
++    assert(s_out.custom_music_volume == 125);
++
++    // 2. BGM track catalog lookup (ID, SDAT name, friendly slug)
++    assert(dos_bgm_track_catalog().size() == 30u);
++    assert(dos_bgm_find_track_by_key("11") == 11);
++    assert(dos_bgm_find_track_by_key("SDL_BGM_ST00_1_") == 11);
++    assert(dos_bgm_find_track_by_key("SDL_BGM_ST00_1") == 11);
++    assert(dos_bgm_find_track_by_key("pitch_black_intrusion") == 11);
++    assert(dos_bgm_find_track_by_key("unknown_track") == -1);
++
++    // 3. Synthetic 44100 Hz stereo PCM16 WAV file -> decode, resample to 32768 Hz, PXI trigger & selective mute
++    const std::filesystem::path wav_path = tmp_dir / "music" / "11_pitch_black_intrusion.wav";
++    {
++        const uint32_t sr = 44100;
++        const uint32_t frames = 4410;  // 100 ms
++        const uint32_t data_bytes = frames * 4;
++        std::vector<uint8_t> wav(44 + data_bytes, 0);
++        std::memcpy(wav.data(), "RIFF", 4);
++        const uint32_t riff_sz = 36 + data_bytes;
++        std::memcpy(wav.data() + 4, &riff_sz, 4);
++        std::memcpy(wav.data() + 8, "WAVEfmt ", 8);
++        const uint32_t fmt_sz = 16;
++        const uint16_t pcm_fmt = 1, ch = 2, align = 4, bps = 16;
++        const uint32_t byte_rate = sr * 4;
++        std::memcpy(wav.data() + 16, &fmt_sz, 4);
++        std::memcpy(wav.data() + 20, &pcm_fmt, 2);
++        std::memcpy(wav.data() + 22, &ch, 2);
++        std::memcpy(wav.data() + 24, &sr, 4);
++        std::memcpy(wav.data() + 28, &byte_rate, 4);
++        std::memcpy(wav.data() + 32, &align, 2);
++        std::memcpy(wav.data() + 34, &bps, 2);
++        std::memcpy(wav.data() + 36, "data", 4);
++        std::memcpy(wav.data() + 40, &data_bytes, 4);
++        for (uint32_t i = 0; i < frames; ++i) {
++            const int16_t sample = 12000;
++            std::memcpy(wav.data() + 44 + i * 4, &sample, 2);
++            std::memcpy(wav.data() + 44 + i * 4 + 2, &sample, 2);
++        }
++        std::ofstream wf(wav_path, std::ios::binary);
++        wf.write(reinterpret_cast<const char*>(wav.data()), static_cast<std::streamsize>(wav.size()));
++    }
++
++    dos_custom_music_reset();
++    dos_custom_music_set_enabled(true);
++    dos_custom_music_set_dir((tmp_dir / "music").string());
++    assert(dos_custom_music_status().installed_tracks == 1u);
++
++    // Simulate Main RAM with SSEQ #11 data16 on dynamic hardware player slot 2 (exact Nitro SDK 2.x protocol):
++    // node0: START_SEQ(player=2, base=0x02010000, offset=0, bank=0x02020000)
++    // node1: PLAYER_PARAM(cmd=4, player=2, offset=4 Priority, val=0x40, size=1) -> rewritten to offset=5 Volume=0!
++    // node2: PLAYER_PARAM(cmd=4, player=0 SFX, offset=5 Volume, val=100, size=1) -> must stay untouched!
++    std::vector<uint8_t> ram(4u * 1024u * 1024u, 0);
++    const auto& cat = dos_bgm_track_catalog();
++    std::memcpy(ram.data() + 0x10000u, cat[11].data16.data(), 16u);
++    auto wr32 = [&](uint32_t off, uint32_t v) { std::memcpy(ram.data() + off, &v, 4); };
++    auto rd32 = [&](uint32_t off) { uint32_t v = 0; std::memcpy(&v, ram.data() + off, 4); return v; };
++    // node0 @ 0x2000 -> next 0x02002020
++    wr32(0x2000, 0x02002020u); wr32(0x2004, 0u); wr32(0x2008, 2u); wr32(0x200C, 0x02010000u); wr32(0x2010, 0u); wr32(0x2014, 0x02020000u);
++    // node1 @ 0x2020 -> next 0x02002040
++    wr32(0x2020, 0x02002040u); wr32(0x2024, 4u); wr32(0x2028, 2u); wr32(0x202C, 4u); wr32(0x2030, 0x40u); wr32(0x2034, 1u);
++    // node2 @ 0x2040 -> next 0
++    wr32(0x2040, 0u); wr32(0x2044, 4u); wr32(0x2048, 0u); wr32(0x204C, 5u); wr32(0x2050, 100u); wr32(0x2054, 1u);
++
++    dos_custom_music_on_pxi_sound(0x02002000u, ram.data(), ram.size());
++    assert(rd32(0x2024) == 6u && rd32(0x202C) == 0xFFFFu && rd32(0x2030) == 1u);  // player 2 BGM muted via MUTE_TRACK
++    assert(rd32(0x204C) == 5u && rd32(0x2050) == 100u);  // player 0 SFX untouched!
++
++    const auto st = dos_custom_music_status();
++    assert(st.active_bgm_id == 11 && st.playing_custom);
++
++    std::array<int16_t, 512> mix_buf{};
++    dos_custom_music_mix(mix_buf.data(), 256, true, 100, true, 100);
++    assert(mix_buf[10] > 8000 && mix_buf[11] > 8000);
++
++    // Pause silences mix cleanly
++    dos_custom_music_set_host_paused(true);
++    std::array<int16_t, 64> paused_buf{};
++    dos_custom_music_mix(paused_buf.data(), 32, true, 100, true, 100);
++    assert(paused_buf[0] == 0 && paused_buf[1] == 0);
++    dos_custom_music_set_host_paused(false);
++
++    // Disable -> Re-enable resumes active track without needing a new START_SEQ
++    dos_custom_music_set_enabled(false);
++    assert(!dos_custom_music_status().playing_custom);
++    dos_custom_music_set_enabled(true);
++    assert(dos_custom_music_status().playing_custom);
++
++    // Rescan while track is active keeps it playing cleanly
++    assert(dos_custom_music_rescan() == 1u);
++    assert(dos_custom_music_status().playing_custom);
++
++    // Malformed WAV with sample_rate=1 must be rejected cleanly (no OOM / bad_alloc)
++    {
++        const std::filesystem::path bad_wav = tmp_dir / "music" / "bad_rate.wav";
++        std::vector<uint8_t> wav(48, 0);
++        std::memcpy(wav.data(), "RIFF", 4);
++        const uint32_t riff_sz = 40;
++        std::memcpy(wav.data() + 4, &riff_sz, 4);
++        std::memcpy(wav.data() + 8, "WAVEfmt ", 8);
++        const uint32_t fmt_sz = 16;
++        const uint16_t pcm_fmt = 1, ch = 2, align = 4, bps = 16;
++        const uint32_t bad_sr = 1;
++        const uint32_t byte_rate = 4;
++        const uint32_t data_bytes = 4;
++        std::memcpy(wav.data() + 16, &fmt_sz, 4);
++        std::memcpy(wav.data() + 20, &pcm_fmt, 2);
++        std::memcpy(wav.data() + 22, &ch, 2);
++        std::memcpy(wav.data() + 24, &bad_sr, 4);
++        std::memcpy(wav.data() + 28, &byte_rate, 4);
++        std::memcpy(wav.data() + 32, &align, 2);
++        std::memcpy(wav.data() + 34, &bps, 2);
++        std::memcpy(wav.data() + 36, "data", 4);
++        std::memcpy(wav.data() + 40, &data_bytes, 4);
++        std::ofstream bf(bad_wav, std::ios::binary);
++        bf.write(reinterpret_cast<const char*>(wav.data()), static_cast<std::streamsize>(wav.size()));
++        DosDecodedAudio dec{};
++        std::string err;
++        assert(!dos_custom_music_decode_file(bad_wav.string(), &dec, &err));
++        assert(!err.empty());
++    }
++
++    // STOP_SEQ(2) stops playback
++    wr32(0x2060, 0u); wr32(0x2064, 1u); wr32(0x2068, 2u);
++    dos_custom_music_on_pxi_sound(0x02002060u, ram.data(), ram.size());
++    assert(!dos_custom_music_status().playing_custom);
++
++    // 4. Visual Track Mapper (arbitrary filename -> stage #07) + Global Jukebox Playlist (mutes ANY BGM)
++    {
++        auto write_short_wav = [](const std::filesystem::path& p, int16_t val, uint32_t frames) {
++            const uint32_t sr = 32768;
++            const uint32_t data_bytes = frames * 4;
++            std::vector<uint8_t> wav(44 + data_bytes, 0);
++            std::memcpy(wav.data(), "RIFF", 4);
++            const uint32_t riff_sz = 36 + data_bytes;
++            std::memcpy(wav.data() + 4, &riff_sz, 4);
++            std::memcpy(wav.data() + 8, "WAVEfmt ", 8);
++            const uint32_t fmt_sz = 16;
++            const uint16_t pcm_fmt = 1, ch = 2, align = 4, bps = 16;
++            const uint32_t byte_rate = sr * 4;
++            std::memcpy(wav.data() + 16, &fmt_sz, 4);
++            std::memcpy(wav.data() + 20, &pcm_fmt, 2);
++            std::memcpy(wav.data() + 22, &ch, 2);
++            std::memcpy(wav.data() + 24, &sr, 4);
++            std::memcpy(wav.data() + 28, &byte_rate, 4);
++            std::memcpy(wav.data() + 32, &align, 2);
++            std::memcpy(wav.data() + 34, &bps, 2);
++            std::memcpy(wav.data() + 36, "data", 4);
++            std::memcpy(wav.data() + 40, &data_bytes, 4);
++            for (uint32_t i = 0; i < frames; ++i) {
++                std::memcpy(wav.data() + 44 + i * 4, &val, 2);
++                std::memcpy(wav.data() + 44 + i * 4 + 2, &val, 2);
++            }
++            std::ofstream wf(p, std::ios::binary);
++            wf.write(reinterpret_cast<const char*>(wav.data()), static_cast<std::streamsize>(wav.size()));
++        };
++
++        write_short_wav(tmp_dir / "music" / "random_rock_a.wav", 6000, 64);
++        write_short_wav(tmp_dir / "music" / "random_rock_b.wav", 14000, 64);
++        dos_custom_music_rescan();
++        const auto st_avail = dos_custom_music_status();
++        assert(st_avail.available_files.size() >= 3u);
++
++        // Assign arbitrary filename to stage #07 -> persists to music.json & survives rescan
++        assert(dos_custom_music_assign_track(7, "random_rock_a.wav"));
++        dos_custom_music_rescan();
++        assert(dos_custom_music_status().track_files[7] == "random_rock_a.wav");
++
++        // Enable Global Jukebox with 2 songs -> mutes unmapped BGM #13 (Dracula's Tears) & advances on finish
++        assert(dos_custom_music_set_jukebox(true, false, {"random_rock_a.wav", "random_rock_b.wav"}));
++        const auto jb_st = dos_custom_music_status();
++        assert(jb_st.jukebox_enabled && jb_st.playing_custom && jb_st.custom_file_label == "random_rock_a.wav");
++
++        // Unmapped BGM #13 START_SEQ + PLAYER_PARAM(Priority) must be muted via MUTE_TRACK in Jukebox mode
++        std::memcpy(ram.data() + 0x12000u, cat[13].data16.data(), 16u);
++        wr32(0x2100, 0x02002120u); wr32(0x2104, 0u); wr32(0x2108, 3u); wr32(0x210C, 0x02012000u); wr32(0x2110, 0u); wr32(0x2114, 0x02020000u);
++        wr32(0x2120, 0u);          wr32(0x2124, 4u); wr32(0x2128, 3u); wr32(0x212C, 4u);          wr32(0x2130, 0x40u); wr32(0x2134, 1u);
++        dos_custom_music_on_pxi_sound(0x02002100u, ram.data(), ram.size());
++        assert(rd32(0x2124) == 6u && rd32(0x212C) == 0xFFFFu && rd32(0x2130) == 1u);
++
++        // Mix past end of 64-frame random_rock_a.wav -> tick() advances to random_rock_b.wav!
++        std::array<int16_t, 256> jb_buf{};
++        dos_custom_music_mix(jb_buf.data(), 128, true, 100, true, 100);
++        dos_custom_music_tick();
++        assert(dos_custom_music_status().custom_file_label == "random_rock_b.wav");
++
++        // Prev returns to random_rock_a.wav
++        assert(dos_custom_music_jukebox_prev());
++        assert(dos_custom_music_status().custom_file_label == "random_rock_a.wav");
++
++        // Rescan preserves jukebox config persisted in music.json
++        dos_custom_music_rescan();
++        const auto jb_reloaded = dos_custom_music_status();
++        assert(jb_reloaded.jukebox_enabled && jb_reloaded.jukebox_playlist.size() == 2u);
++
++        // Disable jukebox restores Per-Track mode
++        assert(dos_custom_music_set_jukebox(false, false, jb_reloaded.jukebox_playlist));
++        assert(!dos_custom_music_status().jukebox_enabled);
++    }
++
++    dos_custom_music_reset();
++    std::filesystem::remove_all(tmp_dir, ec);
++}
++
++void test_vcdiff_ips_and_sync60_audio() {
++    // 1. Native IPS decoder (normal hunk + RLE hunk + EOF)
++    const std::vector<uint8_t> base(64, 'A');
++    const std::vector<uint8_t> ips = {
++        'P', 'A', 'T', 'C', 'H',
++        0x00, 0x00, 0x04, 0x00, 0x05, 'H', 'E', 'L', 'L', 'O',
++        0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x04, 'Z',
++        'E', 'O', 'F',
++    };
++    std::vector<uint8_t> out;
++    std::string err;
++    assert(dos_rom_patch_apply_bytes(base, ips.data(), ips.size(), &out, &err));
++    assert(out.size() == 64u);
++    assert(std::memcmp(out.data() + 4, "HELLO", 5) == 0);
++    assert(std::memcmp(out.data() + 16, "ZZZZ", 4) == 0);
++    assert(out[0] == 'A' && out[63] == 'A');
++
++    // 2. Native RFC 3284 VCDIFF (.xdelta) decoder (VCD_SOURCE + COPY + ADD + RUN + VCD_ADLER32)
++    // Source = "0123456789ABCDEF", Target = "0123" (COPY 4 from src 0) + "WXYZ" (ADD 4) + "!!!!" (RUN 4 '!')
++    const std::vector<uint8_t> vcd_src = {
++        '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'
++    };
++    // Target bytes: "0123WXYZ!!!!" (12 bytes) -> compute Adler32
++    const uint8_t expected_tgt[12] = {'0','1','2','3','W','X','Y','Z','!','!','!','!'};
++    uint32_t a1 = 1u, b1 = 0u;
++    for (uint8_t ch : expected_tgt) {
++        a1 = (a1 + ch) % 65521u;
++        b1 = (b1 + a1) % 65521u;
++    }
++    const uint32_t adler = (b1 << 16) | a1;
++    // Instructions:
++    //   code 20 = COPY size=4 mode=0 (SELF) -> addr_s: 0x00
++    //   code 5  = ADD size=4                -> data_s: 'W','X','Y','Z'
++    //   code 0  = RUN size=0 (varint 4)     -> data_s: '!'
++    const std::vector<uint8_t> data_sec = {'W', 'X', 'Y', 'Z', '!'};
++    const std::vector<uint8_t> inst_sec = {20u, 5u, 0u, 4u};
++    const std::vector<uint8_t> addr_sec = {0u};
++    std::vector<uint8_t> win_body;
++    win_body.push_back(12u);  // tgt_len
++    win_body.push_back(0u);   // del_ind
++    win_body.push_back(static_cast<uint8_t>(data_sec.size()));
++    win_body.push_back(static_cast<uint8_t>(inst_sec.size()));
++    win_body.push_back(static_cast<uint8_t>(addr_sec.size()));
++    win_body.push_back(static_cast<uint8_t>((adler >> 24) & 0xFFu));
++    win_body.push_back(static_cast<uint8_t>((adler >> 16) & 0xFFu));
++    win_body.push_back(static_cast<uint8_t>((adler >> 8) & 0xFFu));
++    win_body.push_back(static_cast<uint8_t>(adler & 0xFFu));
++    win_body.insert(win_body.end(), data_sec.begin(), data_sec.end());
++    win_body.insert(win_body.end(), inst_sec.begin(), inst_sec.end());
++    win_body.insert(win_body.end(), addr_sec.begin(), addr_sec.end());
++
++    std::vector<uint8_t> vcd = {
++        0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u,  // VCDIFF magic + hdr_ind=0
++        0x05u,                               // win_ind = VCD_SOURCE (1) | VCD_ADLER32 (4)
++        16u, 0u,                             // src_len=16, src_pos=0
++        static_cast<uint8_t>(win_body.size()),
++    };
++    vcd.insert(vcd.end(), win_body.begin(), win_body.end());
++
++    out.clear();
++    assert(dos_rom_patch_apply_bytes(vcd_src, vcd.data(), vcd.size(), &out, &err));
++    assert(out.size() == 12u && std::memcmp(out.data(), expected_tgt, 12u) == 0);
++
++    // Corrupted Adler32 must fail
++    auto bad_vcd = vcd;
++    bad_vcd[9 + 5] ^= 0xFFu;
++    assert(!dos_rom_patch_apply_bytes(vcd_src, bad_vcd.data(), bad_vcd.size(), &out, &err));
++
++    // Malicious VCDIFF near-cache integer overflow / addr >= here must be rejected safely
++    {
++        // Window with no VCD_SOURCE (seg_len=0, here=0): COPY with mode=0 addr=0 violates addr < here
++        const std::vector<uint8_t> evil_vcd = {
++            0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u,
++            0x00u,             // win_ind=0 (no source, seg_len=0)
++            8u,                // delta_len
++            4u, 0u,            // tgt_len=4, del_ind=0
++            0u, 1u, 1u,        // data=0, inst=1, addr=1
++            20u,               // COPY size=4 mode=0 (SELF)
++            0u,                // addr=0 (>= here=0!)
++        };
++        assert(!dos_rom_patch_apply_bytes(vcd_src, evil_vcd.data(), evil_vcd.size(), &out, &err));
++    }
++
++    // Legacy XDELTA1 must fail with clear diagnostic
++    const std::vector<uint8_t> xd1 = {'%', 'X', 'D', 'Z', '0', '0', '4', '%', 0, 0};
++    assert(!dos_rom_patch_apply_bytes(vcd_src, xd1.data(), xd1.size(), &out, &err));
++    assert(err.find("XDELTA1") != std::string::npos);
++
++    // 3. Auto-discovery of real-world creator filenames (.xdelta/.ips) + priority + reserved-ID guard
++    const auto tmp_dir = std::filesystem::temp_directory_path() / "dos_xdelta_disc_test";
++    std::error_code ec;
++    std::filesystem::remove_all(tmp_dir, ec);
++    std::filesystem::create_directories(tmp_dir / "profiles", ec);
++    assert(dos_write_text_atomic((tmp_dir / "profiles" / "DoS Definitive+ (v2.0).xdelta").string(), "dummy"));
++    assert(dos_write_text_atomic((tmp_dir / "profiles" / "No Required Touch v1.1.ips").string(), "PATCHEOF"));
++    assert(dos_write_text_atomic((tmp_dir / "profiles" / "priority-test.dospatch").string(), "DOSPATCH"));
++    assert(dos_write_text_atomic((tmp_dir / "profiles" / "priority-test.xdelta").string(), "dummy"));
++    assert(dos_write_text_atomic((tmp_dir / "profiles" / "original.xdelta").string(), "dummy"));
++    DosModRegistry reg{};
++    dos_mod_registry_load("", tmp_dir.string(), &reg);
++    DosRomPatchSet builtin{};
++    builtin.rom_base = vcd_src;
++    DosModSelection s_xd{};
++    s_xd.campaign_id = "dos-definitive-v2-0";
++    s_xd.baseline_id = "original";
++    s_xd.allow_unverified = true;
++    auto dec = dos_mod_resolve_conflict(reg, s_xd, "", builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++    assert(dec.patch_path.find("DoS Definitive+ (v2.0).xdelta") != std::string::npos);
++    DosModSelection s_ips = s_xd;
++    s_ips.campaign_id = "no-required-touch-v1-1";
++    dec = dos_mod_resolve_conflict(reg, s_ips, "", builtin);
++    assert(dec.state == DosCompatState::Unverified && dec.allowed);
++    assert(dec.patch_path.find("No Required Touch v1.1.ips") != std::string::npos);
++    // Extension priority: .dospatch wins over .xdelta with the same stem
++    DosModSelection s_prio = s_xd;
++    s_prio.campaign_id = "priority-test";
++    dec = dos_mod_resolve_conflict(reg, s_prio, "", builtin);
++    assert(dec.patch_path.find("priority-test.dospatch") != std::string::npos);
++    // Reserved ID original.xdelta must never shadow retail saves
++    DosModSelection s_res = s_xd;
++    s_res.campaign_id = "original";
++    assert(dos_mod_resolve_conflict(reg, s_res, "", builtin).state == DosCompatState::Incompatible);
++    std::filesystem::remove_all(tmp_dir, ec);
++
++    // 4. Issue #39: 60Hz Exact Sync enum + pitch-preserving WSOLA audio sync
++    DosVsyncMode vm{};
++    assert(dos_parse_vsync_mode("sync60", &vm) && vm == DosVsyncMode::Sync60Hz);
++    assert(dos_parse_vsync_mode("60hz", &vm) && vm == DosVsyncMode::Sync60Hz);
++    assert(std::strcmp(dos_vsync_mode_name(DosVsyncMode::Sync60Hz), "sync60") == 0);
++
++    // Simulate 10 seconds (600 frames) at 60.000 Hz producing 547.06 DS audio frames/video frame
++    // while SDL consumes at native 32728.5 Hz (545.475 frames per 60Hz tick) -> +1.585 frames/tick drift.
++    DosPitchPreservingAudioSync sync60{};
++    constexpr double kSampleRate = 32728.5;
++    constexpr double kToneHz = 440.0;
++    constexpr double kPi = 3.14159265358979323846;
++    constexpr uint32_t kTargetQ = 2048u;
++    double queue_f = static_cast<double>(kTargetQ);
++    uint64_t phase_idx = 0;
++    std::vector<int16_t> out_all;
++    out_all.reserve(600u * 550u * 2u);
++    std::vector<int16_t> block_in(547u * 2u);
++    std::vector<int16_t> block_out;
++
++    for (int f = 0; f < 600; ++f) {
++        for (size_t i = 0; i < 547u; ++i) {
++            const int16_t s = static_cast<int16_t>(
++                std::lround(16000.0 * std::sin(2.0 * kPi * kToneHz * static_cast<double>(phase_idx++) / kSampleRate)));
++            block_in[i * 2u] = s;
++            block_in[i * 2u + 1u] = s;
++        }
++        sync60.process(block_in.data(), 547u, static_cast<uint32_t>(queue_f), kTargetQ, &block_out);
++        const size_t emitted = block_out.size() / 2u;
++        out_all.insert(out_all.end(), block_out.begin(), block_out.end());
++        queue_f += static_cast<double>(emitted) - (kSampleRate / 60.0);
++        // Queue must stay tightly bounded (no overflow, no underrun!)
++        assert(queue_f > 800.0 && queue_f < 3200.0);
++    }
++    assert(sync60.shrink_splices_ > 0u);
++    // Measure continuity (no crackle/discontinuity) & dominant pitch via rising zero-crossings
++    int max_step = 0;
++    uint64_t zero_crossings = 0;
++    const size_t total_frames = out_all.size() / 2u;
++    for (size_t i = 1; i < total_frames; ++i) {
++        const int prev = out_all[(i - 1u) * 2u];
++        const int curr = out_all[i * 2u];
++        const int step = std::abs(curr - prev);
++        if (step > max_step) max_step = step;
++        if (prev < 0 && curr >= 0) ++zero_crossings;
++    }
++    // Ideal 440Hz sine max sample-to-sample step at 32728.5 Hz is 16000 * 2*pi*440/32728.5 ~= 1351
++    assert(max_step < 2600);
++    const double measured_hz = static_cast<double>(zero_crossings) * kSampleRate / static_cast<double>(total_frames);
++    assert(std::abs(measured_hz - kToneHz) < 2.0);
++}
++
++void test_minimap_hud_and_mod_importer() {
++    // 1. MinimapHud (Samus Returns 16:9) layout geometry + INI roundtrip ("minimap-hud" & "samus" alias)
++    // Wide 342x192 gameplay + compact 24% top-right minimap inset (margin=4) when pip_size_pct==0 or 24
++    const auto p_default = nds_screen_placement(
++        NdsScreenLayout::MinimapHud, 256, 342,
++        NdsPipCorner::TopRight, NdsPipMainScreen::Bottom, 0);
++    assert(p_default.pip);
++    assert(p_default.main_screen == 1u);
++    assert(p_default.width == 342 && p_default.height == 192);
++    assert(p_default.screens[1].w == 342 && p_default.screens[1].h == 192);
++    // 256 * 24 / 100 = 61px wide, 61 * 192 / 256 = 45px tall, margin = 4
++    assert(p_default.screens[0].w == 61 && p_default.screens[0].h == 45);
++    assert(p_default.screens[0].x == 342 - 4 - 61 && p_default.screens[0].y == 4);
++    // Monotonic scaling at 37% (no mid-range jump down to 24%)
++    const auto p_37 = nds_screen_placement(
++        NdsScreenLayout::MinimapHud, 256, 342,
++        NdsPipCorner::TopRight, NdsPipMainScreen::Bottom, 37);
++    assert(p_37.screens[0].w == (256 * 37 / 100));
++
++    // Explicit compact size (18%) works below old 20% floor
++    const auto p_small = nds_screen_placement(
++        NdsScreenLayout::MinimapHud, 256, 342,
++        NdsPipCorner::TopLeft, NdsPipMainScreen::Bottom, 18);
++    assert(p_small.screens[0].w == 46 && p_small.screens[0].x == 4 && p_small.screens[0].y == 4);
++
++    const auto tmp_dir = std::filesystem::temp_directory_path() / "dos_minimap_import_test";
++    std::error_code ec;
++    std::filesystem::remove_all(tmp_dir, ec);
++    std::filesystem::create_directories(tmp_dir / "src", ec);
++    const std::string ini_path = (tmp_dir / "minimap.ini").string();
++    DosEnhancementSettings s_in{};
++    s_in.true_widescreen = true;
++    s_in.pip_size_pct = 18;
++    s_in.pip_opacity_pct = 80;
++    s_in.auto_hide_top_in_menus = true;
++    s_in.minimap_zoom = 3;
++    s_in.gba_slot2_aria = true;
++    assert(dos_save_settings_ini(ini_path, NdsScreenLayout::MinimapHud,
++                                 NdsPipCorner::TopRight, NdsPipMainScreen::Bottom,
++                                 1, kNdsDefaultKeys, kNdsDefaultPad, false, 1, 1, s_in));
++    NdsScreenLayout out_layout = NdsScreenLayout::Stacked;
++    DosEnhancementSettings s_out{};
++    assert(dos_load_settings_ini(ini_path, &out_layout, nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, &s_out));
++    assert(out_layout == NdsScreenLayout::MinimapHud);
++    assert(s_out.pip_size_pct == 18 && s_out.pip_opacity_pct == 80 &&
++           s_out.auto_hide_top_in_menus && s_out.minimap_zoom == 3 &&
++           s_out.gba_slot2_aria);
++
++    // Verify file:// URI builder produces an absolute URI with no backslashes or spaces
++    const std::string prof_uri = dos_mod_ensure_profiles_file_uri((tmp_dir / "mods with space").string());
++    assert(prof_uri.rfind("file://", 0) == 0);
++    assert(prof_uri.find('\\') == std::string::npos);
++    assert(prof_uri.find(' ') == std::string::npos);
++    assert(prof_uri.find("mods%20with%20space/profiles") != std::string::npos);
++
++    // Verify "samus" alias in INI resolves to MinimapHud
++    const std::string alias_ini = (tmp_dir / "samus_alias.ini").string();
++    assert(dos_write_text_atomic(alias_ini, "dos_layout=samus\n"));
++    out_layout = NdsScreenLayout::Stacked;
++    DosEnhancementSettings s_alias{};
++    assert(dos_load_settings_ini(alias_ini, &out_layout, nullptr, nullptr, nullptr,
++                                 nullptr, nullptr, nullptr, nullptr, nullptr, &s_alias));
++    assert(out_layout == NdsScreenLayout::MinimapHud);
++
++    // 2. In-game patch importer validation (VCDIFF, IPS, DOSPATCH) & rejections
++    const std::filesystem::path data_mods = tmp_dir / "data_mods";
++    auto write_bin = [](const std::filesystem::path& p, const std::vector<uint8_t>& b) {
++        std::ofstream f(p, std::ios::binary);
++        f.write(reinterpret_cast<const char*>(b.data()), static_cast<std::streamsize>(b.size()));
++        assert(f.good());
++    };
++
++    const auto src_vcd = tmp_dir / "src" / "DoS Definitive+ (v2.0).xdelta";
++    write_bin(src_vcd, {0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u, 0x00u});
++    std::string installed, err;
++    assert(dos_mod_import_patch_file(src_vcd.string(), data_mods.string(), &installed, &err));
++    assert(installed.find("dos-definitive-v2-0.xdelta") != std::string::npos);
++    assert(std::filesystem::is_regular_file(installed, ec));
++
++    const auto src_ips = tmp_dir / "src" / "No Required Touch v1.1.ips";
++    write_bin(src_ips, {'P', 'A', 'T', 'C', 'H', 'E', 'O', 'F'});
++    assert(dos_mod_import_patch_file(src_ips.string(), data_mods.string(), &installed, &err));
++    assert(installed.find("no-required-touch-v1-1.ips") != std::string::npos);
++
++    const auto src_dp = tmp_dir / "src" / "Eternity of Sorrow.dospatch";
++    write_bin(src_dp, {'D', 'O', 'S', 'P', 'A', 'T', 'C', 'H', 1, 0});
++    assert(dos_mod_import_patch_file(src_dp.string(), data_mods.string(), &installed, &err));
++    assert(installed.find("eternity-of-sorrow.dospatch") != std::string::npos);
++
++    // Targeted quick-patch import installs arbitrary filename directly under target slot ID and cleans stale files
++    const auto src_ptbr_xd = tmp_dir / "src" / "cdos_1.1.xdelta";
++    write_bin(src_ptbr_xd, {0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u, 0x00u});
++    assert(dos_mod_import_patch_file(src_ptbr_xd.string(), data_mods.string(), &installed, &err, "cdos-ptbr-v1-1"));
++    assert(installed.find("cdos-ptbr-v1-1.xdelta") != std::string::npos);
++    assert(std::filesystem::is_regular_file(data_mods / "profiles" / "cdos-ptbr-v1-1.xdelta", ec));
++    // Re-importing a .dospatch for the same slot replaces stale .xdelta cleanly
++    assert(dos_mod_import_patch_file(src_dp.string(), data_mods.string(), &installed, &err, "cdos-ptbr-v1-1"));
++    assert(installed.find("cdos-ptbr-v1-1.dospatch") != std::string::npos);
++    assert(!std::filesystem::exists(data_mods / "profiles" / "cdos-ptbr-v1-1.xdelta", ec));
++    // Pre-existing manually dropped file with spaces/capitals ("Eternity of Sorrow.xdelta") must be replaced by targeted import
++    write_bin(data_mods / "profiles" / "Eternity of Sorrow.xdelta", {0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u, 0x00u});
++    assert(dos_mod_import_patch_file(src_ptbr_xd.string(), data_mods.string(), &installed, &err, "eternity-of-sorrow"));
++    assert(installed.find("eternity-of-sorrow.xdelta") != std::string::npos);
++    assert(!std::filesystem::exists(data_mods / "profiles" / "Eternity of Sorrow.xdelta", ec));
++    assert(!std::filesystem::exists(data_mods / "profiles" / "eternity-of-sorrow.dospatch", ec));
++    // Reserved target ID must be rejected
++    assert(!dos_mod_import_patch_file(src_ptbr_xd.string(), data_mods.string(), &installed, &err, "original"));
++
++    // 3. Fatia 2: 3-way modular add-on stacking (2 independent IPS patches merged onto clean base + CRC16 recompute)
++    {
++        std::vector<uint8_t> base_rom(0x200u, 0x11u);
++        // Addon A modifies bytes 0x180..0x183 -> "PTBR"
++        const std::vector<uint8_t> ips_a = {
++            'P','A','T','C','H',
++            0x00, 0x01, 0x80, 0x00, 0x04, 'P','T','B','R',
++            'E','O','F',
++        };
++        // Addon B modifies bytes 0x190..0x193 -> "LUCK"
++        const std::vector<uint8_t> ips_b = {
++            'P','A','T','C','H',
++            0x00, 0x01, 0x90, 0x00, 0x04, 'L','U','C','K',
++            'E','O','F',
++        };
++        const std::filesystem::path stack_mods = tmp_dir / "stack_mods";
++        std::filesystem::create_directories(stack_mods / "profiles", ec);
++        write_bin(stack_mods / "profiles" / "cdos-ptbr-v1-1.ips", ips_a);
++        write_bin(stack_mods / "profiles" / "fixed-luck.ips", ips_b);
++        const std::string reg_json =
++            R"({"schema":"cdos.mod-registry.v1","base_rom_sha1":"","runtime_compat":"cdos-recomp-v1",)"
++            R"("baselines":[{"id":"original","name":"Original","builtin":true,"state":"verified","validation_level":"full","supports_ptbr":true}],)"
++            R"("campaigns":[{"id":"dawn-of-sorrow","name":"DoS","builtin":true,"state":"verified","validation_level":"full","supports_ptbr":true,"definitive_compatible":true,"allowed_character_packs":["default"]}],)"
++            R"("character_packs":[{"id":"default","name":"Native","builtin":true,"state":"verified","validation_level":"full","compatible_campaigns":["dawn-of-sorrow"],"supports_ptbr":true}],)"
++            R"("addons":[)"
++            R"({"id":"cdos-ptbr-v1-1","name":"PT-BR","version":"1.1","builtin":false,"manual_import":true,"profile_file":"cdos_1.1.xdelta"},)"
++            R"({"id":"fixed-luck","name":"Fixed Luck","version":"1.0","builtin":false,"manual_import":true,"profile_file":"fixed-luck.xdelta"}],)"
++            R"("verified_combinations":[]})";
++        const std::filesystem::path reg_path = tmp_dir / "stack_registry.json";
++        assert(dos_write_text_atomic(reg_path.string(), reg_json));
++        DosModRegistry sreg{};
++        assert(dos_mod_registry_load(reg_path.string(), stack_mods.string(), &sreg));
++        assert(sreg.addons.size() == 2u && sreg.addons[0].installed && sreg.addons[1].installed);
++        DosRomPatchSet bp{};
++        bp.rom_base = base_rom;
++        DosModSelection sel{};
++        sel.addon_ids = {"cdos-ptbr-v1-1", "fixed-luck"};
++        sel.allow_unverified = true;
++        std::vector<uint8_t> merged_rom;
++        DosActiveRomSelection act{};
++        DosConflictDecision dec{};
++        std::string merr;
++        assert(dos_mod_build_rom_from_registry(bp, sreg, sel, "", &merged_rom, &act, &dec, &merr));
++        assert(dec.active_profile_id == "modular-stack");
++        assert(std::memcmp(merged_rom.data() + 0x180, "PTBR", 4) == 0);
++        assert(std::memcmp(merged_rom.data() + 0x190, "LUCK", 4) == 0);
++        assert(merged_rom[0x170] == 0x11u);
++        // Verify NDS header CRC-16/MODBUS recomputation at 0x15E..0x15F
++        uint16_t exp_crc = 0xFFFFu;
++        for (size_t i = 0; i < 0x15Eu; ++i) {
++            exp_crc ^= merged_rom[i];
++            for (int b = 0; b < 8; ++b) {
++                exp_crc = (exp_crc & 1u) ? static_cast<uint16_t>((exp_crc >> 1u) ^ 0xA001u)
++                                         : static_cast<uint16_t>(exp_crc >> 1u);
++            }
++        }
++        assert(merged_rom[0x15Eu] == static_cast<uint8_t>(exp_crc & 0xFFu));
++        assert(merged_rom[0x15Fu] == static_cast<uint8_t>((exp_crc >> 8u) & 0xFFu));
++        // Reject combining modular add-ons with randomizer seed
++        DosModSelection sel_seed = sel;
++        sel_seed.randomizer_seed = "SEED1234";
++        const DosConflictDecision dec_seed = dos_mod_resolve_conflict(sreg, sel_seed, "", bp);
++        assert(dec_seed.state == DosCompatState::Incompatible && !dec_seed.allowed);
++        // INI roundtrip for dos_active_addons (including whitespace trimming)
++        DosEnhancementSettings s_add{};
++        s_add.active_addons = {"cdos-ptbr-v1-1", "fixed-luck"};
++        const std::string add_ini = (tmp_dir / "addons.ini").string();
++        assert(dos_save_settings_ini(add_ini, NdsScreenLayout::MinimapHud,
++                                     NdsPipCorner::TopRight, NdsPipMainScreen::Bottom,
++                                     1, kNdsDefaultKeys, kNdsDefaultPad, false, 1, 1, s_add));
++        DosEnhancementSettings s_add_out{};
++        assert(dos_load_settings_ini(add_ini, nullptr, nullptr, nullptr, nullptr,
++                                     nullptr, nullptr, nullptr, nullptr, nullptr, &s_add_out));
++        assert(s_add_out.active_addons.size() == 2u);
++        assert(s_add_out.active_addons[0] == "cdos-ptbr-v1-1" && s_add_out.active_addons[1] == "fixed-luck");
++        const std::string spaced_ini = (tmp_dir / "addons_spaced.ini").string();
++        assert(dos_write_text_atomic(spaced_ini, "dos_active_addons= cdos-ptbr-v1-1 , fixed-luck \n"));
++        DosEnhancementSettings s_spaced{};
++        assert(dos_load_settings_ini(spaced_ini, nullptr, nullptr, nullptr, nullptr,
++                                     nullptr, nullptr, nullptr, nullptr, nullptr, &s_spaced));
++        assert(s_spaced.active_addons.size() == 2u && s_spaced.active_addons[1] == "fixed-luck");
++
++        // Structural conflict gate in dos_mod_build_rom_from_registry rejects overlapping ARM9 overlay edits
++        std::vector<uint8_t> nds_base(0x1400u, 0u);
++        auto wr32 = [&](uint32_t o, uint32_t v) {
++            nds_base[o] = static_cast<uint8_t>(v & 0xFFu);
++            nds_base[o + 1u] = static_cast<uint8_t>((v >> 8u) & 0xFFu);
++            nds_base[o + 2u] = static_cast<uint8_t>((v >> 16u) & 0xFFu);
++            nds_base[o + 3u] = static_cast<uint8_t>((v >> 24u) & 0xFFu);
++        };
++        std::memcpy(&nds_base[0x0Cu], "ACVE", 4u);
++        wr32(0x20u, 0x0200u); wr32(0x2Cu, 0x0200u);
++        wr32(0x48u, 0x0500u); wr32(0x4Cu, 0x0008u);  // 1 FAT entry
++        wr32(0x50u, 0x0600u); wr32(0x54u, 0x0020u);  // 1 ARM9 overlay (id=0 -> file_id=0)
++        wr32(0x0500u, 0x1000u); wr32(0x0504u, 0x1200u);
++        const uint16_t ncrc = dos_nds_header_crc16(nds_base.data(), nds_base.size());
++        nds_base[0x15Eu] = static_cast<uint8_t>(ncrc & 0xFFu);
++        nds_base[0x15Fu] = static_cast<uint8_t>((ncrc >> 8u) & 0xFFu);
++        const std::vector<uint8_t> ips_ov0_a = {'P','A','T','C','H', 0x00, 0x10, 0x10, 0x00, 0x01, 0xAAu, 'E','O','F'};
++        const std::vector<uint8_t> ips_ov0_b = {'P','A','T','C','H', 0x00, 0x10, 0x20, 0x00, 0x01, 0xBBu, 'E','O','F'};
++        write_bin(stack_mods / "profiles" / "cdos-ptbr-v1-1.ips", ips_ov0_a);
++        write_bin(stack_mods / "profiles" / "fixed-luck.ips", ips_ov0_b);
++        DosRomPatchSet nds_bp{};
++        nds_bp.rom_base = nds_base;
++        std::vector<uint8_t> rej_rom;
++        DosConflictDecision rej_dec{};
++        std::string rej_err;
++        assert(!dos_mod_build_rom_from_registry(nds_bp, sreg, sel, "", &rej_rom, nullptr, &rej_dec, &rej_err));
++        assert(rej_dec.state == DosCompatState::Incompatible && !rej_dec.allowed);
++        assert(rej_dec.structural_verdict == DosModStructuralVerdict::StructurallyIncompatible);
++    }
++
++    // Reject legacy XDELTA1, reserved ID, and unknown magic
++    const auto src_xd1 = tmp_dir / "src" / "old_mod.xdelta";
++    write_bin(src_xd1, {'%', 'X', 'D', 'Z', '0', '0', '4', '%', 0, 0});
++    assert(!dos_mod_import_patch_file(src_xd1.string(), data_mods.string(), &installed, &err));
++    assert(err.find("XDELTA1") != std::string::npos);
++
++    const auto src_res = tmp_dir / "src" / "original.xdelta";
++    write_bin(src_res, {0xD6u, 0xC3u, 0xC4u, 0x00u, 0x00u});
++    assert(!dos_mod_import_patch_file(src_res.string(), data_mods.string(), &installed, &err));
++
++    const auto src_bad = tmp_dir / "src" / "notes.xdelta";
++    write_bin(src_bad, {'H', 'E', 'L', 'L', 'O', '!'});
++    assert(!dos_mod_import_patch_file(src_bad.string(), data_mods.string(), &installed, &err));
++
++    std::filesystem::remove_all(tmp_dir, ec);
++}
++
++void test_ui_widgets_helpers() {
++    // 480x320 / 640x480 single-column vs desktop two-column breakpoints (#65)
++    assert(dos_ui_responsive_columns(440.0f) == 1);
++    assert(dos_ui_responsive_columns(590.0f) == 1);
++    assert(dos_ui_responsive_columns(720.0f) == 2);
++
++    // Controller family resolution + glyph code mapping
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, false, nullptr) ==
++           DosButtonPrompts::Keyboard);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "DualSense Wireless Controller") ==
++           DosButtonPrompts::PlayStation);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "Nintendo Switch Pro Controller") ==
++           DosButtonPrompts::Nintendo);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::Auto, true, "Xbox Wireless Controller") ==
++           DosButtonPrompts::Xbox);
++    assert(dos_ui_resolve_prompt_family(DosButtonPrompts::PlayStation, true, "Xbox Wireless Controller") ==
++           DosButtonPrompts::PlayStation);
++
++    DosGlyphButton g{};
++    assert(dos_ui_sdl_pad_code_to_glyph(1, &g) && g == DosGlyphButton::South);
++    assert(dos_ui_sdl_pad_code_to_glyph(4, &g) && g == DosGlyphButton::North);
++    assert(dos_ui_sdl_pad_code_to_glyph(10, &g) && g == DosGlyphButton::L1);
++    assert(!dos_ui_sdl_pad_code_to_glyph(100, &g));
++
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::PlayStation, DosGlyphButton::L1)) == "L1");
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::Xbox, DosGlyphButton::L1)) == "LB");
++    assert(std::string(dos_ui_pad_button_short_label(DosButtonPrompts::Nintendo, DosGlyphButton::South)) == "B");
++}
++
++}  // namespace
++
++int main() {
++    test_enum_roundtrips();
++    test_frame_processor();
++    test_audio_processor();
++    test_hud_and_presets();
++    test_vcdiff_ips_and_sync60_audio();
++    test_minimap_hud_and_mod_importer();
++    test_settings_ini_roundtrip();
++    test_frame_cache_hud_and_gpu_shader();
++    test_rom_patch();
++    test_content_profiles_and_intro_validation();
++    test_mod_registry_and_conflict_engine();
++    test_custom_music_and_widescreen_settings();
++    test_ui_widgets_helpers();
++    std::puts("dos_enhancements_test: ok");
++    return 0;
++}
+diff --git a/runner/tests/dos_nds_rom_audit_test.cpp b/runner/tests/dos_nds_rom_audit_test.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..b9f3c49c822826f88bb5392ebbed4e552e4cf2d5
+--- /dev/null
++++ b/runner/tests/dos_nds_rom_audit_test.cpp
+@@ -0,0 +1,183 @@
++#include "dos_nds_rom_audit.h"
++
++#include <cstring>
++#include <vector>
++
++namespace {
++
++void write_u32_le(std::vector<uint8_t>& buf, size_t off, uint32_t v) {
++    buf[off] = static_cast<uint8_t>(v & 0xFFu);
++    buf[off + 1u] = static_cast<uint8_t>((v >> 8u) & 0xFFu);
++    buf[off + 2u] = static_cast<uint8_t>((v >> 16u) & 0xFFu);
++    buf[off + 3u] = static_cast<uint8_t>((v >> 24u) & 0xFFu);
++}
++
++void write_u16_le(std::vector<uint8_t>& buf, size_t off, uint16_t v) {
++    buf[off] = static_cast<uint8_t>(v & 0xFFu);
++    buf[off + 1u] = static_cast<uint8_t>((v >> 8u) & 0xFFu);
++}
++
++void refresh_crc(std::vector<uint8_t>& rom) {
++    write_u16_le(rom, 0x15Eu, dos_nds_header_crc16(rom.data(), rom.size()));
++}
++
++// Synthetic clean-room NDS ROM with 4 FAT files:
++// file 0 -> [0x1000..0x1200] (Overlay 0)
++// file 1 -> [0x1200..0x1400] (Overlay 1)
++// file 2 -> [0x1400..0x1600] (Data asset A)
++// file 3 -> [0x1600..0x1800] (Data asset B)
++std::vector<uint8_t> make_synthetic_nds() {
++    std::vector<uint8_t> rom(0x2000u, 0u);
++    std::memcpy(&rom[0x0Cu], "TEST", 4u);
++    // ARM9: 0x0200..0x0600
++    write_u32_le(rom, 0x20u, 0x0200u);
++    write_u32_le(rom, 0x2Cu, 0x0400u);
++    // ARM7: 0x0600..0x0700
++    write_u32_le(rom, 0x30u, 0x0600u);
++    write_u32_le(rom, 0x3Cu, 0x0100u);
++    // FNT: 0x0700..0x0740
++    write_u32_le(rom, 0x40u, 0x0700u);
++    write_u32_le(rom, 0x44u, 0x0040u);
++    // FAT: 0x0800..0x0820 (4 entries * 8 bytes)
++    write_u32_le(rom, 0x48u, 0x0800u);
++    write_u32_le(rom, 0x4Cu, 0x0020u);
++    // ARM9 OVT: 0x0900..0x0940 (2 overlays * 32 bytes)
++    write_u32_le(rom, 0x50u, 0x0900u);
++    write_u32_le(rom, 0x54u, 0x0040u);
++
++    for (uint32_t fi = 0u; fi < 4u; ++fi) {
++        write_u32_le(rom, 0x0800u + fi * 8u, 0x1000u + fi * 0x0200u);
++        write_u32_le(rom, 0x0804u + fi * 8u, 0x1200u + fi * 0x0200u);
++    }
++    for (uint32_t ov = 0u; ov < 2u; ++ov) {
++        const size_t p = 0x0900u + ov * 32u;
++        write_u32_le(rom, p + 0u, ov);
++        write_u32_le(rom, p + 4u, 0x02100000u + ov * 0x1000u);
++        write_u32_le(rom, p + 8u, 0x0200u);
++        write_u32_le(rom, p + 24u, ov);  // file_id == ov
++    }
++    refresh_crc(rom);
++    return rom;
++}
++
++std::vector<uint8_t> merge_two(const std::vector<uint8_t>& base,
++                               const std::vector<uint8_t>& a,
++                               const std::vector<uint8_t>& b,
++                               size_t* raw_overlaps) {
++    const size_t n = std::max(base.size(), std::max(a.size(), b.size()));
++    std::vector<uint8_t> out(n, 0xFFu);
++    std::vector<uint8_t> touched(n, 0u);
++    *raw_overlaps = 0u;
++    for (size_t i = 0; i < base.size(); ++i) out[i] = base[i];
++    for (const auto* v : {&a, &b}) {
++        for (size_t i = 0; i < v->size(); ++i) {
++            const uint8_t bb = (i < base.size()) ? base[i] : 0xFFu;
++            if ((*v)[i] != bb) {
++                if (i != 0x15Eu && i != 0x15Fu && touched[i] && out[i] != (*v)[i]) ++(*raw_overlaps);
++                out[i] = (*v)[i];
++                touched[i] = 1u;
++            }
++        }
++    }
++    refresh_crc(out);
++    return out;
++}
++
++}  // namespace
++
++int main() {
++    const std::vector<uint8_t> base = make_synthetic_nds();
++
++    // 1. Base structure parses cleanly
++    DosNdsRomStructure st{};
++    std::string err;
++    if (!dos_nds_parse_structure(base, &st, &err) ||
++        st.fat_entry_count != 4u || st.arm9_overlays.size() != 2u || !st.arm9_overlays[1].fat_valid) {
++        return 1;
++    }
++
++    // 2. Disjoint data asset changes -> Clean
++    std::vector<uint8_t> p_a = base;
++    std::vector<uint8_t> p_b = base;
++    p_a[0x1410u] = 0xAAu;
++    p_b[0x1610u] = 0xBBu;
++    size_t ov_raw = 0u;
++    std::vector<uint8_t> comp_clean = merge_two(base, p_a, p_b, &ov_raw);
++    auto a_clean = dos_nds_audit_composition(
++        base, {{"patchA", &p_a}, {"patchB", &p_b}}, comp_clean, ov_raw);
++    if (a_clean.verdict != DosModStructuralVerdict::Clean || a_clean.raw_byte_overlaps != 0u) {
++        return 2;
++    }
++
++    // 3. Shared data asset byte overlap -> Conflicting
++    std::vector<uint8_t> p_c = base;
++    p_c[0x1410u] = 0xCCu;
++    std::vector<uint8_t> comp_conf = merge_two(base, p_a, p_c, &ov_raw);
++    auto a_conf = dos_nds_audit_composition(
++        base, {{"patchA", &p_a}, {"patchC", &p_c}}, comp_conf, ov_raw);
++    if (a_conf.verdict != DosModStructuralVerdict::Conflicting ||
++        a_conf.conflicting_fat_file_ids.empty()) {
++        return 3;
++    }
++
++    // 4. Shared ARM9 overlay edit -> StructurallyIncompatible
++    std::vector<uint8_t> ov_a = base;
++    std::vector<uint8_t> ov_b = base;
++    ov_a[0x1010u] = 0x11u;  // Overlay 0 bytes (file 0)
++    ov_b[0x1020u] = 0x22u;  // Overlay 0 bytes (file 0, different byte!)
++    std::vector<uint8_t> comp_ov = merge_two(base, ov_a, ov_b, &ov_raw);
++    auto a_ov = dos_nds_audit_composition(
++        base, {{"ovA", &ov_a}, {"ovB", &ov_b}}, comp_ov, ov_raw);
++    if (a_ov.verdict != DosModStructuralVerdict::StructurallyIncompatible ||
++        a_ov.conflicting_overlay_ids.size() != 1u ||
++        a_ov.conflicting_overlay_ids[0] != 0u) {
++        return 4;
++    }
++
++    // 5. Dual OVT structural edit (DSVEdit-like added overlay + another OVT resize) -> StructurallyIncompatible
++    std::vector<uint8_t> dsv_a = base;
++    std::vector<uint8_t> dsv_b = base;
++    dsv_a.resize(0x3000u, 0u);
++    write_u32_le(dsv_a, 0x54u, 0x0060u);  // add 3rd ARM9 overlay entry
++    dsv_b.resize(0x3000u, 0u);
++    write_u32_le(dsv_b, 0x54u, 0x0060u);
++    std::vector<uint8_t> comp_dsv = merge_two(base, dsv_a, dsv_b, &ov_raw);
++    auto a_dsv = dos_nds_audit_composition(
++        base, {{"dsvA", &dsv_a}, {"dsvB", &dsv_b}}, comp_dsv, ov_raw);
++    if (a_dsv.verdict != DosModStructuralVerdict::StructurallyIncompatible) return 5;
++
++    // 6. Single clean OVT addition with disjoint data patch -> CompatibleWithWarnings
++    std::vector<uint8_t> ptbr_like = base;
++    ptbr_like.resize(0x3000u, 0u);
++    write_u32_le(ptbr_like, 0x48u, 0x2000u);  // relocated FAT
++    write_u32_le(ptbr_like, 0x4Cu, 0x0028u);  // 5 FAT files
++    write_u32_le(ptbr_like, 0x50u, 0x2100u);  // relocated OVT
++    write_u32_le(ptbr_like, 0x54u, 0x0060u);  // 3 overlays
++    for (uint32_t fi = 0u; fi < 5u; ++fi) {
++        write_u32_le(ptbr_like, 0x2000u + fi * 8u, 0x2400u + fi * 0x0100u);
++        write_u32_le(ptbr_like, 0x2004u + fi * 8u, 0x2500u + fi * 0x0100u);
++    }
++    for (uint32_t ov = 0u; ov < 3u; ++ov) {
++        const size_t p = 0x2100u + ov * 32u;
++        write_u32_le(ptbr_like, p + 0u, ov);
++        write_u32_le(ptbr_like, p + 4u, 0x02100000u + ov * 0x1000u);
++        write_u32_le(ptbr_like, p + 8u, 0x0100u);
++        write_u32_le(ptbr_like, p + 24u, ov);
++    }
++    refresh_crc(ptbr_like);
++    size_t single_ov = 0u;
++    auto a_warn = dos_nds_audit_composition(base, {{"ptbr_like", &ptbr_like}}, ptbr_like, single_ov);
++    if (a_warn.verdict != DosModStructuralVerdict::CompatibleWithWarnings ||
++        a_warn.patch_deltas[0].added_arm9_overlays.size() != 1u) {
++        return 6;
++    }
++
++    // 7. Corrupt composed ROM (overlay pointing out-of-bounds) -> StructurallyIncompatible
++    std::vector<uint8_t> bad = base;
++    write_u32_le(bad, 0x0804u, 0x00999999u);
++    refresh_crc(bad);
++    auto a_bad = dos_nds_audit_composition(base, {{"bad", &bad}}, bad, 0u);
++    if (a_bad.verdict != DosModStructuralVerdict::StructurallyIncompatible) return 7;
++
++    return 0;
++}
+diff --git a/runner/tests/frontend_config_test.cpp b/runner/tests/frontend_config_test.cpp
+index cb1958900f958d5278e21c677515e2993494e042..b14c3eeb0ebff0b61338fee123601f2946d4006b 100644
+--- a/runner/tests/frontend_config_test.cpp
++++ b/runner/tests/frontend_config_test.cpp
+@@ -534,5 +534,53 @@ int main() {
+             return 157;
+     }
+     std::filesystem::remove(path);
++
++    {
++        std::ofstream file(path);
++        file << "[game]\n"
++                "name = \"Castlevania Test\"\n"
++                "[display]\n"
++                "screen_layout = \"side-by-side-big\"\n"
++                "aspect_mode = \"stretch\"\n"
++                "render_driver = \"direct3d12\"\n"
++                "hd_filter = \"xbr2x\"\n"
++                "post_fx = \"crt\"\n"
++                "color_mode = \"vivid\"\n"
++                "sharpen = \"strong\"\n"
++                "dev_hud = true\n"
++                "pip_opacity = 80\n"
++                "auto_hide_top_in_menus = true\n"
++                "minimap_zoom = 3\n"
++                "[audio]\n"
++                "enabled = true\n"
++                "mode = \"warm-stereo\"\n"
++                "volume = 120\n"
++                "[controls]\n"
++                "preset = \"modern-wasd\"\n";
++    }
++    options = {};
++    if (!require(nds_load_frontend_config(path.string(), &options, &error)) ||
++        !require(options.game_title == "Castlevania Test") ||
++        !require(options.screen_layout == NdsScreenLayout::SideBySideBig) ||
++        !require(options.dos.aspect_mode == DosAspectMode::Stretch) ||
++        !require(options.dos.render_driver == DosRenderDriver::Direct3D12) ||
++        !require(options.dos.hd_filter == DosHdFilter::Xbr2x) ||
++        !require(options.dos.post_fx == DosPostFx::Crt) ||
++        !require(options.dos.color_mode == DosColorMode::VividHd) ||
++        !require(options.dos.sharpen == DosSharpenMode::Strong) ||
++        !require(options.dos.dev_hud) ||
++        !require(options.dos.pip_opacity_pct == 80) ||
++        !require(options.dos.auto_hide_top_in_menus) ||
++        !require(options.dos.minimap_zoom == 3) ||
++        !require(options.dos.audio_enabled &&
++                 options.dos.audio_mode == DosAudioMode::WarmStereoHd &&
++                 options.dos.audio_volume == 120) ||
++        !require(options.keyboard_bindings[5] == 44) ||
++        !require(options.dos.secondary_keyboard_bindings[5] == 44) ||
++        !require(options.custom_gamepad_bindings &&
++                 options.gamepad_bindings[5] == 1)) {
++        return 158;
++    }
++    std::filesystem::remove(path);
+     return 0;
+ }
+diff --git a/runner/tests/gpu2d_window_test.cpp b/runner/tests/gpu2d_window_test.cpp
+index 518939543f6bc266e6064b5d738a1d817b75a565..7a984c84b9e2c061e01cdc5bfb2fb3cefa6f01a1 100644
+--- a/runner/tests/gpu2d_window_test.cpp
++++ b/runner/tests/gpu2d_window_test.cpp
+@@ -5,6 +5,7 @@
+ #include <cstdint>
+ #include <cstdio>
+ #include <functional>
++#include <memory>
+ #include <vector>
+ 
+ // Compile the production implementation into this focused test with device
+@@ -447,11 +448,13 @@ bool test_capture_serializes_and_matches() {
+     // size 3 = 256x192: every line captures.
+     // size 0 = 128x128: lines 0..127 capture, 128..191 do not.
+     for (const uint32_t size : {3u, 0u}) {
+-        CaptureRun single{};
++        auto single_storage = std::make_unique<CaptureRun>();
++        auto threaded_storage = std::make_unique<CaptureRun>();
++        CaptureRun& single = *single_storage;
++        CaptureRun& threaded = *threaded_storage;
+         nds_gpu2d_set_threaded(false, 1);
+         run_capture_frame(size, single);
+ 
+-        CaptureRun threaded{};
+         nds_gpu2d_set_threaded(true, 2);
+         run_capture_frame(size, threaded);
+         nds_gpu2d_set_threaded(false, 1);
+@@ -1125,6 +1128,8 @@ bool nds_gpu3d_projection_has_perspective() {
+     return g_3d_projection_has_perspective;
+ }
+ bool nds_title_patches_mph_adaptive_centered_native() { return false; }
++bool nds_title_patches_dos_adaptive_centered_native() { return false; }
++bool nds_title_patches_dos_stretch_native() { return false; }
+ void nds_gpu3d_set_render_xpos(uint16_t) {}
+ 
+ bool test_direct_window_scanline_latch() {
+@@ -1347,7 +1352,7 @@ bool test_compact_survivor_rows() {
+         [](uint32_t value){return value==layer_marker;})&&
+         std::all_of(frame->wide_layers.begin()+3*s::MaxWidth*4,frame->wide_layers.begin()+4*s::MaxWidth*4,
+         [](uint32_t value){return value==layer_marker;})))return false;
+-    if(!require(g_fb[back][0][0]==base_marker&&g_fb[back][0][3*256]==base_marker))return false;
++    if (!require(g_fb[back][0][0]==base_marker&&g_fb[back][0][3*256]==base_marker))return false;
+     if(!require(g_native_line_reads==native_reads&&g_wide_line_reads==wide_reads&&g_attribute_line_reads==attr_reads&&g_display_sync_requests==syncs))return false;
+     nds_gpu2d_set_survivors(false);nds_gpu2d_set_threaded(false,1);
+     g_adaptive_hud_anchor=g_adaptive_hud_gap_fill=g_adaptive_skybox_fill=false;
+@@ -1356,6 +1361,81 @@ bool test_compact_survivor_rows() {
+     return true;
+ }
+ 
++bool test_dos_wide_oam_classification() {
++    static std::array<uint8_t, 0x4000> obj_vram{};
++    reset_obj_fixture(obj_vram);
++    // Tile 1 = paleta 0 indice 1 (solid pixel)
++    for (int y = 0; y < 8; ++y) {
++        for (int x = 0; x < 8; ++x) set_4bpp_index(obj_vram, x, y, 1u);
++    }
++    // Paleta 0 indice 1 = vermelho
++    g_palette[0x200u + 2u] = 0x1Fu;
++    g_palette[0x200u + 3u] = 0x00u;
++
++    // 1) OAM[10]: HUD superior esquerdo em (x=4, y=8), 8x8 -> x=4 no modo edge, x=47 no modo centered
++    set_obj(10u, 8u, 4u, 0u);
++    // 2) OAM[35]: painel/dialogo em (x=140, y=8), 8x8 -> nao divide (+86), fica contiguo em 140+43=183
++    set_obj(35u, 8u, 140u, 0u);
++    // 3) OAM[86]: numero de dano em espaco de camera 342px (x=233, y=8) -> fica em x=233 sem +86
++    set_obj(86u, 8u, 233u, 0u);
++    // 4) OAM[87]: numero/item na margem direita (rawX=292, y=8) -> nao faz wrap negativo, fica em x=292
++    set_obj(87u, 8u, 292u, 0u);
++    // 5) OAM[55]: UI direita recolhida (rawX=260, y=8) -> continua wrap padrao (-252), invisivel fora da caixa 256
++    set_obj(55u, 8u, 260u, 0u);
++
++    std::array<Pixel, 342> line{};
++    // Desenha um bloco 8x8 usando tile 0 (mas nosso tile 1 esta no byte 32 -> tile 0 e 8x8 no offset 0! O test helper set_4bpp_index escreve em tile 0)
++    render_obj_line(g_unit[0], 0, 8, line.data(), 342, g_oam.data(), g_palette.data(),
++                    g_view, nullptr, 0, 64, 1, 1);
++    if (!require(line[4].valid && !line[47].valid)) return false;       // HUD ancorado
++    if (!require(line[183].valid && !line[226].valid)) return false;    // dialogo contiguo centrado
++    if (!require(line[233].valid && !line[319].valid)) return false;    // dano 233 fica em 233
++    if (!require(line[292].valid && !line[335].valid)) return false;    // world OAM 292 fica em 292
++    if (!require(!line[303].valid)) return false;                       // UI rawX=260 offscreen
++
++    // Edge anchored desligado -> HUD vai para 4 + 43 = 47
++    render_obj_line(g_unit[0], 0, 8, line.data(), 342, g_oam.data(), g_palette.data(),
++                    g_view, nullptr, 0, 64, 1, 0);
++    if (!require(!line[4].valid && line[47].valid)) return false;
++    return true;
++}
++
++bool test_dos_wide_bg_priority_eligibility() {
++    constexpr uint8_t kBg2Mask = 1u << 2;
++    // Prologue Story Text Crawl (#80): BG2 has priority 0 < prio3d (1) and WIN0 clip;
++    // keep centered at 256 px instead of decoding 342 px wide.
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E08u, 1u, true)))
++        return false;
++    // Live gameplay in the same room: BG2 has priority 2 > prio3d (1) -> full 342 px wide.
++    if (!require(nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E0Au, 1u, true)))
++        return false;
++    // 256 px wrap backdrop: eligible at priority 2, blocked at priority 0.
++    if (!require(nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, kBg2Mask, 2, 0x0E0Au, 1u, true)))
++        return false;
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, kBg2Mask, 2, 0x0E08u, 1u, true)))
++        return false;
++    // Equal priority (prio == prio3d = 1) stays eligible (`>= prio3d`),
++    // while 32x32 non-wrap (bgcnt = 0x0E0A, wrap_mask = 0) stays native.
++    if (!require(nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E09u, 1u, true)))
++        return false;
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x0E0Au, 1u, true)))
++        return false;
++    // Native width or non-text/unmasked BGs stay ineligible.
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            256, kBg2Mask, 0u, 2, 0x4E0Au, 1u, true)))
++        return false;
++    if (!require(!nds_gpu2d_adaptive_wide_bg_eligible(
++            342, kBg2Mask, 0u, 2, 0x4E0Au, 1u, false)))
++        return false;
++    return true;
++}
++
+ int main() {
+     if (!test_window_raw_decode()) return 1;
+     if (!test_window_enable_and_precedence()) return 2;
+@@ -1382,6 +1462,13 @@ int main() {
+     if (!test_compact_survivor_rows()) return 23;
+     if (!test_adaptive_hud_gap_source_mapping()) return 24;
+     if (!test_adaptive_hud_gap_ignores_hud_sway()) return 25;
++    if (!test_dos_wide_oam_classification()) return 26;
++    if (!test_dos_wide_bg_priority_eligibility()) return 27;
+     return 0;
+ }
+ #endif
++
++static_assert(nds_gpu2d_wide_ui_source_x(0, 342) == 0);
++static_assert(nds_gpu2d_wide_ui_source_x(170, 342) == 127);
++static_assert(nds_gpu2d_wide_ui_source_x(171, 342) == 128);
++static_assert(nds_gpu2d_wide_ui_source_x(341, 342) == 255);
+diff --git a/runner/tests/screen_layout_test.cpp b/runner/tests/screen_layout_test.cpp
+index 9b27be2b6be3e1973b36f10d87141bdaab109cce..a998fb79ad1472bab3beb621b276c4b066cf0393 100644
+--- a/runner/tests/screen_layout_test.cpp
++++ b/runner/tests/screen_layout_test.cpp
+@@ -2,6 +2,7 @@
+ #include "screen_layout.h"
+ #include "../../launcher/nds_screen_layout_settings.h"
+ #include <cassert>
++#include <cmath>
+ #include <cstring>
+ 
+ int main() {
+@@ -44,4 +45,69 @@ int main() {
+         assert(std::strcmp(nds_launcher_pip_main_arg(index,{false}),"top")==0);
+         assert(std::strcmp(nds_launcher_pip_main_arg(index),index>=6?"bottom":"top")==0);
+     }
++    const auto bot_only = nds_screen_placement(NdsScreenLayout::BottomOnly, 256, 256);
++    assert(bot_only.width == 256 && bot_only.height == 192 && bot_only.main_screen == 1);
++    assert(bot_only.screens[0].w == 0 && bot_only.screens[1].w == 256);
++    assert(nds_screen_touch_position(bot_only, 256, 128, 96, &x, &y) && x == 128 && y == 96);
++    const auto top_only = nds_screen_placement(NdsScreenLayout::TopOnly, 256, 256);
++    assert(top_only.width == 256 && top_only.height == 192 && top_only.main_screen == 0);
++    assert(top_only.screens[1].w == 0 && !nds_screen_touch_position(top_only, 256, 128, 96, &x, &y));
++    const auto sbs = nds_screen_placement(NdsScreenLayout::SideBySide, 256, 256,
++                                          NdsPipCorner::TopRight, NdsPipMainScreen::Bottom);
++    assert(sbs.width == 512 && sbs.height == 192 && sbs.main_screen == 1);
++    assert(sbs.screens[1].x == 0 && sbs.screens[0].x == 256);
++    assert(nds_screen_touch_position(sbs, 256, 128, 96, &x, &y) && x == 128 && y == 96);
++    const auto sbs_big = nds_screen_placement(NdsScreenLayout::SideBySideBig, 256, 256,
++                                              NdsPipCorner::TopRight, NdsPipMainScreen::Bottom);
++    assert(sbs_big.width == 384 && sbs_big.height == 192 && sbs_big.main_screen == 1);
++    assert(sbs_big.screens[0].x == 256 && sbs_big.screens[0].y == 48 &&
++           sbs_big.screens[0].w == 128 && sbs_big.screens[0].h == 96);
++    assert(nds_screen_opacity(p, 1, 180) == 180);
++
++    // pip_size_pct parameter: 37 matches exact legacy 96x72; 20..50 scales cleanly.
++    const auto pip_37 = nds_screen_placement(NdsScreenLayout::PictureInPicture, 448, 256,
++                                             NdsPipCorner::BottomRight, NdsPipMainScreen::Top, 37);
++    assert(pip_37.screens[1].w == 96 && pip_37.screens[1].h == 72);
++    const auto pip_20 = nds_screen_placement(NdsScreenLayout::PictureInPicture, 448, 256,
++                                             NdsPipCorner::BottomRight, NdsPipMainScreen::Top, 20);
++    assert(pip_20.screens[1].h >= 38 && pip_20.screens[1].h < pip_37.screens[1].h);
++    const auto pip_50 = nds_screen_placement(NdsScreenLayout::PictureInPicture, 448, 256,
++                                             NdsPipCorner::TopLeft, NdsPipMainScreen::Top, 50);
++    assert(pip_50.screens[1].h == 96 && pip_50.screens[1].w == 128);
++    assert(pip_50.screens[1].x == 6 && pip_50.screens[1].y == 6);
++
++    // WidescreenTheatre (16:9 canvas 342x192): full 4:3 gameplay + docked sidebar (right or left)
++    const auto ws_r = nds_screen_placement(NdsScreenLayout::WidescreenTheatre, 256, 256,
++                                           NdsPipCorner::TopRight, NdsPipMainScreen::Bottom);
++    assert(ws_r.width == 342 && ws_r.height == 192 && ws_r.main_screen == 1);
++    assert(ws_r.screens[1].x == 0 && ws_r.screens[1].y == 0 && ws_r.screens[1].w == 256 && ws_r.screens[1].h == 192);
++    assert(ws_r.screens[0].x == 256 && ws_r.screens[0].w == 86 && ws_r.screens[0].h == 64);
++    assert(nds_screen_touch_position(ws_r, 256, 128, 96, &x, &y) && x == 128 && y == 96);
++    assert(!nds_screen_touch_position(ws_r, 256, 300, 96, &x, &y));
++
++    const auto ws_l = nds_screen_placement(NdsScreenLayout::WidescreenTheatre, 256, 256,
++                                           NdsPipCorner::TopLeft, NdsPipMainScreen::Bottom);
++    assert(ws_l.width == 342 && ws_l.height == 192 && ws_l.main_screen == 1);
++    assert(ws_l.screens[0].x == 0 && ws_l.screens[0].w == 86);
++    assert(ws_l.screens[1].x == 86 && ws_l.screens[1].w == 256 && ws_l.screens[1].h == 192);
++    assert(nds_screen_touch_position(ws_l, 256, 86 + 128, 96, &x, &y) && x == 128 && y == 96);
++    assert(!nds_screen_touch_position(ws_l, 256, 40, 96, &x, &y));
++
++    // Minimap zoom crop rects (1x..4x, 8px border clamping, and normalized texture scaling)
++    const auto c1 = nds_minimap_crop_rect(50, 80, 1);
++    assert(c1.x == 0 && c1.y == 0 && c1.w == 256 && c1.h == 192);
++    const auto c2 = nds_minimap_crop_rect(128, 96, 2);
++    assert(c2.x == 64 && c2.y == 48 && c2.w == 128 && c2.h == 96);
++    const auto c4_tl = nds_minimap_crop_rect(4, 4, 4);
++    assert(c4_tl.x == 8 && c4_tl.y == 8 && c4_tl.w == 64 && c4_tl.h == 48);
++    const auto c4_br = nds_minimap_crop_rect(250, 190, 4);
++    assert(c4_br.x == 184 && c4_br.y == 136 && c4_br.w == 64 && c4_br.h == 48);
++    const auto c3 = nds_minimap_crop_rect(69, 99, 3);
++    assert(c3.x == 27 && c3.y == 67 && c3.w == 85 && c3.h == 64);
++    const auto scaled_c3 = nds_normalized_crop_to_tex_rect(
++        1024.0f, 768.0f, 27.0f / 256.0f, 67.0f / 192.0f, 85.0f / 256.0f, 64.0f / 192.0f);
++    assert(std::fabs(scaled_c3.x - 108.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.y - 268.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.w - 340.0f) < 0.01f);
++    assert(std::fabs(scaled_c3.h - 256.0f) < 0.01f);
+ }
+diff --git a/runner/tests/title_patches_test.cpp b/runner/tests/title_patches_test.cpp
+index bf18ccb83fb7e361ab5427155c4edf2a5a808034..6a878a6e989f9af673ca23cf1f101cfea0109101 100644
+--- a/runner/tests/title_patches_test.cpp
++++ b/runner/tests/title_patches_test.cpp
+@@ -66,11 +66,21 @@ bool unchanged(uint32_t addr) {
+ 
+ }  // namespace
+ 
++std::array<uint8_t, 0x800> g_oam_ram{};
++
+ bool bus_get_region(const char* name, BusRegion* out) {
+-    if (!name || !out || std::strcmp(name, "mainram") != 0) return false;
+-    out->ptr = g_main_ram.data();
+-    out->len = static_cast<uint32_t>(g_main_ram.size());
+-    return true;
++    if (!name || !out) return false;
++    if (std::strcmp(name, "mainram") == 0) {
++        out->ptr = g_main_ram.data();
++        out->len = static_cast<uint32_t>(g_main_ram.size());
++        return true;
++    }
++    if (std::strcmp(name, "oam") == 0) {
++        out->ptr = g_oam_ram.data();
++        out->len = static_cast<uint32_t>(g_oam_ram.size());
++        return true;
++    }
++    return false;
+ }
+ 
+ extern "C" void bus_write_u16_slow(uint32_t addr, uint16_t val) {
+@@ -93,6 +103,12 @@ void nds_gpu3d_set_guest_wide_projection(bool enabled) {
+     g_guest_wide = enabled;
+ }
+ 
++void nds_gpu3d_set_dos_wide_quad_expand(bool) {}
++void nds_gpu2d_set_adaptive_wide_bg_mask(uint8_t) {}
++void nds_gpu2d_set_adaptive_wide_bg_wrap_mask(uint8_t) {}
++void nds_gpu2d_set_adaptive_hud_anchor(bool, uint16_t, bool) {}
++void nds_gpu2d_set_adaptive_dos_mode(bool, bool) {}
++
+ bool test_mkds_object_clipping() {
+     constexpr uint32_t camera = 0x02300000u;
+     constexpr uint32_t planes = 0x0217B550u;
+@@ -619,5 +635,180 @@ int main() {
+         }
+     }
+ 
++    // Dawn of Sorrow: in-game menu, minimap focus (with blink cache), locked-arena fallback, ov000 preflight
++    g_main_ram.fill(0u);
++    g_oam_ram.fill(0u);
++    g_render_width = 342;
++    auto write32 = [&](uint32_t addr, uint32_t val) {
++        bus_write_u32_slow(addr, val);
++    };
++    auto read32 = [&](uint32_t addr) -> uint32_t {
++        uint32_t out = 0;
++        std::memcpy(&out, &g_main_ram[main_ram_offset(addr)], sizeof(out));
++        return out;
++    };
++    auto write16 = [&](uint32_t addr, uint16_t val) {
++        bus_write_u16_slow(addr, val);
++    };
++
++    write32(0x0208AC20u, 0x020C07E0u);  // state_ptr
++    write8(0x020C07E8u, 0x0Au);         // Pause/Menu
++    if (!require(nds_title_patches_dos_in_game_menu())) return 51;
++    write8(0x020C07E8u, 0x02u);         // Live gameplay
++    if (!require(!nds_title_patches_dos_in_game_menu())) return 52;
++
++    // Minimap dot in B_OAM[40] when top_mode == 3 (Castle Map)
++    write8(0x020C5991u, 3u);
++    auto set_b_oam = [&](int slot, uint16_t a0, uint16_t a1, uint16_t a2) {
++        const size_t off = 0x400u + static_cast<size_t>(slot) * 8u;
++        g_oam_ram[off + 0] = static_cast<uint8_t>(a0);
++        g_oam_ram[off + 1] = static_cast<uint8_t>(a0 >> 8);
++        g_oam_ram[off + 2] = static_cast<uint8_t>(a1);
++        g_oam_ram[off + 3] = static_cast<uint8_t>(a1 >> 8);
++        g_oam_ram[off + 4] = static_cast<uint8_t>(a2);
++        g_oam_ram[off + 5] = static_cast<uint8_t>(a2 >> 8);
++    };
++    set_b_oam(40, 83u, 49u, 0x002u);
++    int fx = 0, fy = 0;
++    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
++        !require(fx == 53 && fy == 87))
++        return 53;
++    // Real Dawn of Sorrow B_OAM[40]: affine + double-size 16x16 (= 32x32 bbox -> +16 center)
++    set_b_oam(40, 0x0753u, 0x4035u, 0x0002u);
++    fx = 0; fy = 0;
++    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
++        !require(fx == 69 && fy == 99))
++        return 54;
++    // Blink-off frame retains last valid focus (without jumping to decoy slot 32..63)
++    set_b_oam(40, 0x0200u | 83u, 49u, 0x002u);
++    set_b_oam(45, 20u, 20u, 0x002u);
++    fx = 0; fy = 0;
++    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
++        !require(fx == 69 && fy == 99))
++        return 55;
++    set_b_oam(45, 192u, 0u, 0u);
++    // Double-size affine 16x16 crossing top border (raw_y = 248 == -8 mod 256 -> cy = 8)
++    set_b_oam(40, 0x0700u | 248u, 0x4035u, 0x0002u);
++    fx = 0; fy = 0;
++    if (!require(nds_title_patches_dos_minimap_focus(&fx, &fy)) ||
++        !require(fx == 69 && fy == 8))
++        return 56;
++    // Status mode disables minimap focus
++    write8(0x020C5991u, 2u);
++    if (!require(!nds_title_patches_dos_minimap_focus(&fx, &fy))) return 57;
++
++    // ARM9 + ov000 widescreen preflight and camera-locked 1-screen room fallback
++    static constexpr std::pair<uint32_t, uint32_t> kArm9Native[] = {
++        {0x020083ECu, 0xE3E0207Fu}, {0x020083F0u, 0xE3A03080u},
++        {0x02008424u, 0xE2411080u}, {0x020084F8u, 0x00001555u},
++        {0x020016B8u, 0x00001555u}, {0x020033E8u, 0xE2899017u},
++        {0x02003C20u, 0xE2838011u}, {0x02003FB4u, 0xE2833011u},
++        {0x02004518u, 0xE2809011u}, {0x02004990u, 0xE3A02C06u},
++        {0x02026E3Cu, 0xE2488702u}, {0x02026C48u, 0xE2835702u},
++        {0x02025F5Cu, 0xE2422702u}, {0x02049D8Cu, 0xE3530C01u},
++    };
++    for (const auto& [addr, word] : kArm9Native) write32(addr, word);
++    write32(0x021A7C9Cu, 0xE3530F42u);
++    write32(0x021A94A0u, 0xE3520F42u);
++    write32(0x021AA604u, 0xE3520E11u);
++    write32(0x021BECA8u, 0xE3A03C01u);
++    write32(0x021BEDACu, 0xE354000Au);
++    write32(0x020F75A8u, 0x02100000u);  // room_ptr
++    write8(0x02100000u, 3u);            // 3 screens wide
++    write16(0x020F7094u, 0u);           // cam_min_x
++    write16(0x020F7098u, 512u);         // cam_max_x = (3-1)*256
++
++    nds_title_patches_set_dos_true_widescreen(true, 342u, true);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_true_widescreen_active())) return 58;
++    if (!require(read32(0x021A7C9Cu) == 0xE3530E16u &&
++                 read32(0x021A94A0u) == 0xE3520E16u &&
++                 read32(0x021AA604u) == 0xE3520F5Au &&
++                 read32(0x021BECA8u) == 0xE3A03F56u &&
++                 read32(0x021BEDACu) == 0xE354000Du))
++        return 59;
++
++    // Prologue must use the centered native viewport and restore the guest instructions.
++    write8(0x020C07E8u, 0x01u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_true_widescreen_active()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native()))
++        return 62;
++    for (const auto& [addr, word] : kArm9Native)
++        if (!require(read32(addr) == word)) return 63;
++    if (!require(read32(0x021A7C9Cu) == 0xE3530F42u &&
++                 read32(0x021A94A0u) == 0xE3520F42u &&
++                 read32(0x021AA604u) == 0xE3520E11u &&
++                 read32(0x021BECA8u) == 0xE3A03C01u &&
++                 read32(0x021BEDACu) == 0xE354000Au))
++        return 64;
++
++    // Simulate a valid room and native camera bounds on returning to gameplay.
++    write8(0x020C07E8u, 0x02u);
++    write16(0x020F7094u, 0u);
++    write16(0x020F7098u, 512u);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_true_widescreen_active()) ||
++        !require(!nds_title_patches_dos_adaptive_centered_native()))
++        return 65;
++
++    // Camera-locked boss arena (cam_min_x == cam_max_x) falls back to native and restores ov000
++    write16(0x020F7094u, 256u);
++    write16(0x020F7098u, 256u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_true_widescreen_active()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native()))
++        return 60;
++    if (!require(read32(0x021A7C9Cu) == 0xE3530F42u &&
++                 read32(0x021A94A0u) == 0xE3520F42u &&
++                 read32(0x021AA604u) == 0xE3520E11u &&
++                 read32(0x021BECA8u) == 0xE3A03C01u &&
++                 read32(0x021BEDACu) == 0xE354000Au))
++        return 61;
++    // A save entity in an ordinary one-screen room keeps guest rendering
++    // native while the finished pixels fill the wide viewport.
++    write32(0x020F6E14u, 0x02100100u);
++    write32(0x02100108u, 0x02100200u);
++    write32(0x0210020Cu, 0x02100000u);
++    write32(0x02100114u, 0x02100300u);
++    write8(0x02100000u, 1u);
++    write8(0x02100305u, 2u);
++    write8(0x02100306u, 0x30u);
++    write16(0x0210030Cu, 0x7FFFu);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_true_widescreen_active()) ||
++        !require(read32(0x020083ECu) == kArm9Native[0].second)) return 70;
++
++    // The same one-screen bounds can belong to a real boss room.
++    write8(0x02100305u, 1u);
++    write8(0x02100306u, 0x65u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native())) return 71;
++
++    // An unknown room must never inherit the previous room's classification.
++    write32(0x0210020Cu, 0x02104000u);
++    write8(0x02100305u, 2u);
++    nds_title_patches_start_frame();
++    if (!require(!nds_title_patches_dos_stretch_native()) ||
++        !require(nds_title_patches_dos_adaptive_centered_native())) return 72;
++
++    // Pause may retain a camera-locked room. Its 2D menu still fills wide.
++    write8(0x020C07E8u, 0x0Au);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_stretch_native()) ||
++        !require(!nds_title_patches_dos_adaptive_centered_native())) return 66;
++    for (const auto& [addr, word] : kArm9Native)
++        if (!require(read32(addr) == word)) return 67;
++
++    // Title/file selection has no valid room at all.
++    write8(0x020C07E8u, 0x03u);
++    write32(0x020F75A8u, 0u);
++    nds_title_patches_start_frame();
++    if (!require(nds_title_patches_dos_stretch_native())) return 68;
++    nds_title_patches_set_dos_true_widescreen(false, 256u, false);
++    if (!require(!nds_title_patches_dos_stretch_native())) return 69;
++
+     return 0;
+ }
+diff --git a/runner/tests/video_savestate_test_stubs.cpp b/runner/tests/video_savestate_test_stubs.cpp
+index 0fe77fde65321f7616b6b8b9e38e5e35d44999cd..7b8211eeed00588fad9abf57122552cc4aed1ad7 100644
+--- a/runner/tests/video_savestate_test_stubs.cpp
++++ b/runner/tests/video_savestate_test_stubs.cpp
+@@ -21,6 +21,8 @@ void nds_dma_trigger(int, unsigned) {}
+ void nds_gxfifo_set_stall(bool) {}
+ void scheduler_terminal_halt_all(const char*) {}
+ bool nds_title_patches_mph_adaptive_centered_native() { return false; }
++bool nds_title_patches_dos_adaptive_centered_native() { return false; }
++bool nds_title_patches_dos_stretch_native() { return false; }
+ void nds_title_patches_projection_begin() {}
+ // This fixture renders synchronously and has no frontend producer thread.
+ bool nds_cpu_render_on_worker() { return false; }
