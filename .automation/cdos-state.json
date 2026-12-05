@@ -4,8 +4,19 @@
   "policy": "1.1",
   "mode": "adaptive",
   "max_tasks": 3,
-  "lease": null,
-  "run": null,
+  "lease": {
+    "owner": "maintainer-save-guardian-20261205T160748Z",
+    "acquired_at": "2026-12-05T16:07:48Z",
+    "expires_at": "2026-12-05T17:07:48Z"
+  },
+  "run": {
+    "id": "maintainer-save-guardian-20261205T160748Z",
+    "kind": "maintenance",
+    "used": 0,
+    "limit": 3,
+    "started_at": "2026-12-05T16:07:48Z",
+    "in_flight": null
+  },
   "modules": {
     "pr_consolidation": "2026-12-02T23:16:00Z",
     "issue_intelligence": null,
