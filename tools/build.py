@@ -479,6 +479,7 @@ def cmd_launcher(_args: argparse.Namespace) -> int:
 def cmd_build(args: argparse.Namespace) -> int:
     tc = ensure_toolchains()
     runner_src = FRAMEWORK_DIR / "runner"
+    version = json.loads((ROOT / ".release-please-manifest.json").read_text(encoding="utf-8"))["."]
     if not (BANKS_DIR / "dos_arm9_dispatch.c").is_file():
         die("bancos não gerados. Rode: python tools/build.py banks")
     if args.clean and RUNNER_BUILD_DIR.exists():
@@ -511,6 +512,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             posix(RUNNER_BUILD_DIR),
             *cmake_common_args(tc, static_exe=False),
             f"-DCMAKE_EXE_LINKER_FLAGS=\"{posix(icon_obj)}\"",
+            f"-DNDS_TITLE_VERSION={version}",
             "-DNDS_SDL_BACKEND=SDL3",
             f"-DSDL3_DIR={posix(SDL3_PREFIX_DIR / 'lib' / 'cmake' / 'SDL3')}",
             f"-DCMAKE_PREFIX_PATH={posix(SDL3_PREFIX_DIR)}",
