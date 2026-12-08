@@ -208,3 +208,8 @@ node tools/quality/generate-dashboard.mjs --check
 ## Branch governance adoption — 2026-12-07
 
 Documentation/configuration candidate from development `835b47691271e4245f7cc8284913066aeb25a475`. Preserve active #101/#102, state and release bot refs. Review and integrate only through development, with exact candidate checks; rollback by reviewed revert. No administrative changes, runtime changes, ref deletions or release.
+
+
+## Read-only validator adoption
+
+Source: CHAD `06bcd5f3694ee05420798760f80ec03824482c86`; previous candidate `2f6b5436db9bd0c808950794f6d34c98b62330cc`. Added seven tests to existing CI; no new workflow, permissions, ref cleanup or runtime change. Exact new-head CI pending; rollback by reviewed revert.

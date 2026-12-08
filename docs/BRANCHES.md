@@ -21,3 +21,8 @@ Development baseline 835b47691271e4245f7cc8284913066aeb25a475. All existing refs
 | `main` | `d771d43f4dfeab401b91ad5b697795b2cbbe363f` | reported protected |
 | `release-please--branches--main` | `13f9a299f55e814ba426cf9b385c70e416f0a5a8` | not reported protected |
 | `test/v1.0.2-pr15` | `5633f2f898ce8314e89c4e7b180ecdd716b5cac1` | not reported protected |
+
+
+## Read-only policy validation
+
+Vendored from CHAD reference commit `06bcd5f3694ee05420798760f80ec03824482c86`. Run `python tools/branch_governance.py .github/branch-governance.json`; optional `--inventory` accepts a JSON list of unique branch names. Existing CI runs the seven contract tests. Reports are advisory and cannot authorize deletion, establish equivalence, or change settings. Keep local policy exceptions and existing stronger gates. Update the vendored revision only through reviewed PRs.

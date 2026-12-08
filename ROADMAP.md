@@ -254,3 +254,7 @@ The maintainer-authorized hourly adaptive task preserves eight modules, at most 
 
 - [x] Prepare repository-specific v1.0 policy and inventory.
 - [ ] Review exact candidate CI; verify existing protections and safe legacy cleanup with the owner.
+
+
+- [x] Vendor the read-only CHAD governance validator and contract tests.
+- [ ] Verify exact new-head CI and independent review.
