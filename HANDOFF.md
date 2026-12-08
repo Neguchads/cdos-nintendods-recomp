@@ -203,3 +203,8 @@ node tools/quality/generate-dashboard.mjs --check
 4. **Limpeza Local Opcional & Decisões Externas (dependem de confirmação explícita):**
    - Limpar artefatos locais soltos (`..\Roms\*coverage-20261201-*.json`, `logs/`, `performance-20261201-*.jsonl`, 14+ branches locais antigas mergeadas e worktree `D:/IA/Projects/cdos-playtest-docs`), **sempre preservando** `mods/music/cvgba3rmx_*.wma`.
    - PR `#90` (`docs: authorize CDOS Autonomous Maintainer v1.0`) mantida intacta; só comentar em issues públicas (`#80`, `#65`, `#81`, `#73`) ou publicar nova release (`v1.4.1`) após confirmação explícita e QA manual.
+
+
+## Branch governance adoption — 2026-12-07
+
+Documentation/configuration candidate from development `835b47691271e4245f7cc8284913066aeb25a475`. Preserve active #101/#102, state and release bot refs. Review and integrate only through development, with exact candidate checks; rollback by reviewed revert. No administrative changes, runtime changes, ref deletions or release.

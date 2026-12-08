@@ -1,0 +1,29 @@
+{
+  "version": "1.0",
+  "project": "CDOS NDS",
+  "permanent": [
+    "main",
+    "development"
+  ],
+  "integration": "development",
+  "publication": "main",
+  "targetActiveTopics": 3,
+  "reviewAfterDays": 7,
+  "allowedPrefixes": [
+    "fix/",
+    "docs/",
+    "ci/",
+    "refactor/",
+    "security/",
+    "perf/",
+    "integration/"
+  ],
+  "exceptions": [
+    "automation/cdos-state",
+    "release-please--branches--main",
+    "dependabot/",
+    "archive/"
+  ],
+  "agentMayDeleteRefs": false,
+  "administrativeEnforcement": "owner-managed"
+}
