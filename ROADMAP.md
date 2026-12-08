@@ -248,3 +248,13 @@ The maintainer-authorized hourly adaptive task preserves eight modules, at most 
 
 - [x] [#65 — Windows-first native cards, settings controls and adaptive navigation (C++/ImGui migration)](https://github.com/Neguchads/cdos-nintendods-recomp/issues/65): all 8 `F1` tabs migrated onto shared cards + vector controller glyphs + responsive wrapping; live `480x320` / `640x480` visual check and multi-backend QA still open (see [design system](docs/UI_DESIGN_SYSTEM.md)).
 - [ ] Reuse shared UI in separate [Android #52](https://github.com/Neguchads/cdos-nintendods-recomp/issues/52) and [Linux #63](https://github.com/Neguchads/cdos-nintendods-recomp/issues/63) ports after platform-specific validation. / Reutilizar componentes após validação de cada plataforma.
+
+
+## Branch governance adoption
+
+- [x] Prepare repository-specific v1.0 policy and inventory.
+- [ ] Review exact candidate CI; verify existing protections and safe legacy cleanup with the owner.
+
+
+- [x] Vendor the read-only CHAD governance validator and contract tests.
+- [ ] Verify exact new-head CI and independent review.
