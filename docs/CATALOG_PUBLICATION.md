@@ -1,6 +1,6 @@
 # RecompLauncher — developer hub publication fields
 
-Prepared for the existing listing, not a new submission. Verified GitHub release: [v1.3.0](https://github.com/Neguchads/cdos-nintendods-recomp/releases/tag/v1.3.0). The public catalog is managed separately in the authenticated [Developer Hub](https://recomplauncher.com/dev); this file is not an SDK manifest or automatic import contract.
+Prepared for updating the existing listing, not creating a new submission. Latest verified public GitHub release: [v1.4.1](https://github.com/Neguchads/cdos-nintendods-recomp/releases/tag/v1.4.1). Confirm the release page and asset again before changing the authenticated [RecompLauncher Developer Hub](https://recomplauncher.com/dev); this file is not an SDK manifest or automatic import contract.
 
 ## Description
 
@@ -50,11 +50,11 @@ Widescreen, 60 FPS, Mods, HD-2D, Custom Music, Controller Support, Save States, 
 
 - Repository: https://github.com/Neguchads/cdos-nintendods-recomp
 - Windows release file: `CastlevaniaDawnOfSorrowRecomp-*-Windows-x64.zip`
-- Published release: v1.3.0 (review dynamically for future releases).
+- Published release at last verification: v1.4.1 (2026-12-12). Update this value only after verifying the new public GitHub release and its Windows x64 ZIP.
 - Platform: Windows x64; do not advertise Linux or Android as released.
 - Preserve the existing game ID, reports, comments, statistics and current AI-assistance disclosure.
 - Refresh GitHub README/release data in the developer hub if supported; otherwise contact the platform team. Do not resubmit as a new game.
 
 ## Maintenance
 
-The repository media generator writes `assets/recomplauncher/catalog-entry.json`. The public listing still requires an authenticated update unless RecompLauncher explicitly documents an import mechanism. Update this publication checklist and JSON when verified features or release information changes.
+The repository media generator writes `assets/recomplauncher/catalog-entry.json`. The public listing still requires an authenticated update unless RecompLauncher explicitly documents an import mechanism. Keep the existing game ID and listing history. Before updating it, verify the published version, asset URL, SHA-256, manifest and the features actually tested in that release; do not advertise PR-only features as available. Update this checklist and JSON when verified features or release information changes.

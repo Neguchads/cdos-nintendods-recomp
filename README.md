@@ -28,7 +28,9 @@ An independent, unofficial native PC port of **Castlevania: Dawn of Sorrow** (Ni
 
 **Build or contribute** · [Tools and Windows build](README.en.md#clone-and-dependencies) · [Contribution guide](CONTRIBUTING.md)
 
-**Support and playtesting** · [v1.3.0 playtest and report template](https://discord.com/channels/1563251955030171658/1575608242313363466/1575694018283577484)
+**Current public build:** [Windows x64 v1.4.1](https://github.com/Neguchads/cdos-nintendods-recomp/releases/tag/v1.4.1) · [Report a reproducible issue](https://github.com/Neguchads/cdos-nintendods-recomp/issues/new/choose) · [Discord support](https://discord.gg/s7CWbpZJ)
+
+Widescreen menu and gameplay corrections, visual diagnostics and the in-game debug log are under review in [PR #101](https://github.com/Neguchads/cdos-nintendods-recomp/pull/101); they are not part of the public release yet. The current test build still has a reported horizontal-band issue in gameplay, so the fix remains under investigation.
 
 ## Features
 
