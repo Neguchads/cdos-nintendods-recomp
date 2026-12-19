@@ -3,7 +3,7 @@
 ## 2026-12-12 — Release and branch coordination
 
 - **Branch baseline verified:** local `main`, `development` and `fix/auto-hide-bottom-screen-and-widescreen` match their GitHub refs. `development` is 26 commits ahead by design. PR #101 targets `main`; #102 and #103 target `development`. Do not merge development wholesale into main or delete the local-only workspace-guide backup branch before reviewing its unique content.
-- **Homepage/catalog documentation:** prepared on the #101 branch to match the currently published v1.4.1 release and to distinguish reviewed-but-unreleased work. RecompLauncher publication still requires an authenticated update of the existing listing after an exact release asset is public.
+- **Homepage/catalog documentation:** aligned with v1.4.1 and pushed to PR #101 in `e88e8db`; that commit's CI, security and quality workflows passed. RecompLauncher publication still requires an authenticated update of the existing listing after an exact release asset is public.
 - **Release blocked:** the user's test build still shows gameplay bands. The current PR's past runtime images do not prove the new reproduction is fixed. Keep the public stable release at v1.4.1 until the visual bug is fixed and verified, #101 is reviewed and merged, the v1.4.2 planning PR is regenerated against current `main`, and an exact-main RBS release build passes. PR #102 save-compatibility QA and PR #103 documentation review stay independent gates on `development`.
 - **Next:** preserve no-game/no-screen constraint. Capture the paired raw 3D layer with user-provided artifacts when available; diagnose and fix the actual renderer defect; then verify gameplay/save room, update PR #101, and resume the release pipeline.
 
