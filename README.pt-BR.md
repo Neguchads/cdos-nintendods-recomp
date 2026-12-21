@@ -35,7 +35,9 @@ Port nativo para PC de *Castlevania: Dawn of Sorrow* (Nintendo DS, USA, código 
 
 **Compilar ou contribuir** · [Ferramentas e build no Windows](#clone-e-dependências) · [Guia de contribuição](CONTRIBUTING.md)
 
-**Suporte e testes** · [Teste da v1.3.0 e modelo de resposta](https://discord.com/channels/1563251955030171658/1575608242313363466/1575694018283577484)
+**Versão pública atual:** [Windows x64 v1.4.1](https://github.com/Neguchads/cdos-nintendods-recomp/releases/tag/v1.4.1) · [Relatar um bug reproduzível](https://github.com/Neguchads/cdos-nintendods-recomp/issues/new/choose) · [Suporte no Discord](https://discord.gg/s7CWbpZJ)
+
+As correções de widescreen em menus e gameplay, os diagnósticos visuais e o log no menu do jogo estão em revisão na [PR #101](https://github.com/Neguchads/cdos-nintendods-recomp/pull/101); ainda não fazem parte da release pública. A build de teste atual ainda tem um problema relatado de faixas horizontais no gameplay, então a correção segue em investigação.
 
 ### Progresso de desenvolvimento / Dashboard
 

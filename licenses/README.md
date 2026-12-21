@@ -4,6 +4,7 @@ These notices cover the identified upstream sources used by the Windows distribu
 
 - **nds_runner** — The pinned ndsrecomp upstream declares the combined runner GPL-3.0-or-later. See the scope notice, attribution and GPL/MIT texts here. The recompiler and other tooling have the scope described by upstream.
 - **recomp-ui** — MIT at f3f99a96.
+- **miniz** — MIT notice from miniz v3.1.0, used for diagnostic PNG and ZIP files.
 - **Dear ImGui** — MIT notice from the v1.92.9b sources used by the build.
 - **FreeBIOS** — Notice from ndsrecomp e4a7f419.
 - **SDL3** — Notice from the SDL3 3.4.18 MinGW development package.

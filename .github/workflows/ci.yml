@@ -68,10 +68,11 @@ jobs:
         run: |
           bash -n tools/build_linux.sh
           shellcheck -S warning tools/build_linux.sh
-      - name: Validate unified patch against ndsrecomp
+      - name: Validate patch series against ndsrecomp
         run: |
-          test -s patches/ndsrecomp-local.patch
-          git apply --stat patches/ndsrecomp-local.patch
+          patches=(patches/ndsrecomp-local{,-display,-tests,-third-party}.patch)
+          for patch in "${patches[@]}"; do test -s "$patch"; done
+          git apply --stat "${patches[@]}"
       - name: Verify Android Gradle & NDK skeleton files
         run: |
           for f in \

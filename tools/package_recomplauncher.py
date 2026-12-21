@@ -64,6 +64,7 @@ RELEASE_NOTICES = (
     "licenses/FreeBIOS.txt",
     "licenses/LLVM.txt",
     "licenses/MinGW-w64-runtime.txt",
+    "licenses/miniz.txt",
     "licenses/ndsrecomp-attribution.md",
     "licenses/ndsrecomp-GPL-3.0.txt",
     "licenses/ndsrecomp-MIT.txt",

@@ -9,8 +9,9 @@ test "$(git -C "$upstream" rev-parse HEAD)" = "$expected"
 test "$(git -C "$upstream/external/arm-recomp-core" rev-parse HEAD)" = "$core_expected"
 # Fail closed on a dirty source checkout rather than testing a different patch.
 test -z "$(git -C "$upstream" status --porcelain --untracked-files=normal)"
-git -C "$upstream" apply --check "$root/patches/ndsrecomp-local.patch"
-git -C "$upstream" apply "$root/patches/ndsrecomp-local.patch"
+patches=("$root"/patches/ndsrecomp-local{,-display,-tests,-third-party}.patch)
+git -C "$upstream" apply --check "${patches[@]}"
+git -C "$upstream" apply "${patches[@]}"
 
 out="$(mktemp -d)"
 trap 'rm -rf -- "$out"' EXIT
@@ -31,7 +32,7 @@ run_test() {
   "$out/$name"
   printf 'PASS %s\n' "$name"
 }
-run_test title_patches_test "$src/title_patches.cpp"
+run_test title_patches_test "$src/title_patches.cpp" "$src/dos_wide_logger.cpp"
 run_test screen_layout_test
 run_test battery_save_test "$src/battery_save.cpp"
 run_test dos_nds_rom_audit_test "$src/dos_nds_rom_audit.cpp"

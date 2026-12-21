@@ -1,5 +1,73 @@
 # Roadmap — Castlevania: Dawn of Sorrow: Recompiled (ACVE)
 
+## 2026-12-21 — Three-branch sync and open PR gates
+
+- [x] Merge branch-governance PR #103 into `development` after the exact-head workflows passed; define permanent `main`, `development` and `tests` branches.
+- [x] Create `tests` from merged `development`; synchronize local `main`, `development` and `tests` refs. Preserve the unique local branch backup as an annotated tag before removing that branch.
+- [x] Archive the obsolete `test/v1.0.2-pr15` ref as `archive/test-v1.0.2-pr15-2026-12-21` (unique packaging test script retained) and remove the old remote branch.
+- [x] Retarget PR #101 to `development`; its five workflows pass on `b71b1cb`.
+- [ ] Fix and verify the gameplay horizontal-band defect; obtain review before merging #101.
+- [ ] Complete #102's Windows/save/RecompLauncher/runtime-updater acceptance work before merge; do not claim compatibility from synthetic checks alone.
+- [ ] Owner/admin: configure protection for `tests` through the approved workflow; GitHub currently reports this branch is not protected. Open PR-head refs and automation/release infrastructure refs remain outside the three permanent source branch set.
+- **Current branch heads:** `main` `d771d43`; `development` and `tests` `d2cb65b`; current feature head is pushed to #101 and its exact-head checks are pending. `audit-gemini.md` remains local and untracked.
+
+## 2026-12-20 — Release readiness checkpoint
+
+- **Branch alignment:** local feature branch `fix/auto-hide-bottom-screen-and-widescreen` is at `b71b1cb` and tracks the same GitHub head. Local `main` (`d771d43`) and `development` (`835b476`) are synchronized with origin; `development` is 26 commits ahead by design. Preserve `docs/workspace-development-guide-backup` because it contains unique work.
+- **PRs:** #101 is open against `main`; all five checks pass on `b71b1cb`, with no review submission. #102 and #103 remain drafts against `development`. Keep their scopes separate.
+- **Release:** the public stable version remains v1.4.1. No new release or RecompLauncher listing update occurred. PR #101 contains the homepage and catalog documentation refresh, but it is not live on default `main` until merge.
+- **Blocking defect:** the user's gameplay build still shows horizontal bands. The root cause is not verified, and historical save-room captures do not cover the current reproduction. Do not publish stable v1.4.2 until fixed and verified against an exact build.
+- **Active dependency work:** the adjacent pinned `ndsrecomp` framework checkout has local modifications and a detached visual-debug worktree. Preserve both; wait for that work to settle before regenerating this repo's patch series or making a release build from it.
+- **Next:** inspect the completed framework diff, synchronize its reviewed changes into the project patch series, run relevant clean-room/native/package checks, resolve the banded scene using provided capture evidence without opening the game here, then finish review, merge, exact-main RBS build and RecompLauncher update.
+
+## 2026-12-12 — Release and branch coordination
+
+- **Branch baseline verified:** local `main`, `development` and `fix/auto-hide-bottom-screen-and-widescreen` match their GitHub refs. `development` is 26 commits ahead by design. PR #101 targets `main`; #102 and #103 target `development`. Do not merge development wholesale into main or delete the local-only workspace-guide backup branch before reviewing its unique content.
+- **Homepage/catalog documentation:** aligned with v1.4.1 and pushed to PR #101 in `e88e8db`; that commit's CI, security and quality workflows passed. RecompLauncher publication still requires an authenticated update of the existing listing after an exact release asset is public.
+- **Release blocked:** the user's test build still shows gameplay bands. The current PR's past runtime images do not prove the new reproduction is fixed. Keep the public stable release at v1.4.1 until the visual bug is fixed and verified, #101 is reviewed and merged, the v1.4.2 planning PR is regenerated against current `main`, and an exact-main RBS release build passes. PR #102 save-compatibility QA and PR #103 documentation review stay independent gates on `development`.
+- **Next:** preserve no-game/no-screen constraint. Capture the paired raw 3D layer with user-provided artifacts when available; diagnose and fix the actual renderer defect; then verify gameplay/save room, update PR #101, and resume the release pipeline.
+
+## 2026-12-07 — Widescreen background regression
+
+- **Status (updated 2026-12-12):** The user recording was inspected offline (31.53 s): dark horizontal gaps appear in the two-screen room around 00:05, and a one-screen room appears around 00:30. The isolated QA run logged through frame 69,103 in room `0x022EA578`; CSV state is two-screen, `wide_active=1`, camera `0..170`, with no logged anomalies. Extracted 256x192 GP2D frames from the widescreen save contain the gaps before presentation filtering, so ScaleFX is not the sole source. They are not a native 4:3 baseline because the save was captured during widescreen play. **Correction:** the offline BG2 decoder treated raw text-BG index 0 as black, but `gpu2d.cpp` treats index 0 as transparent; the generated black BG2 image does not prove that layer draws black. BG0 is configured as 3D. The serialized native 3D display frame has 2,193 vertices and 546 polygons, with projected bounds across nearly all sampled rows. This argues against empty whole scanlines but cannot establish actual pixel coverage or rule out texture/alpha errors. Added a paired raw RGBA 3D PNG to Ctrl+F12 and metadata in `runner/src/dos_debug_capture.cpp` in the pinned runner checkout; `nds_runner` Release compiled successfully (exit 0) and replaced the runner in `CDOS-Build-Test/runtime`, with the previous binary backed up and SHA256SUMS updated. No game was launched or runtime capture tested. Root cause and visual correction remain open.
+- **Next:** The owner can use the local package to capture `_gpu3d.png` alongside the composite and JSON. Use those files to identify the faulty renderer layer, implement the actual correction, and verify gameplay plus a save room from supplied captures. Preserve the staged runner worktree and QA save. Do not launch the game or interact with the desktop.
+- Evidence: `logs/verification/20261207-cdos-room-render/verification.md`.
+
+## 2026-12-05 — Reproducible QA scenarios and room navigation
+
+**Status** — Planned. The current test build is `../CDOS-Build-Test/CastlevaniaDawnOfSorrow.exe` at `4e3f7f2`, with separate saves and the existing F1 Save/Load actions.
+
+1. Add **F1 → Performance & Dev → Test Scenarios**. Start with named scenarios that use the existing native savestate loader. Record the issue, game revision, ROM/profile identity, room, progression, reproduction steps and expected result. Refuse mismatched state identities and use a separate QA save directory.
+2. Add **Go to Room** after scenario loading works. Choose the progression preset, area, room and a valid entrance. Use the game's room transition to initialize room data, camera and entities. For a story event or boss phase, load the appropriate scenario state first. Use [DSVEdit Test Room](https://github.com/LagoLunatic/DSVEdit#building-a-rom-with-your-changes) as a reference for room entry.
+3. Run focused same-scene comparisons at native 256×192 and wide 342×192. Keep inputs, camera position, profile and renderer stable. Save the captures and diagnostic JSON via Ctrl+F12. Store user-supplied ROMs and saves locally.
+
+| Scenario | Reproduction and acceptance |
+| --- | --- |
+| Magic Seals | Load immediately before the seal opens. Trace the same targets with the mouse at both widths. Exercise the persistent F1 skip option and confirm the boss sequence advances and the door unlocks. |
+| #100 | Create separate states for the reported map glitch and Balore's blue crystals. Repeat the same movement or crystal interaction in both viewports. |
+| #72 | Save immediately before crossing a room edge, triggering a dialogue or collecting a soul. Compare the same event for disappearance, panel fragmentation and misplaced effects. Extend coverage as concrete regressions are reproduced. |
+| #81 and #99 | Verify the R3/F3 screen-swap binding with a physical controller and check that it produces no unintended guest B input. Check the bottom-screen auto-hide setting in the menu. |
+
+## 2026-12-05 — Magic Seal mouse input, F1 skip option and test Release
+
+- **Status:** implementation held at the 82% Codex quota checkpoint. Game branch `fix/auto-hide-bottom-screen-and-widescreen`, HEAD `4e3f7f2`. The prior widescreen runner is installed. No Magic Seal source edits, builds, or packages were made.
+- **Local test package:** `../CDOS-Build-Test/CastlevaniaDawnOfSorrow.exe` is ready to run with widescreen enabled, automatic USA ROM discovery and separate saves. It contains the verified widescreen build at `4e3f7f2`. The Magic Seal changes remain pending.
+- **Requested checks:** reproduce touch alignment in a Magic Seal sequence at 342×192 with the mouse, exercise the same targets after fixing screen-to-touch mapping, verify the persisted opt-in F1 option and a boss progressing after the seal is skipped. Package and verify a local Windows Release for the owner.
+- **Starting points:** inspect `runner/src/frontend.cpp` and `runner/src/screen_layout.h` for bottom-screen touch mapping. `runner/src/dos_mod_registry.cpp` mentions an existing No Magic Seals add-on. Inspect its registry and implementation before choosing the in-game toggle path.
+- **Resume:** check quota, then run `git status --short --branch` in the game checkout and `rg -n -i 'no magic seals|magic.seal|touch' mods ../ndsrecomp/runner/src` for a focused inventory. Use the existing detached visual-debug framework checkout for the last local runner build.
+
+## 2026-12-05 — Widescreen menus, gameplay and visual debug (PR #101)
+
+- **Delivered:** branch `fix/auto-hide-bottom-screen-and-widescreen` at `4e3f7f2`. PR #101 is open with eight game captures. The normal local launcher uses the verified runner and the previous executable is backed up.
+- **Evidence:** the six menu screens and a real save room filled the 342×192 viewport. Verified centered prologue, intro playback, live ZIP, shortcuts and the official GitHub form. Boss fallback passed the room fixtures. GitHub attachments are added in the browser from the files selected by the runner.
+- **Checks:** Windows CTest 7/7, Linux source 5/5, packaging 16/16 and staged source secret scan clean.
+- **Accepted bug-report workflow:** the game opens the official GitHub form with title, version and description filled in, then selects the PNG and JSON in Explorer. The owner accepted attaching both files in the browser before submitting.
+- **Public release checkpoint:** the owner requested publication after merging PR #101. At `4e3f7f2` the PR is mergeable but blocked. The required Clean-Room Guard job failed because `patches/ndsrecomp-local.patch` is 3,046,420 bytes, over the existing 2 MiB per-file limit. Native source tests passed. The 89% Codex quota checkpoint stopped implementation. Neither merge nor publication occurred. At resume, preserve the clean-room gate and make the framework source portable under the size limit, then verify the reconstructed patch and rerun the local and PR checks before publishing a verified build from the merged revision.
+- **Patch split checkpoint:** owner authorized splitting the runner patch. At 94% Codex quota, implementation stopped before source changes. Measured disjoint Git file sections: runtime 2,061,704 bytes, tests 129,153 bytes, third-party 855,563 bytes. Separate runtime video/input as well if practical to leave room for follow-up work. Resume with `git status --short --branch` and `rg -n "ndsrecomp-local\\.patch" .github tools`. Update CI, native-source tests and the RBS reverse-apply guard together. From the pinned upstream, apply the ordered patches and compare the resulting tree with the current monolithic patch before pushing. Publish only after merge and artifact validation.
+- **Patch split delivered:** commit `fc008a8` pushed to PR #101. Four patches below 2 MiB reproduce Git tree `94250f5b9cf188dedc100ab6fe0aa95c12bc99da` from the pinned upstream, identical to the former monolithic patch. Reverse apply and the local clean-room tracked-file checks passed. The Clean-Room Guard and native source CI passed on fc008a8. At 100% quota, CodeQL analysis was still running and the PR was open without a recorded approval. No merge or publication yet. Resume with `gh pr checks 101 -R Neguchads/cdos-nintendods-recomp` and follow the existing review and release gates.
+- [Verification record](logs/verification/20261205-cdos-widescreen-debug/verification.md)
+
+
 **[English](#english) | [Português (BR)](#português-br)**
 
 ---
