@@ -8,6 +8,16 @@
 
 ## English
 
+### Save Compatibility Guardian — 2026-12-05 (candidate)
+
+- P0: Keep stable data paths, EEPROM contract and profile isolation; adopt ROM-free contract and migration tests in existing CI.
+- P0: Integrate exact-artifact human save compatibility gate in RBS draft publisher; no bypass via manual releases. Review prior versions and keep original save backups private.
+- P1: Implement actual runtime/updater pre-update backups and safe migration, version metadata separate from raw EEPROM, unreadable-save failure UX and incompatible savestate rejection. No automatic profile reassignment or destructive migration.
+- P1: Validate real game progress on prior stable/oldest supported releases, standalone same/new folders, RecompLauncher GUI update/rollback, original and authorized mod profiles. Preserve Beta and issue status until evidence is reviewed.
+- P2: Document player recovery and rollback, then maintain the regression matrix for each release. No automatic publication.
+
+See [Save Compatibility Guardian](docs/SAVE_COMPATIBILITY.md). Candidate pending review; do not claim runtime migration or release validation.
+
 ### Automata v1.2 candidate — 2026-12-02
 
 The v1.1 governance PR #90 was reconciled with v1.4.1 and merged at `8c0cf49490b2657c217e545efd5f4b72ba9c672c`; all five candidate workflows and four post-merge workflows passed. The real maintainer-operated three-task cycle acquired the lease, reserved each task, reconciled #90, synchronized the observed v1.4.1 metadata, merged and verified the tree, and released the lease ([state journal](https://github.com/Neguchads/cdos-nintendods-recomp/commit/9ab392d539c8a69418646e878b0b5efb363e0fab)). This is not evidence of a scheduled autonomous merge or an independently downloaded v1.4.1 ZIP. The v1.2 engine adds deterministic planning, evidence and transitions without game changes; activate only after exact candidate CI, merge and post-merge checks. See [v1.2 engine](docs/automation/V1_2_ENGINE.md). Preserve the eight modules, hourly adaptive mode, maximum three tasks, development-only integration, human QA and existing administrative settings.

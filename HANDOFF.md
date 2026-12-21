@@ -8,6 +8,10 @@
 
 ## English
 
+### Save Compatibility Guardian — 2026-12-05 (draft candidate)
+
+Prepared an offline save contract/migration utility, synthetic tests, exact-base publisher change and QA receipt template. Historical manifest paths checked for eight releases v1.0.0–v1.4.1; original raw EEPROM remains 8192 bytes. The local candidate suite ran 16 tests: 15 passed, one repository-manifest test skipped until the files are in the repository. Publisher patch was checked against the audited original blob; current PR must pass exact-head CI and review. No gameplay, Windows updater or RecompLauncher acceptance is claimed. Next: run the full suite and native source checks; complete human acceptance for prior-release and oldest-supported saves, mod profiles, standalone and RecompLauncher updates/rollback; implement runtime automatic pre-update backup and savestate versioning in bounded slices. No release/main changes. See [SAVE_COMPATIBILITY.md](docs/SAVE_COMPATIBILITY.md).
+
 ### Automata v1.2 candidate — 2026-12-02
 
 The v1.1 governance PR #90 was reconciled with v1.4.1 and merged at `8c0cf49490b2657c217e545efd5f4b72ba9c672c`; all five candidate workflows and four post-merge workflows passed. The real maintainer-operated three-task cycle acquired the lease, reserved each task, reconciled #90, synchronized the observed v1.4.1 metadata, merged and verified the tree, and released the lease ([state journal](https://github.com/Neguchads/cdos-nintendods-recomp/commit/9ab392d539c8a69418646e878b0b5efb363e0fab)). This is not evidence of a scheduled autonomous merge or an independently downloaded v1.4.1 ZIP. The v1.2 engine adds deterministic planning, evidence and transitions without game changes; activate only after exact candidate CI, merge and post-merge checks. See [v1.2 engine](docs/automation/V1_2_ENGINE.md). Preserve the eight modules, hourly adaptive mode, maximum three tasks, development-only integration, human QA and existing administrative settings.
