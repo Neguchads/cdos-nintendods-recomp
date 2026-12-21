@@ -19,3 +19,8 @@ The maintainer authorized the upgrade of the existing scheduled task, not a new 
 ## v1.2 authorization — 2026-12-02
 
 The maintainer authorized the ordered consolidation of #90, observed v1.4.1 state sync, verified v1.1 lifecycle, then an upgrade of the same scheduled task. Add deterministic state machine, dependency/priority planning, evidence registry, drift detection, policy gates, health and dead-letter handling only. Same eight modules, hourly schedule, adaptive mode, maximum three bounded tasks, development-only integration. No additional automation, administrative rule changes, main/release writes or game feature expansion. Retain all existing human and security gates. Enable v1.2 mutation mode only after reviewed source, passing exact candidate and post-merge CI, and compatible state initialization.
+
+
+## Chad Branch Governance v1.0
+
+Apply [branch lifecycle](docs/BRANCHES.md) without weakening the existing authorization, gates or state-ref protocol.
