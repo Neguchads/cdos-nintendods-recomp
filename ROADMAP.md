@@ -9,7 +9,7 @@
 - [ ] Fix and verify the gameplay horizontal-band defect; obtain review before merging #101.
 - [ ] Complete #102's Windows/save/RecompLauncher/runtime-updater acceptance work before merge; do not claim compatibility from synthetic checks alone.
 - [ ] Owner/admin: configure protection for `tests` through the approved workflow; GitHub currently reports this branch is not protected. Open PR-head refs and automation/release infrastructure refs remain outside the three permanent source branch set.
-- **Current branch heads:** `main` `d771d43`; `development` and `tests` `d2cb65b`; local feature head `8a826ce` is pushed to #101. `audit-gemini.md` remains local and untracked.
+- **Current branch heads:** `main` `d771d43`; `development` and `tests` `d2cb65b`; current feature head is pushed to #101 and its exact-head checks are pending. `audit-gemini.md` remains local and untracked.
 
 ## 2026-12-20 — Release readiness checkpoint
 
