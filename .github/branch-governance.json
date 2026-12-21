@@ -3,10 +3,12 @@
   "project": "CDOS NDS",
   "permanent": [
     "main",
-    "development"
+    "development",
+    "tests"
   ],
   "integration": "development",
   "publication": "main",
+  "validation": "tests",
   "targetActiveTopics": 3,
   "reviewAfterDays": 7,
   "allowedPrefixes": [

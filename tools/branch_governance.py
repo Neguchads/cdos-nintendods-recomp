@@ -18,8 +18,11 @@ def validate(policy):
     if public not in ("main", "master") or policy.get("integration") != "development":
         errors.append("invalid publication or integration branch")
     permanent = policy.get("permanent")
-    if not isinstance(permanent, list) or len(permanent) != 2 or public not in permanent or "development" not in permanent:
-        errors.append("expected two distinct permanent branches")
+    if not isinstance(permanent, list) or not all(isinstance(branch, str) and branch for branch in permanent) or len(permanent) != len(set(permanent)) or public not in permanent or "development" not in permanent:
+        errors.append("permanent branches must be unique and include publication and integration refs")
+    validation = policy.get("validation")
+    if validation is not None and (not isinstance(validation, str) or validation not in permanent):
+        errors.append("validation branch must be one of the permanent refs")
     if type(policy.get("targetActiveTopics")) is not int or policy["targetActiveTopics"] != 3:
         errors.append("expected topic target of three")
     if type(policy.get("reviewAfterDays")) is not int or policy["reviewAfterDays"] != 7:

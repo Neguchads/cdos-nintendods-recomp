@@ -17,4 +17,4 @@ Before any write, read the live `automation/cdos-state` ref and [v1.2 engine con
 
 ## Branch lifecycle
 
-Read [Chad Branch Governance](docs/BRANCHES.md) before creating topics. Retain existing stricter gates and automation state; no automated ref deletion or administrative changes.
+Read [Chad Branch Governance](docs/BRANCHES.md) before creating topics. The three permanent source branches are `main`, `development` and `tests`; use temporary PR heads only while their PRs remain open. Retain existing stricter gates and automation state; no automated ref deletion or administrative changes.

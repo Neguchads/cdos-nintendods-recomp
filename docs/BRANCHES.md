@@ -1,10 +1,12 @@
 # Chad Branch Governance v1.0 — CDOS NDS
 
-Two permanent branches: main (reviewed public promotion) and development (integration). Target zero to three active human topics, with up to seven total active human/permanent refs only by documented exception. Use short English lowercase kebab-case names: fix/saves, fix/widescreen, docs/home, ci/checks. No new feature scope during consolidation. Review inactive topics weekly (seven days). Existing PR heads are grandfathered; no renaming mid-review.
+Three permanent source branches: `main` for reviewed public releases, `development` for integration, and `tests` for release-candidate validation. Feature and documentation PRs target `development`; candidate changes move from `development` to `tests` through a reviewed PR after CI passes; a tested candidate moves from `tests` to `main` through a reviewed promotion PR. After publishing, sync the released `main` state back into `development` through the existing integration flow. Do not publish from a topic branch.
 
-Preserve automation/cdos-state (CAS leases, evidence and recovery metadata), release-please--branches--main, Dependabot and approved recovery refs outside the human topic budget. Do not merge operational state into source. PR #102 targets development and #101 targets main; keep their exact heads and request owner review of routing for #101 rather than retargeting or merging automatically.
+Only `main`, `development` and `tests` are permanent source branches. PR head branches are temporary: keep them while their PR is open, and retire them only after merge or closure, confirming no unique commit remains. Use short English lowercase kebab-case names: fix/saves, fix/widescreen, docs/home, ci/checks. Review inactive topics weekly (seven days). Existing PR heads are grandfathered; no renaming mid-review.
 
-Both permanent refs reported protected at this checkpoint. Preserve existing rules, Quality Gates, independent review where required, owner-only gameplay, save compatibility and public release approval. No direct pushes, force pushes or permanent deletion. Agents cannot delete refs or change protections. Owner checks exact head, all open/stacked PR dependencies, ancestry plus semantic equivalence and provenance before retiring a topic; preserve recovery evidence. Never reduce review requirements to satisfy the budget.
+Preserve `automation/cdos-state` (CAS leases, evidence and recovery metadata), `release-please--branches--main`, Dependabot and approved recovery refs as infrastructure refs while their workflows require them; they are not permanent source branches. Do not merge operational state into source. PRs #101 and #102 target `development`; #103 updates this branch policy and also targets `development`. PR #101 was retargeted from `main` after the policy review; its gameplay-band defect, review and check gates remain open. Keep exact PR heads until their review gates pass.
+
+`main` and `development` were reported protected at the earlier checkpoint. Protection for `tests` has not been verified; do not claim it is protected until checked. Preserve existing rules, Quality Gates, independent review where required, owner-only gameplay, save compatibility and public release approval. No direct pushes or force pushes. Agents cannot change protections. Before retiring a topic, verify exact head, all open/stacked PR dependencies, ancestry, semantic equivalence and provenance; preserve recovery evidence. Never reduce review requirements to satisfy the branch budget.
 
 Machine-readable policy: .github/branch-governance.json (advisory). Administrative verification is separate; no change to permissions or Automata scheduling.
 
@@ -21,6 +23,10 @@ Development baseline 835b47691271e4245f7cc8284913066aeb25a475. All existing refs
 | `main` | `d771d43f4dfeab401b91ad5b697795b2cbbe363f` | reported protected |
 | `release-please--branches--main` | `13f9a299f55e814ba426cf9b385c70e416f0a5a8` | not reported protected |
 | `test/v1.0.2-pr15` | `5633f2f898ce8314e89c4e7b180ecdd716b5cac1` | not reported protected |
+
+## Three-branch target — 2026-12-20
+
+The requested permanent source set is `main`, `development`, `tests`. At this inventory, `tests` does not yet exist. Open PR heads and required infrastructure refs remain temporarily present; do not claim the GitHub branch list contains only three total refs until those topics are integrated and retired and any infrastructure-ref migration is completed. PR #101 is now based on `development` to follow the integration flow; its retarget did not resolve the documented gameplay regression.
 
 
 ## Read-only policy validation

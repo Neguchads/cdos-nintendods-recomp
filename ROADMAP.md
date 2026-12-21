@@ -253,6 +253,8 @@ The maintainer-authorized hourly adaptive task preserves eight modules, at most 
 ## Branch governance adoption
 
 - [x] Prepare repository-specific v1.0 policy and inventory.
+- [x] Set the requested permanent source branch set to `main`, `development` and `tests`; document candidate and release promotion flow.
+- [ ] Create and verify `tests` after the open integration PRs and required gates are resolved.
 - [ ] Review exact candidate CI; verify existing protections and safe legacy cleanup with the owner.
 
 
