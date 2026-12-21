@@ -1,5 +1,25 @@
 # Roadmap — Castlevania: Dawn of Sorrow: Recompiled (ACVE)
 
+## 2026-12-21 — Three-branch sync and open PR gates
+
+- [x] Merge branch-governance PR #103 into `development` after the exact-head workflows passed; define permanent `main`, `development` and `tests` branches.
+- [x] Create `tests` from merged `development`; synchronize local `main`, `development` and `tests` refs. Preserve the unique local branch backup as an annotated tag before removing that branch.
+- [x] Archive the obsolete `test/v1.0.2-pr15` ref as `archive/test-v1.0.2-pr15-2026-12-21` (unique packaging test script retained) and remove the old remote branch.
+- [x] Retarget PR #101 to `development`; its five workflows pass on `b71b1cb`.
+- [ ] Fix and verify the gameplay horizontal-band defect; obtain review before merging #101.
+- [ ] Complete #102's Windows/save/RecompLauncher/runtime-updater acceptance work before merge; do not claim compatibility from synthetic checks alone.
+- [ ] Owner/admin: configure protection for `tests` through the approved workflow; GitHub currently reports this branch is not protected. Open PR-head refs and automation/release infrastructure refs remain outside the three permanent source branch set.
+- **Current branch heads:** `main` `d771d43`; `development` and `tests` `d2cb65b`; local feature head `b71b1cb`. Existing uncommitted HANDOFF/ROADMAP edits and `audit-gemini.md` stay local.
+
+## 2026-12-20 — Release readiness checkpoint
+
+- **Branch alignment:** local feature branch `fix/auto-hide-bottom-screen-and-widescreen` is at `b71b1cb` and tracks the same GitHub head. Local `main` (`d771d43`) and `development` (`835b476`) are synchronized with origin; `development` is 26 commits ahead by design. Preserve `docs/workspace-development-guide-backup` because it contains unique work.
+- **PRs:** #101 is open against `main`; all five checks pass on `b71b1cb`, with no review submission. #102 and #103 remain drafts against `development`. Keep their scopes separate.
+- **Release:** the public stable version remains v1.4.1. No new release or RecompLauncher listing update occurred. PR #101 contains the homepage and catalog documentation refresh, but it is not live on default `main` until merge.
+- **Blocking defect:** the user's gameplay build still shows horizontal bands. The root cause is not verified, and historical save-room captures do not cover the current reproduction. Do not publish stable v1.4.2 until fixed and verified against an exact build.
+- **Active dependency work:** the adjacent pinned `ndsrecomp` framework checkout has local modifications and a detached visual-debug worktree. Preserve both; wait for that work to settle before regenerating this repo's patch series or making a release build from it.
+- **Next:** inspect the completed framework diff, synchronize its reviewed changes into the project patch series, run relevant clean-room/native/package checks, resolve the banded scene using provided capture evidence without opening the game here, then finish review, merge, exact-main RBS build and RecompLauncher update.
+
 ## 2026-12-12 — Release and branch coordination
 
 - **Branch baseline verified:** local `main`, `development` and `fix/auto-hide-bottom-screen-and-widescreen` match their GitHub refs. `development` is 26 commits ahead by design. PR #101 targets `main`; #102 and #103 target `development`. Do not merge development wholesale into main or delete the local-only workspace-guide backup branch before reviewing its unique content.
